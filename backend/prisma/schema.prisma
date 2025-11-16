@@ -1,0 +1,117 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+model User {
+  id               String     @id @default(uuid())
+  email            String     @unique
+  passwordHash     String     
+  phoneNumber      String?
+  lastLogin        DateTime?
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+  deletedAt        DateTime?
+
+  profile          Profile?
+  hostedActivities Activity[]
+  activityMembers  ActivityMember[]
+  messages         Message[]
+}
+
+model Profile {
+  id        String   @id @default(uuid())
+  userId    String   @unique
+  firstName String?
+  lastName  String?
+  avatarUrl String?
+  gender    Gender? 
+  birthdate DateTime?
+
+  user      User     @relation(fields: [userId], references: [id])
+  favorites ProfileFavoriteActivityType[]
+}
+
+model ActivityType {
+  id        String   @id @default(uuid())
+  name      String
+  avatarUrl String?
+
+  activities Activity[]
+  favorites  ProfileFavoriteActivityType[]
+}
+
+model ProfileFavoriteActivityType {
+  id             String   @id @default(uuid())
+  profileId      String
+  activityTypeId String
+
+  profile      Profile      @relation(fields: [profileId], references: [id])
+  activityType ActivityType @relation(fields: [activityTypeId], references: [id])
+}
+
+model Activity {
+  id              String      @id @default(uuid())
+  hostId          String
+  typeId          String
+  name            String
+  description     String?
+  latitude        Float
+  longitude       Float
+  startTime       DateTime
+  maxParticipants Int
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  deletedAt       DateTime?
+
+  host           User           @relation(fields: [hostId], references: [id])
+  type           ActivityType   @relation(fields: [typeId], references: [id])
+  members        ActivityMember[]
+  chat           Chat?
+}
+
+model ActivityMember {
+  id         String   @id @default(uuid())
+  activityId String
+  userId     String
+  joinedAt   DateTime?
+  role       String?
+
+  activity   Activity @relation(fields: [activityId], references: [id])
+  user       User     @relation(fields: [userId], references: [id])
+
+  @@unique([activityId, userId])
+  @@index([userId])
+  @@index([activityId]) 
+}
+
+model Chat {
+  id         String   @id @default(uuid())
+  activityId String   @unique
+
+  activity   Activity @relation(fields: [activityId], references: [id])
+  messages   Message[]
+}
+
+model Message {
+  id        String   @id @default(uuid())
+  chatId    String
+  senderId  String
+  content   String
+  sentAt    DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  deletedAt DateTime?
+
+  chat      Chat     @relation(fields: [chatId], references: [id])
+  sender    User     @relation(fields: [senderId], references: [id])
+}
