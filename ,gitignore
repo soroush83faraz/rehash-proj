@@ -1,0 +1,40 @@
+# Node modules
+node_modules/
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Env files
+.env
+.env.local
+.env.*.local
+
+# Build output
+dist/
+build/
+
+# Vite
+vite.config.js.timestamp*
+.vite/
+
+# Prisma
+prisma/migrations/**/*-development.db
+prisma/dev.db
+
+# Temporary files
+*.tmp
+*.log
+*.DS_Store
+
+# Docker
+docker-compose.override.yml
+
+# Editor settings
+.vscode/
+.idea/
+
+# Backend uploads
+backend/uploads/
