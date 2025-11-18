@@ -3,7 +3,7 @@ const { hashPassword, comparePassword } = require("../../utils/hashing");
 const { generateToken } = require("../../utils/jwt");
 
 module.exports.register = async (data) => {
-  const {email, phoneNumber, password } = data;
+  const {name,lastName, email, phoneNumber, password } = data;
 
   const existingUser = await prisma.user.findFirst({
     where: {
@@ -33,7 +33,6 @@ module.exports.register = async (data) => {
 module.exports.login = async (data) => {
   const { identifier, password } = data;
 
-  // identifier = email OR phoneNumber
   const user = await prisma.user.findFirst({
     where: {
       OR: [
@@ -47,13 +46,11 @@ module.exports.login = async (data) => {
     throw { status: 400, message: "Invalid credentials" };
   }
 
-  // Compare password
   const valid = comparePassword(password, user.password);
   if (!valid) {
     throw { status: 400, message: "Invalid credentials" };
   }
 
-  // Generate token
   const token = generateToken({ id: user.id });
 
   return {

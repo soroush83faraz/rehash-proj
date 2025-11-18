@@ -1,6 +1,7 @@
 const express = require('express');
 const cors = require('cors');
 const errorMiddleware = require('./middleware/error.middleware');
+const authRoute = require('./modules/auth/auth.routes')
 
 const app = express();
 
@@ -10,6 +11,7 @@ app.use(express.json());
 app.get('/', (req, res) => {
   res.status(200).send('Hello World');
 });
+
 
 app.use(errorMiddleware);
 
