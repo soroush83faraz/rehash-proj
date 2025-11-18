@@ -2,10 +2,10 @@ POST http://localhost:3000/auth/register
 Content-Type: application/json
 
 {
-    "name" : "name",
+    "firstName" : "name",
     "lastName": "laqstName",
     "password": "password",
-    "identifier": "saleh@gmail.com"
+    "identifier": "09116594011"
 }
 
 ###
@@ -14,5 +14,5 @@ Content-Type: application/json
 
 {
     "password": "password",
-    "identifier": "09116594012"
+    "identifier": "09116594011"
 }
