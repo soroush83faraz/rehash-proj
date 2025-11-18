@@ -5,8 +5,7 @@ Content-Type: application/json
     "name" : "name",
     "lastName": "laqstName",
     "password": "password",
-    "email": "salehhhhhh@test.com",
-    "phoneNumber": null
+    "identifier": "saleh@gmail.com"
 }
 
 ###
@@ -15,5 +14,5 @@ Content-Type: application/json
 
 {
     "password": "password",
-    "identifier": "salehhhhhh@test.com"
+    "identifier": "09116594012"
 }

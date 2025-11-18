@@ -1,17 +1,35 @@
+const { PrismaClient } = require("@prisma/client");
 const prisma = require("../../config/prisma");
 const { hashPassword, comparePassword } = require("../../utils/hashing");
 const { generateToken } = require("../../utils/jwt");
+const { parseIdentifier } = require("../../utils/identifier.js");
 
 module.exports.register = async (data) => {
-  const { name, lastName, email, phoneNumber, password } = data;
+  const { name, lastName, identifier, password } = data;
 
+  const parsed = parseIdentifier(identifier)
+
+  if (parsed.type == "invalid") {
+    throw {
+      status: 400,
+      message: "Invalid number or email format",
+    };
+  };
+   
+
+  const {email, phoneNumber} = parsed;
+
+  if (!email && !phoneNumber) {
+    throw { status: 400, message: "Email or phone number is required" };
+  }
+ 
   const existingUser = await prisma.user.findFirst({
     where: {
       OR: [
-        { email },
-        { phoneNumber }
-      ]
-    }
+        email ? { email } : undefined,
+        phoneNumber ? { phoneNumber } : undefined,
+      ].filter(Boolean),
+    },
   });
 
   if (existingUser) {
@@ -32,12 +50,20 @@ module.exports.register = async (data) => {
 module.exports.login = async (data) => {
   const { identifier, password } = data;
 
+  const parsed = parseIdentifier(identifier);
+
+  if (parsed.type === "invalid") {
+    throw { status: 400, message: "Invalid email or phone number format" };
+  }
+
+  const { email, phoneNumber } = parsed;
+
   const user = await prisma.user.findFirst({
     where: {
       OR: [
-        { email: identifier },
-        { phoneNumber: identifier }
-      ]
+        email ? { email } : undefined,
+        phoneNumber ? { phoneNumber } : undefined,
+      ].filter(Boolean),
     }
   });
 
@@ -58,3 +84,4 @@ module.exports.login = async (data) => {
     token
   };
 };
+

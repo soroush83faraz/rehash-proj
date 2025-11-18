@@ -15,9 +15,9 @@ enum Gender {
 
 model User {
   id               String     @id @default(uuid())
-  email            String?     @unique
-  passwordHash     String     
-  phoneNumber      String    @unique
+  email            String?    @unique
+  passwordHash     String
+  phoneNumber      String?    @unique
   lastLogin        DateTime?
   createdAt        DateTime   @default(now())
   updatedAt        DateTime   @updatedAt
