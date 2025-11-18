@@ -1,7 +1,10 @@
-
 const page = () => {
   return (
-    <div>page</div>
+    <div className="">
+      <div className="text-5xl font-black">سلام</div>
+      <div className="text-5xl font-medium">سلام</div>
+      <div className="text-5xl font-extralight">سلام</div>
+    </div>
   )
 }
 
