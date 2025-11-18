@@ -12,6 +12,7 @@ app.get('/', (req, res) => {
   res.status(200).send('Hello World');
 });
 
+app.use('/auth',authRoute);
 
 app.use(errorMiddleware);
 
