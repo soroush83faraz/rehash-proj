@@ -1,8 +1,9 @@
 const { PrismaClient } = require("@prisma/client");
 const prisma = require("../../config/prisma");
 const { hashPassword, comparePassword } = require("../../utils/hashing");
-const { generateToken } = require("../../utils/jwt");
+const { generateAccessToken: generateToken } = require("../../utils/AccessToken.js");
 const { parseIdentifier } = require("../../utils/identifier.js");
+const tokenService = require("./token.service.js")
 
 async function createUser(email, phoneNumber, password) {
   const user = await prisma.user.create({
@@ -111,18 +112,20 @@ module.exports.login = async (data) => {
     throw { status: 400, message: "Invalid credentials" };
   }
 
+  const {accessToken, refreshToken} = await tokenService.issueTokens((await user).id)
+
   await prisma.user.update({
     where: { id: user.id },
     data: { lastLogin: new Date() }
   });
 
-  const token = generateToken({ id: user.id });
 
   const { passwordHash, ...userWithoutPassword } = user;
 
   return {
     message: "Login successful",
     user: userWithoutPassword,
-    token
+    accessToken,
+    refreshToken
   };
 };

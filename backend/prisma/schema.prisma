@@ -27,6 +27,19 @@ model User {
   hostedActivities Activity[]
   activityMembers  ActivityMember[]
   messages         Message[]
+  refreshTokens    RefreshToken[]
+}
+
+model RefreshToken {
+  id              String      @id @default(uuid())
+  userId          String
+  token           String      @unique
+  createdAt       DateTime    @default(now())
+  expiresAt       DateTime    
+  revokedAt       DateTime?
+
+  user            User        @relation(fields: [userId], references: [id])
+  @@index([userId])
 }
 
 model Profile {
