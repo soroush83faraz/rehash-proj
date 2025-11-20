@@ -11,7 +11,8 @@ module.exports.requireAuth = (req, res, next) => {
 
   const token = header.split(" ")[1];
   const result = verifyAccessToken(token);
-
+  
+  console.log(token)
   if (!result.ok) {
     if (result.reason === "expired") {
       return res
