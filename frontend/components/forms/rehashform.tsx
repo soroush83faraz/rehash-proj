@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useRef, useState } from "react";
-import { Form, Input, Button } from "@heroui/react";
+import { Form, Input } from "@heroui/react";
 
 //field configuration (add name and label at least)
 type FieldConfig = {
@@ -18,15 +18,15 @@ type FieldConfig = {
 type RehashFormProps = {
   fields: FieldConfig[];
   onSubmit?: (values: Record<string, FormDataEntryValue>) => void;
-  submitLabel?: string;
   className?: string;
+  formId?: string; // 👈 اضافه شد
 };
 
 export default function RehashForm({
   fields,
   onSubmit,
-  submitLabel = "Submit",
   className = "w-full max-w-xs flex flex-col gap-4",
+  formId = "rehash-form", // 👈 مقدار پیش‌فرض
 }: RehashFormProps) {
   const [values, setValues] = useState<Record<string, string>>({});
   const [extraErrors, setExtraErrors] = useState<Record<string, string>>({});
@@ -35,7 +35,6 @@ export default function RehashForm({
   );
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
-  
   const runPasswordValidation = (newValues: Record<string, string>) => {
     const pwd = newValues.password ?? "";
     const confirm = newValues.confirmPassword ?? "";
@@ -61,7 +60,7 @@ export default function RehashForm({
     });
   };
 
-  // handling changes 
+  // handling changes
   const handleChange = (name: string, value: string) => {
     const newValues = { ...values, [name]: value };
     setValues(newValues);
@@ -80,7 +79,7 @@ export default function RehashForm({
     if (e.key === "Enter") {
       e.preventDefault();
 
-      //in real time validating the confirm password (i know thats fucking cool)
+      //in real time validating the confirm password
       const currentValue = (e.currentTarget as HTMLInputElement).value;
       const newValues = { ...values, [name]: currentValue };
       setValues(newValues);
@@ -138,14 +137,13 @@ export default function RehashForm({
   };
 
   return (
-    <Form className={className} onSubmit={handleSubmit}>
+    <Form id={formId} className={className} onSubmit={handleSubmit}>
       {fields.map((field, index) => {
         const isPasswordField =
           field.name === "password" || field.name === "confirmPassword";
         const customError = extraErrors[field.name];
         const visible = passwordVisible[field.name] ?? false;
 
-        //making the list of inputs of rehashform into front
         return (
           <Input
             key={`${field.name}-${index}`}
@@ -184,10 +182,7 @@ export default function RehashForm({
           />
         );
       })}
-
-      <Button color="primary" type="submit">
-        {submitLabel}
-      </Button>
+      {/* ❌ دیگه اینجا دکمه نداریم */}
     </Form>
   );
 }

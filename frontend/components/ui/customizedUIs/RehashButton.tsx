@@ -1,41 +1,48 @@
 "use client";
+
 import { Button, type ButtonProps } from "@heroui/react";
 
 type RehashButtonProps = {
   isBordered?: boolean;
-  customColor: string;
+  customColor?: string;
   text: string;
   isFullWidth?: boolean;
-  customSize?: string;
+  customSize?: "small" | "medium" | "large";
+  type?: "button" | "submit";    // 👈 اضافه شد
+  form?: string;                 // 👈 اضافه شد
 } & Omit<ButtonProps, "color" | "variant" | "children">;
+
 export default function RehashButton({
   isBordered = false,
   customColor = "green",
   text,
   isFullWidth = true,
   customSize = "medium",
+  type = "button",
+  form,
+  ...rest
 }: RehashButtonProps) {
   const color: ButtonProps["color"] =
     customColor === "white" ? "primary" : "success";
 
-  var className =
+  let className =
     customColor === "white" ? "bg-white text-black hover:bg-gray-100" : "";
 
-  if (isBordered) {
-    className += " border border-black";
-  }
+  if (isBordered) className += " border border-black";
 
-  if (customSize === "medium") {
-    className += " py-4";
-  }
-  if (customSize === "small") {
-    className += " py-2";
-  }
-  if (customSize === "large") {
-    className += " py-7";
-  }
+  if (customSize === "small") className += " py-2";
+  if (customSize === "medium") className += " py-4";
+  if (customSize === "large") className += " py-7";
+
   return (
-    <Button color={color} className={className} fullWidth={isFullWidth}>
+    <Button
+      color={color}
+      className={className}
+      fullWidth={isFullWidth}
+      type={type}
+      form={form}
+      {...rest}
+    >
       {text}
     </Button>
   );
