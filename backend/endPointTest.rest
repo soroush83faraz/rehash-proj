@@ -5,7 +5,7 @@ Content-Type: application/json
   "firstName": "Saleh",
   "lastName": "Test",
   "password": "password",
-  "identifier": "09919919191"
+  "identifier": "09212212121"
 }
 
 ###
@@ -14,7 +14,7 @@ Content-Type: application/json
 
 {
   "password": "password",
-  "identifier": "09919919191"
+  "identifier": "09212212121"
 }
 
 ###

@@ -8,10 +8,14 @@ module.exports.generateAccessToken = (payload) => {
   return accessToken
 };
 
-module.exports.verifyAccessToken = (token) => {
+module.exports.verifyAccessToken= (token) => {
   try {
-    return jwt.verify(token, process.env.ACCESS_TOKEN_SECRET);
+    const decoded = jwt.verify(token, SECRET);
+    return { ok: true, payload: decoded };
   } catch (err) {
-    return null;
+    if (err.name === "TokenExpiredError") {
+      return { ok: false, reason: "expired" };
+    }
+    return { ok: false, reason: "invalid" };
   }
-};
+}
