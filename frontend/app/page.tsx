@@ -1,13 +1,13 @@
 import Link from "next/link";
 import RehashButton from "../components/ui/customizedUIs/RehashButton";
 
-const page = () => {
+const Page = () => {
   return (
-    <main className="bg-black text-black flex items-center justify-center">
-      <section className="w-full h-full bg-white rounded-none flex flex-col justify-between px-12 py-48 gap-20">
+    <main className="min-h-screen bg-background text-foreground flex items-center justify-center">
+      <section className="w-full max-w-md bg-background flex flex-col justify-between px-8 py-16 gap-16">
         <div className="text-center">
           <h1 className="text-3xl font-bold mb-2">جای لوگو</h1>
-          <p className="text-sm text-gray-400 py-4">
+          <p className="text-sm text-gray-500 py-4">
             با آدم های فعال آشنا شو و فعالیت های جدید پیدا کن
           </p>
         </div>
@@ -35,4 +35,4 @@ const page = () => {
   );
 };
 
-export default page;
+export default Page;
