@@ -5,7 +5,7 @@ Content-Type: application/json
   "firstName": "Saleh",
   "lastName": "Test",
   "password": "password",
-  "identifier": "09212212121"
+  "identifier": "09116594011"
 }
 
 ###
@@ -14,7 +14,7 @@ Content-Type: application/json
 
 {
   "password": "password",
-  "identifier": "09212212121"
+  "identifier": "09116594011"
 }
 
 ###
@@ -23,11 +23,22 @@ POST http://localhost:3000/auth/refresh
 Content-Type: application/json
 
 ###
-GET http://localhost:3000/user/me
-Authorization: Bearer {***REMOVED-JWT***}
-
-###
 
 POST http://localhost:3000/auth/logout
 
 
+###
+GET http://localhost:3000/profile
+Authorization: Bearer ***REMOVED-JWT***
+
+###
+PUT http://localhost:3000/profile
+Authorization: Bearer ***REMOVED-JWT***
+Content-Type: application/json
+
+{
+  "firstName": "Saleh",
+  "lastName": "Shafaghi",
+  "gender": "MALE",
+  "birthdate": "1996-11-10"
+}

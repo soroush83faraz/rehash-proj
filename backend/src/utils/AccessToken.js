@@ -2,7 +2,7 @@ const jwt = require("jsonwebtoken");
 
 module.exports.generateAccessToken = (payload) => {
   const accessToken = jwt.sign(payload, process.env.ACCESS_TOKEN_SECRET, {
-    expiresIn: "30S", 
+    expiresIn: "15m", 
   });
 
   return accessToken
@@ -10,7 +10,7 @@ module.exports.generateAccessToken = (payload) => {
 
 module.exports.verifyAccessToken= (token) => {
   try {
-    const decoded = jwt.verify(token, SECRET);
+    const decoded = jwt.verify(token, process.env.ACCESS_TOKEN_SECRET);
     return { ok: true, payload: decoded };
   } catch (err) {
     if (err.name === "TokenExpiredError") {
