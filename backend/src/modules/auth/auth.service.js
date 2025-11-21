@@ -57,7 +57,10 @@ module.exports.register = async (data) => {
   
 
   await prisma.profile.create({
-    data: { userId: user.id }
+    data: { 
+      userId: user.id,
+      avatarUrl: "https://ibb.co/4HP9NWb" //default 
+    }
   });
 
   // generate tokens (same as login)
