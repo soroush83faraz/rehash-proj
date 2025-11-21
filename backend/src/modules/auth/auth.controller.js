@@ -6,7 +6,7 @@ const prisma = require("../../config/prisma");
 function saveRefreshToken(res, refreshToken) {
   res.cookie("refreshToken", refreshToken, {
     httpOnly: true,
-    secure: false,     // change to true in production
+    secure: false,   
     sameSite: "strict",
     maxAge: 30 * 24 * 60 * 60 * 1000 // 30 days
   });
@@ -14,8 +14,16 @@ function saveRefreshToken(res, refreshToken) {
 
 module.exports.register = async (req, res, next) => {
   try {
-    const user = await authService.register(req.body);
-    res.status(201).json({ message: "User registered successfully", user });
+    const {user, refreshToken, accessToken} = await authService.register(req.body);
+
+    saveRefreshToken(res, refreshToken);
+
+    return res.status(200).json({
+      message: "Login successful",
+      user,
+      accessToken
+    });
+
   } catch (err) {
     next(err);
   }

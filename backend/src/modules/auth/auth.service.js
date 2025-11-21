@@ -17,18 +17,6 @@ async function createUser(email, phoneNumber, password) {
   return user;
 }
 
-async function createProfile(firstName, lastName, userId) {
-  const profile = await prisma.profile.create({
-    data: {
-      userId,
-      firstName,
-      lastName
-    }
-  });
-
-  return profile;
-}
-
 async function checkExist(email, phoneNumber) {
   const existingUser = await prisma.user.findFirst({
     where: {
@@ -43,7 +31,7 @@ async function checkExist(email, phoneNumber) {
 }
 
 module.exports.register = async (data) => {
-  const { firstName, lastName, identifier, password } = data;
+  const {identifier, password } = data;
 
   const parsed = parseIdentifier(identifier);
 
@@ -65,13 +53,29 @@ module.exports.register = async (data) => {
     throw { status: 400, message: "Email or phone number already in use" };
   }
 
-  const result = await prisma.$transaction(async (tx) => {
-    const user = await createUser(email, phoneNumber, password);
-    const profile = await createProfile(firstName, lastName, user.id);
-    return { user, profile };
+  const user = await createUser(email, phoneNumber, password);
+  
+
+  await prisma.profile.create({
+    data: { userId: user.id }
   });
 
-  return result;
+  // generate tokens (same as login)
+  const { accessToken, refreshToken } = await tokenService.issueTokens(user.id);
+
+  await prisma.user.update({
+    where: { id: user.id },
+    data: { lastLogin: new Date() }
+  });
+
+  const { passwordHash, ...userWithoutPassword } = user;
+
+  return {
+    message: "User registered successfully",
+    user: userWithoutPassword,
+    accessToken,
+    refreshToken
+  };
 };
 
 async function getUser(email, phoneNumber) {
