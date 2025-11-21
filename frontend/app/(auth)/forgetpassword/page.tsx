@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import RehashButton from "@/components/ui/customizedUIs/RehashButton";
 import RehashForm from "@/components/forms/rehashform";
+import { showRehashToast } from "@/components/ui/customizedUIs/rehashToast";
 
 type Step = "request" | "verify";
 
@@ -26,6 +27,17 @@ export default function ForgotPasswordPage() {
   // resend timer (2 minutes)
   const [secondsLeft, setSecondsLeft] = useState(60);
 
+  // Simple email regex
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  // Iranian mobile: 09XXXXXXXXX or +989XXXXXXXXX
+  const iranPhoneRegex = /^(?:\+98|0)?9\d{9}$/;
+
+  // Combined: email OR phone
+  const identifierRegex = new RegExp(
+    `(${emailRegex.source})|(${iranPhoneRegex.source})`
+  );
+
   const requestFields = [
     {
       name: "identifier",
@@ -35,13 +47,15 @@ export default function ForgotPasswordPage() {
       autoComplete: "email",
       labelPlacement: "outside" as const,
       errorMessage: "لطفاً ایمیل یا شماره موبایل را وارد کنید",
+
+      pattern: identifierRegex,
+      patternErrorMessage: "ایمیل یا شماره موبایل معتبر وارد کنید",
     },
   ];
 
   const verifyFields = [
     {
       name: "otp",
-      label: "کد تأیید",
       placeholder: "مثال 123456",
       isRequired: true,
       type: "text",
@@ -59,6 +73,11 @@ export default function ForgotPasswordPage() {
 
     // mock API call
     await new Promise((res) => setTimeout(res, 800));
+
+    showRehashToast({
+      message: "کد تأیید برایت ارسال شد",
+      type: "success",
+    });
 
     setStep("verify");
     setSecondsLeft(60); // start 2-minute timer when entering verify step
@@ -97,6 +116,11 @@ export default function ForgotPasswordPage() {
     await new Promise((res) => setTimeout(res, 500));
 
     setSecondsLeft(60); // restart timer
+
+    showRehashToast({
+      message: "کد دوباره ارسال شد",
+      type: "info",
+    });
   };
 
   // enable buttons only when input has value
@@ -105,10 +129,7 @@ export default function ForgotPasswordPage() {
 
   return (
     <div className="flex min-h-screen justify-center items-start px-4 pt-10">
-      <div
-        className="w-full max-w-md rounded-2xl bg-white p-6 shadow-md"
-        dir="rtl"
-      >
+      <div className="w-full max-w-md rounded-2xl bg-white p-6" dir="rtl">
         {/* 🔙 Back link */}
         <div className="mb-4 flex justify-start">
           {step === "request" ? (
@@ -147,6 +168,7 @@ export default function ForgotPasswordPage() {
               className="w-full flex flex-col gap-4"
               onSubmit={handleRequestSubmit}
               onValuesChange={setRequestValues}
+              initialValues={requestValues}
             />
 
             <div className="mt-4">
