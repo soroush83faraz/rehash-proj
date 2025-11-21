@@ -1,6 +1,9 @@
 const authService = require("./auth.service.js");
 const tokenService = require("./token.service.js");
 const prisma = require("../../config/prisma");
+const otpService = require("./otp.service.js");
+const { sendOtpEmail } = require("../../utils/email.js");
+
 
 // helper to set cookie
 function saveRefreshToken(res, refreshToken) {
@@ -80,6 +83,72 @@ module.exports.logout = async (req, res, next) => {
 
     return res.json({ message: "Logged out successfully" });
 
+  } catch (err) {
+    next(err);
+  }
+};
+
+module.exports.sendOtp = async (req, res, next) => {
+  try {
+    let { email, type } = req.body;
+    if (!email) return res.status(400).json({ message: "email is required" });
+    if (!type) type = "LOGIN";
+    type = String(type).toUpperCase();
+    const allowedTypes = ["LOGIN", "EMAIL_VERIFY"];
+    if (!allowedTypes.includes(type)) return res.status(400).json({ message: "Invalid OTP type" });
+
+    const user = await prisma.user.findUnique({ where: { email } });
+    if (!user) return res.status(404).json({ message: "User not found" });
+
+    const { otp, code } = await otpService.createOrReplaceOtp({
+      email,
+      userId: user.id,
+      type
+    });
+
+    await sendOtpEmail({ to: email, code });
+
+    return res.json({ message: "OTP sent successfully" });
+  } catch (err) {
+    next(err);
+  }
+};
+
+module.exports.verifyOtp = async (req, res, next) => {
+  try {
+    let { email, code, type } = req.body;
+    if (!email || !code) return res.status(400).json({ message: "email and code are required" });
+    if (!type) type = "LOGIN";
+    type = String(type).toUpperCase();
+    const allowedTypes = ["LOGIN", "EMAIL_VERIFY"];
+    if (!allowedTypes.includes(type)) return res.status(400).json({ message: "Invalid OTP type" });
+
+    const result = await otpService.verifyOtp({ email, code, type });
+    if (!result.ok) {
+      if (result.reason === "TOO_MANY_ATTEMPTS") return res.status(429).json({ message: "Too many attempts. OTP locked." });
+      return res.status(400).json({ message: "Invalid or expired OTP" });
+    }
+
+    const user = await prisma.user.findUnique({ where: { email } });
+    if (!user) return res.status(404).json({ message: "User not found" });
+
+    if (type === "EMAIL_VERIFY") {
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { isEmailVerified: true }
+      });
+    }
+
+    const { accessToken, refreshToken } = await tokenService.issueTokens(user.id);
+    saveRefreshToken(res, refreshToken);
+
+    const { passwordHash, ...userSafe } = user;
+
+    return res.json({
+      message: "OTP verified successfully",
+      user: userSafe,
+      accessToken
+    });
   } catch (err) {
     next(err);
   }

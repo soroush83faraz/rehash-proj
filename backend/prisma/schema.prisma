@@ -13,6 +13,14 @@ enum Gender {
   OTHER
 }
 
+enum OtpType {
+  LOGIN
+  EMAIL_VERIFY
+  RESET_PASSWORD
+}
+
+
+
 model User {
   id               String     @id @default(uuid())
   email            String?    @unique
@@ -28,6 +36,8 @@ model User {
   activityMembers  ActivityMember[]
   messages         Message[]
   refreshTokens    RefreshToken[]
+  otpCodes OtpCode[]
+
 }
 
 model RefreshToken {
@@ -41,6 +51,22 @@ model RefreshToken {
   user            User        @relation(fields: [userId], references: [id])
   @@index([userId])
 }
+
+model OtpCode {
+  id        String   @id @default(uuid())
+  userId    String?
+  email     String
+  codeHash  String
+  type      OtpType
+  channel   String   @default("EMAIL")
+  attempts  Int      @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id])
+}
+
 
 model Profile {
   id        String   @id @default(uuid())

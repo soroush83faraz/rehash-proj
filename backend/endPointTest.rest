@@ -7,6 +7,16 @@ Content-Type: application/json
   "password": "password",
   "identifier": "09919919191"
 }
+### Registering by email
+POST http://localhost:3000/auth/register
+Content-Type: application/json
+
+{
+  "firstName": "Saeed",
+  "lastName": "Geshani",
+  "password": "password",
+  "identifier": "saeed@gg.com"
+}
 
 ###
 POST http://localhost:3000/auth/login
@@ -30,4 +40,24 @@ Authorization: Bearer {***REMOVED-JWT***}
 
 POST http://localhost:3000/auth/logout
 
+
+### Send OTP
+POST http://localhost:3000/auth/send-otp
+Content-Type: application/json
+
+{
+  "email": "saeed@gg.com",
+  "type": "LOGIN"
+}
+
+
+### Verify OTP
+POST http://localhost:3000/auth/verify-otp
+Content-Type: application/json
+
+{
+  "email": "saeed@gg.com",
+  "code": "893138",
+  "type": "LOGIN"
+}
 
