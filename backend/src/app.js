@@ -1,9 +1,11 @@
 const express = require('express');
 const cors = require('cors');
 const errorMiddleware = require('./middleware/error.middleware');
-const authRoute = require('./modules/auth/auth.routes')
+const authRoute = require('./modules/auth/auth.routes.js')
 const cookieParser = require('cookie-parser')
 const profileRoutes = require('./modules/profile/profile.routes.js')
+
+const userRoute = require('./modules/user/user.routes.js')
 
 const app = express();
 
@@ -18,6 +20,9 @@ app.get('/', (req, res) => {
 
 app.use('/auth',authRoute);
 app.use('/profile',profileRoutes)
+
+app.use("/user", userRoute);
+
 
 app.use(errorMiddleware);
 

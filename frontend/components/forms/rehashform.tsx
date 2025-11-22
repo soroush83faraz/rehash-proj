@@ -1,18 +1,21 @@
 // RehashForm.tsx
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useRef, useState, useEffect } from "react";
 import { Form, Input } from "@heroui/react";
 
 type FieldConfig = {
   name: string;
-  label: string;
+  label?: string;
   placeholder?: string;
   type?: string;
   isRequired?: boolean;
   errorMessage?: string;
   labelPlacement?: "inside" | "outside" | "outside-left";
   autoComplete?: string;
+  //checking if the input is valid
+  pattern?: RegExp;
+  patternErrorMessage?: string;
 };
 
 type RehashFormProps = {
@@ -21,6 +24,7 @@ type RehashFormProps = {
   className?: string;
   formId?: string;
   onValuesChange?: (values: Record<string, string>) => void; // ✅ IMPORTANT
+  initialValues?: Record<string, string>;
 };
 
 export default function RehashForm({
@@ -29,8 +33,11 @@ export default function RehashForm({
   className = "w-full max-w-xs flex flex-col gap-4",
   formId = "rehash-form",
   onValuesChange,
+  initialValues = {},
 }: RehashFormProps) {
-  const [values, setValues] = useState<Record<string, string>>({});
+  const [values, setValues] = useState<Record<string, string>>(
+    () => initialValues || {}
+  );
   const [extraErrors, setExtraErrors] = useState<Record<string, string>>({});
   const [passwordVisible, setPasswordVisible] = useState<
     Record<string, boolean>
@@ -66,6 +73,24 @@ export default function RehashForm({
 
     if (name === "password" || name === "confirmPassword") {
       runPasswordValidation(newValues);
+    }
+
+    const fieldConfig = fields.find((f) => f.name === name);
+    if (fieldConfig?.pattern) {
+      setExtraErrors((prev) => {
+        const next = { ...prev };
+
+        if (value && !fieldConfig.pattern!.test(value)) {
+          next[name] =
+            fieldConfig.patternErrorMessage ??
+            fieldConfig.errorMessage ??
+            "فرمت مقدار وارد شده صحیح نیست";
+        } else {
+          delete next[name];
+        }
+
+        return next;
+      });
     }
 
     // ✅ this is what updates `requestValues` / `verifyValues` in the page
@@ -118,6 +143,19 @@ export default function RehashForm({
       newExtraErrors.confirmPassword = "تکرار رمز عبور مطابقت ندارد";
     }
 
+    fields.forEach((field) => {
+      const pattern = field.pattern;
+      if (!pattern) return;
+
+      const value = (data[field.name] as string) ?? "";
+      if (value && !pattern.test(value)) {
+        newExtraErrors[field.name] =
+          field.patternErrorMessage ??
+          field.errorMessage ??
+          "فرمت مقدار وارد شده صحیح نیست";
+      }
+    });
+
     if (Object.keys(newExtraErrors).length > 0) {
       setExtraErrors(newExtraErrors);
       return;
@@ -163,7 +201,7 @@ export default function RehashForm({
             autoComplete={field.autoComplete}
             isRequired={field.isRequired}
             value={values[field.name] ?? ""}
-            isInvalid={isPasswordField && customError ? true : undefined}
+            isInvalid={!!customError}
             errorMessage={customError ?? field.errorMessage}
             labelPlacement={field.labelPlacement ?? "outside"}
             onChange={(e) => {

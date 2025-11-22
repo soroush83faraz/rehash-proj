@@ -1,10 +1,10 @@
 const bcrypt = require("bcryptjs");
 
-module.exports.hashPassword = (plainPassword) => {
+module.exports.hashInput = (plainPassword) => {
   const salt = bcrypt.genSaltSync(10);
   return bcrypt.hashSync(plainPassword, salt);
 };
 
-module.exports.comparePassword = (plainPassword, hashedPassword) => {
+module.exports.compareInput = (plainPassword, hashedPassword) => {
   return bcrypt.compareSync(plainPassword, hashedPassword);
 };

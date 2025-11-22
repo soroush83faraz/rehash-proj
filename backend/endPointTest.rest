@@ -1,31 +1,49 @@
-POST http://localhost:3000/auth/register
+### 1) Check if identifier already exists
+POST http://localhost:3000/auth/check-exist
 Content-Type: application/json
 
 {
-  "firstName": "Saleh",
-  "lastName": "Test",
-  "password": "password",
-  "identifier": "09116594011"
+  "identifier": "09904969220"
 }
 
+### 2) Create pending user (start registration)
+POST http://localhost:3000/auth/pending-register
+Content-Type: application/json
+
+{
+  "password": "password",
+  "identifier": "09904969220"
+}
+
+### 3) Send verification code (after getting pendingUserId from step 2)
+POST http://localhost:3000/auth/register/send-code
+Content-Type: application/json
+
+{
+  "pendingUserId": "544ff013-d0b5-4373-803a-d8a6dfd8a719"
+}
+
+### 4) Verify the code and create real user
+POST http://localhost:3000/auth/register/verify-code
+Content-Type: application/json
+
 ###
+{
+  "pendingUserId": "544ff013-d0b5-4373-803a-d8a6dfd8a719",
+  "code": "6145"
+}
+
+### 5) Login (with the same identifier and password)
 POST http://localhost:3000/auth/login
 Content-Type: application/json
 
 {
   "password": "password",
-  "identifier": "09116594011"
+  "identifier": "09904969220"
 }
 
-###
-
+### 6) Refresh token (cookie must be stored automatically by REST client)
 POST http://localhost:3000/auth/refresh
-Content-Type: application/json
-
-###
-
-POST http://localhost:3000/auth/logout
-
 
 ###
 GET http://localhost:3000/profile
@@ -42,3 +60,5 @@ Content-Type: application/json
   "gender": "MALE",
   "birthdate": "1993-11-10"
 }
+### 8) Logout (revokes refresh token and clears cookie)
+POST http://localhost:3000/auth/logout
