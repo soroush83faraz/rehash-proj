@@ -91,14 +91,42 @@ module.exports.logout = async (req, res, next) => {
 module.exports.sendOtp = async (req, res, next) => {
   try {
     let { email, type } = req.body;
-    if (!email) return res.status(400).json({ message: "email is required" });
+
+    // Basic input validation -> send to OTP middleware
+    if (!email) {
+      return next({
+        status: 400,
+        message: "email is required",
+        isOtpError: true,          
+        code: "EMAIL_REQUIRED"     
+      });
+    }
+
+    // Normalize OTP type
     if (!type) type = "LOGIN";
     type = String(type).toUpperCase();
-    const allowedTypes = ["LOGIN", "EMAIL_VERIFY"];
-    if (!allowedTypes.includes(type)) return res.status(400).json({ message: "Invalid OTP type" });
 
+    const allowedTypes = ["LOGIN", "EMAIL_VERIFY"];
+    if (!allowedTypes.includes(type)) {
+      return next({
+        status: 400,
+        message: "Invalid OTP type",
+        isOtpError: true,
+        code: "INVALID_OTP_TYPE"
+      });
+    }
+
+    // Ensure user exists for the provided email
     const user = await prisma.user.findUnique({ where: { email } });
-    if (!user) return res.status(404).json({ message: "User not found" });
+
+    if (!user) {
+      return next({
+        status: 404,
+        message: "User not found",
+        isOtpError: true,
+        code: "USER_NOT_FOUND"
+      });
+    }
 
     const { otp, code } = await otpService.createOrReplaceOtp({
       email,
@@ -117,20 +145,62 @@ module.exports.sendOtp = async (req, res, next) => {
 module.exports.verifyOtp = async (req, res, next) => {
   try {
     let { email, code, type } = req.body;
-    if (!email || !code) return res.status(400).json({ message: "email and code are required" });
+
+    // Basic input validation -> handled by OTP middleware
+    if (!email || !code) {
+      return next({
+        status: 400,
+        message: "email and code are required",
+        isOtpError: true,
+        code: "EMAIL_AND_CODE_REQUIRED"
+      });
+    }
+
+    // Normalize OTP type
     if (!type) type = "LOGIN";
     type = String(type).toUpperCase();
+
     const allowedTypes = ["LOGIN", "EMAIL_VERIFY"];
-    if (!allowedTypes.includes(type)) return res.status(400).json({ message: "Invalid OTP type" });
+    if (!allowedTypes.includes(type)) {
+      return next({
+        status: 400,
+        message: "Invalid OTP type",
+        isOtpError: true,
+        code: "INVALID_OTP_TYPE"
+      });
+    }
 
     const result = await otpService.verifyOtp({ email, code, type });
+
+    // Map service-level result to standardized OTP errors
     if (!result.ok) {
-      if (result.reason === "TOO_MANY_ATTEMPTS") return res.status(429).json({ message: "Too many attempts. OTP locked." });
-      return res.status(400).json({ message: "Invalid or expired OTP" });
+      if (result.reason === "TOO_MANY_ATTEMPTS") {
+        return next({
+          status: 429,
+          message: "Too many attempts. OTP locked.",
+          isOtpError: true,
+          code: "TOO_MANY_ATTEMPTS"
+        });
+      }
+
+      return next({
+        status: 400,
+        message: "Invalid or expired OTP",
+        isOtpError: true,
+        code: "INVALID_OR_EXPIRED"
+      });
     }
 
     const user = await prisma.user.findUnique({ where: { email } });
-    if (!user) return res.status(404).json({ message: "User not found" });
+
+    if (!user) {
+      return next({
+        status: 404,
+        message: "User not found",
+        isOtpError: true,
+        code: "USER_NOT_FOUND"
+      });
+    }
 
     if (type === "EMAIL_VERIFY") {
       await prisma.user.update({
@@ -139,17 +209,23 @@ module.exports.verifyOtp = async (req, res, next) => {
       });
     }
 
-    const { accessToken, refreshToken } = await tokenService.issueTokens(user.id);
+    // Issue access and refresh tokens for this user
+    const { accessToken, refreshToken } = await tokenService.issueTokens(
+      user.id
+    );
+
     saveRefreshToken(res, refreshToken);
 
     const { passwordHash, ...userSafe } = user;
 
+    // Successful response
     return res.json({
       message: "OTP verified successfully",
       user: userSafe,
       accessToken
     });
   } catch (err) {
+    // Any unexpected error goes to the global error middleware
     next(err);
   }
 };
