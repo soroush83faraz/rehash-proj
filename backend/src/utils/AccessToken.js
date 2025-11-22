@@ -10,7 +10,7 @@ module.exports.generateAccessToken = (payload) => {
 
 module.exports.verifyAccessToken= (token) => {
   try {
-    const decoded = jwt.verify(token, SECRET);
+    const decoded = jwt.verify(token, process.env.ACCESS_TOKEN_SECRET);
     return { ok: true, payload: decoded };
   } catch (err) {
     if (err.name === "TokenExpiredError") {
