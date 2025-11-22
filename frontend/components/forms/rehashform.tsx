@@ -1,38 +1,47 @@
+// RehashForm.tsx
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useRef, useState, useEffect } from "react";
 import { Form, Input } from "@heroui/react";
 
-//field configuration (add name and label at least)
 type FieldConfig = {
   name: string;
-  label: string;
+  label?: string;
   placeholder?: string;
   type?: string;
   isRequired?: boolean;
   errorMessage?: string;
   labelPlacement?: "inside" | "outside" | "outside-left";
   autoComplete?: string;
+  //checking if the input is valid
+  pattern?: RegExp;
+  patternErrorMessage?: string;
 };
 
 type RehashFormProps = {
   fields: FieldConfig[];
   onSubmit?: (values: Record<string, FormDataEntryValue>) => void;
   className?: string;
-  formId?: string; // 👈 اضافه شد
+  formId?: string;
+  onValuesChange?: (values: Record<string, string>) => void; // ✅ IMPORTANT
+  initialValues?: Record<string, string>;
 };
 
 export default function RehashForm({
   fields,
   onSubmit,
   className = "w-full max-w-xs flex flex-col gap-4",
-  formId = "rehash-form", // 👈 مقدار پیش‌فرض
+  formId = "rehash-form",
+  onValuesChange,
+  initialValues = {},
 }: RehashFormProps) {
-  const [values, setValues] = useState<Record<string, string>>({});
-  const [extraErrors, setExtraErrors] = useState<Record<string, string>>({});
-  const [passwordVisible, setPasswordVisible] = useState<Record<string, boolean>>(
-    {}
+  const [values, setValues] = useState<Record<string, string>>(
+    () => initialValues || {}
   );
+  const [extraErrors, setExtraErrors] = useState<Record<string, string>>({});
+  const [passwordVisible, setPasswordVisible] = useState<
+    Record<string, boolean>
+  >({});
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
   const runPasswordValidation = (newValues: Record<string, string>) => {
@@ -42,14 +51,12 @@ export default function RehashForm({
     setExtraErrors((prev) => {
       const next: Record<string, string> = { ...prev };
 
-      //password must be more than 8 char , customize validation
       if (pwd && pwd.length < 8) {
         next.password = "رمز عبور باید حداقل ۸ کاراکتر باشد";
       } else {
         delete next.password;
       }
 
-      //confirm password when its not match
       if (confirm && pwd && confirm !== pwd) {
         next.confirmPassword = "تکرار رمز عبور مطابقت ندارد";
       } else {
@@ -60,7 +67,6 @@ export default function RehashForm({
     });
   };
 
-  // handling changes
   const handleChange = (name: string, value: string) => {
     const newValues = { ...values, [name]: value };
     setValues(newValues);
@@ -68,9 +74,29 @@ export default function RehashForm({
     if (name === "password" || name === "confirmPassword") {
       runPasswordValidation(newValues);
     }
+
+    const fieldConfig = fields.find((f) => f.name === name);
+    if (fieldConfig?.pattern) {
+      setExtraErrors((prev) => {
+        const next = { ...prev };
+
+        if (value && !fieldConfig.pattern!.test(value)) {
+          next[name] =
+            fieldConfig.patternErrorMessage ??
+            fieldConfig.errorMessage ??
+            "فرمت مقدار وارد شده صحیح نیست";
+        } else {
+          delete next[name];
+        }
+
+        return next;
+      });
+    }
+
+    // ✅ this is what updates `requestValues` / `verifyValues` in the page
+    onValuesChange?.(newValues);
   };
 
-  //changing focus with Enter
   const handleKeyDown = (
     e: React.KeyboardEvent,
     index: number,
@@ -79,13 +105,13 @@ export default function RehashForm({
     if (e.key === "Enter") {
       e.preventDefault();
 
-      //in real time validating the confirm password
       const currentValue = (e.currentTarget as HTMLInputElement).value;
       const newValues = { ...values, [name]: currentValue };
       setValues(newValues);
       if (name === "password" || name === "confirmPassword") {
         runPasswordValidation(newValues);
       }
+      onValuesChange?.(newValues); // ✅ also here
 
       const next = inputRefs.current[index + 1];
       if (next) {
@@ -96,7 +122,6 @@ export default function RehashForm({
     }
   };
 
-  // submiting the form
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const form = e.currentTarget as HTMLFormElement;
@@ -118,14 +143,25 @@ export default function RehashForm({
       newExtraErrors.confirmPassword = "تکرار رمز عبور مطابقت ندارد";
     }
 
+    fields.forEach((field) => {
+      const pattern = field.pattern;
+      if (!pattern) return;
+
+      const value = (data[field.name] as string) ?? "";
+      if (value && !pattern.test(value)) {
+        newExtraErrors[field.name] =
+          field.patternErrorMessage ??
+          field.errorMessage ??
+          "فرمت مقدار وارد شده صحیح نیست";
+      }
+    });
+
     if (Object.keys(newExtraErrors).length > 0) {
       setExtraErrors(newExtraErrors);
       return;
     }
 
-    //deleting errors
     setExtraErrors({});
-    console.log("RehashForm submit →", data);
     onSubmit?.(data);
   };
 
@@ -143,6 +179,8 @@ export default function RehashForm({
           field.name === "password" || field.name === "confirmPassword";
         const customError = extraErrors[field.name];
         const visible = passwordVisible[field.name] ?? false;
+        const requiredMessage =
+          field.errorMessage || "لطفاً این فیلد را پر کنید";
 
         return (
           <Input
@@ -163,11 +201,17 @@ export default function RehashForm({
             autoComplete={field.autoComplete}
             isRequired={field.isRequired}
             value={values[field.name] ?? ""}
-            isInvalid={isPasswordField && customError ? true : undefined}
+            isInvalid={!!customError}
             errorMessage={customError ?? field.errorMessage}
             labelPlacement={field.labelPlacement ?? "outside"}
-            onChange={(e) => handleChange(field.name, e.target.value)}
+            onChange={(e) => {
+              (e.target as HTMLInputElement).setCustomValidity("");
+              handleChange(field.name, e.target.value);
+            }}
             onKeyDown={(e) => handleKeyDown(e, index, field.name)}
+            onInvalid={(e) => {
+              (e.target as HTMLInputElement).setCustomValidity(requiredMessage);
+            }}
             endContent={
               isPasswordField && (
                 <button
@@ -182,7 +226,6 @@ export default function RehashForm({
           />
         );
       })}
-      {/* ❌ دیگه اینجا دکمه نداریم */}
     </Form>
   );
 }

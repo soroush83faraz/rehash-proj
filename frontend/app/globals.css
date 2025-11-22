@@ -1,14 +1,21 @@
 @import "tailwindcss";
-@plugin '../hero.ts';
-/* Note: You may need to change the path to fit your project structure */
-@source '../node_modules/@heroui/theme/dist/**/*.{js,ts,jsx,tsx}';
-@custom-variant dark (&:is(.dark *));@import "tailwindcss";
+@plugin "../hero.ts";
+@source "../node_modules/@heroui/theme/dist/**/*.{js,ts,jsx,tsx}";
+@custom-variant dark (&:is(.dark *));
 
+/* ---- CSS variables for theme ---- */
 :root {
   --background: #ffffff;
   --foreground: #171717;
 }
 
+
+html.dark {
+  --background: #0a0a0a;
+  --foreground: #ededed;
+}
+
+/* Tailwind v4 inline theme tokens (اگر از geist/vazirmatn استفاده می‌کنی) */
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -17,109 +24,67 @@
   --font-vazirmatn: var(--font-vazirmatn);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: "Vazirmatn", Arial, Helvetica, sans-serif;
-}
-
-.app-body {
-  min-height: 100vh;
-  background: #111; /* background around the phone on desktop */
-}
-
-/* flex centering wrapper */
-.app-root {
-  min-height: 100vh;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-}
-
-/* The fixed-size mobile canvas */
-.phone-frame {
-  width: 390px;           /* fixed width */
-  height: 780px;          /* fixed height (you can tweak) */
-  background: #fff;
-  border-radius: 24px;    /* optional, for a phone look */
-  box-shadow: 0 0 30px rgba(0, 0, 0, 0.5);
-  overflow: hidden;       /* prevent content from spilling out */
-  display: flex;
-  flex-direction: column;
-}
-
-/* Optional: make main fill the frame if you use <main> */
-.phone-frame main {
-  width: 100%;
-  height: 100%;
-}
-
+/* ---- Vazirmatn font faces ---- */
 @font-face {
-  font-family: 'Vazirmatn';
-  src: url('/fonts/Vazirmatn-Thin.woff2') format('woff2');
+  font-family: "Vazirmatn";
+  src: url("/fonts/Vazirmatn-Thin.woff2") format("woff2");
   font-weight: 100;
   font-style: normal;
   font-display: swap;
 }
 @font-face {
-  font-family: 'Vazirmatn';
-  src: url('/fonts/Vazirmatn-ExtraLight.woff2') format('woff2');
+  font-family: "Vazirmatn";
+  src: url("/fonts/Vazirmatn-ExtraLight.woff2") format("woff2");
   font-weight: 200;
   font-style: normal;
   font-display: swap;
 }
 @font-face {
-  font-family: 'Vazirmatn';
-  src: url('/fonts/Vazirmatn-Light.woff2') format('woff2');
+  font-family: "Vazirmatn";
+  src: url("/fonts/Vazirmatn-Light.woff2") format("woff2");
   font-weight: 300;
   font-style: normal;
   font-display: swap;
 }
 @font-face {
-  font-family: 'Vazirmatn';
-  src: url('/fonts/Vazirmatn-Regular.woff2') format('woff2');
+  font-family: "Vazirmatn";
+  src: url("/fonts/Vazirmatn-Regular.woff2") format("woff2");
   font-weight: 400;
   font-style: normal;
   font-display: swap;
 }
 @font-face {
-  font-family: 'Vazirmatn';
-  src: url('/fonts/Vazirmatn-Medium.woff2') format('woff2');
+  font-family: "Vazirmatn";
+  src: url("/fonts/Vazirmatn-Medium.woff2") format("woff2");
   font-weight: 500;
   font-style: normal;
   font-display: swap;
 }
 @font-face {
-  font-family: 'Vazirmatn';
-  src: url('/fonts/Vazirmatn-SemiBold.woff2') format('woff2');
+  font-family: "Vazirmatn";
+  src: url("/fonts/Vazirmatn-SemiBold.woff2") format("woff2");
   font-weight: 600;
   font-style: normal;
   font-display: swap;
 }
 @font-face {
-  font-family: 'Vazirmatn';
-  src: url('/fonts/Vazirmatn-Bold.woff2') format('woff2');
+  font-family: "Vazirmatn";
+  src: url("/fonts/Vazirmatn-Bold.woff2") format("woff2");
   font-weight: 700;
   font-style: normal;
   font-display: swap;
 }
 @font-face {
-  font-family: 'Vazirmatn';
-  src: url('/fonts/Vazirmatn-ExtraBold.woff2') format('woff2');
+  font-family: "Vazirmatn";
+  src: url("/fonts/Vazirmatn-ExtraBold.woff2") format("woff2");
   font-weight: 800;
   font-style: normal;
   font-display: swap;
 }
 @font-face {
-  font-family: 'Vazirmatn';
-  src: url('/fonts/Vazirmatn-Black.woff2') format('woff2');
+  font-family: "Vazirmatn";
+  src: url("/fonts/Vazirmatn-Black.woff2") format("woff2");
   font-weight: 900;
   font-style: normal;
   font-display: swap;

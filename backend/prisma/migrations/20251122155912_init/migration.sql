@@ -2,6 +2,19 @@
 CREATE TYPE "Gender" AS ENUM ('MALE', 'FEMALE', 'OTHER');
 
 -- CreateTable
+CREATE TABLE "PendingUser" (
+    "id" TEXT NOT NULL,
+    "email" TEXT,
+    "phoneNumber" TEXT,
+    "passwordHash" TEXT NOT NULL,
+    "verificationCode" TEXT,
+    "expiresAt" TIMESTAMP(3),
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "PendingUser_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
 CREATE TABLE "User" (
     "id" TEXT NOT NULL,
     "email" TEXT,
@@ -107,6 +120,12 @@ CREATE TABLE "Message" (
 
     CONSTRAINT "Message_pkey" PRIMARY KEY ("id")
 );
+
+-- CreateIndex
+CREATE UNIQUE INDEX "PendingUser_email_key" ON "PendingUser"("email");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "PendingUser_phoneNumber_key" ON "PendingUser"("phoneNumber");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "User_email_key" ON "User"("email");

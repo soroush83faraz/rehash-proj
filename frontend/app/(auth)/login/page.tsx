@@ -37,7 +37,7 @@ const Login = () => {
         {/* 🔥 لینک فراموشی رمز – بالای دکمه */}
         <div className="w-full max-w-xs mt-2 text-right">
           <Link
-            href="/forgot-password"
+            href="/forgetpassword"
             className="font-semibold text-green-600 text-sm"
           >
             رمزت رو فراموش کردی؟
