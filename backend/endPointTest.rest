@@ -27,6 +27,7 @@ Content-Type: application/json
 POST http://localhost:3000/auth/register/verify-code
 Content-Type: application/json
 
+###
 {
   "pendingUserId": "544ff013-d0b5-4373-803a-d8a6dfd8a719",
   "code": "6145"
@@ -44,5 +45,20 @@ Content-Type: application/json
 ### 6) Refresh token (cookie must be stored automatically by REST client)
 POST http://localhost:3000/auth/refresh
 
+###
+GET http://localhost:3000/profile
+Authorization: Bearer ***REMOVED-JWT***
+
+###
+PUT http://localhost:3000/profile
+Authorization: Bearer ***REMOVED-JWT***
+Content-Type: application/json
+
+{
+  "firstName": "Saleh",
+  "lastName": "Shafaghi",
+  "gender": "MALE",
+  "birthdate": "1993-11-10"
+}
 ### 8) Logout (revokes refresh token and clears cookie)
 POST http://localhost:3000/auth/logout
