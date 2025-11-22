@@ -1,4 +1,6 @@
+// Removable.
 const { PrismaClient } = require("@prisma/client");
+
 const prisma = require("../../config/prisma");
 const { hashPassword, comparePassword } = require("../../utils/hashing");
 const { generateAccessToken: generateToken } = require("../../utils/AccessToken.js");

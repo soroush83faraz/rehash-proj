@@ -3,6 +3,7 @@ const tokenService = require("./token.service.js");
 const prisma = require("../../config/prisma");
 const otpService = require("./otp.service.js");
 const { sendOtpEmail } = require("../../utils/email.js");
+const { parseIdentifier } = require("../../utils/identifier.js");
 
 
 // helper to set cookie
@@ -90,17 +91,30 @@ module.exports.logout = async (req, res, next) => {
 
 module.exports.sendOtp = async (req, res, next) => {
   try {
-    let { email, type } = req.body;
+    let { identifier, type } = req.body;
 
-    // Basic input validation -> send to OTP middleware
-    if (!email) {
+    // Basic input validation
+    if (!identifier) {
       return next({
         status: 400,
-        message: "email is required",
-        isOtpError: true,          
-        code: "EMAIL_REQUIRED"     
+        message: "identifier is required",
+        isOtpError: true,
+        code: "IDENTIFIER_REQUIRED"
       });
     }
+
+    const parsed = parseIdentifier(identifier);
+
+    if (parsed.type === "invalid") {
+      return next({
+        status: 400,
+        message: "Invalid email or phone number format",
+        isOtpError: true,
+        code: "INVALID_IDENTIFIER"
+      });
+    }
+
+    const { email, phoneNumber } = parsed;
 
     // Normalize OTP type
     if (!type) type = "LOGIN";
@@ -116,8 +130,10 @@ module.exports.sendOtp = async (req, res, next) => {
       });
     }
 
-    // Ensure user exists for the provided email
-    const user = await prisma.user.findUnique({ where: { email } });
+    // Ensure user exists for the provided identifier
+    const where = email ? { email } : { phoneNumber };
+
+    const user = await prisma.user.findUnique({ where });
 
     if (!user) {
       return next({
@@ -129,12 +145,18 @@ module.exports.sendOtp = async (req, res, next) => {
     }
 
     const { otp, code } = await otpService.createOrReplaceOtp({
-      email,
+      identifier,
       userId: user.id,
       type
     });
 
-    await sendOtpEmail({ to: email, code });
+    // Send OTP via the appropriate channel
+    if (email) {
+      await sendOtpEmail({ to: email, code });
+    } else {
+      // TODO: integrate real SMS provider
+      console.log(`OTP (SMS) to ${phoneNumber}: ${code}`);
+    }
 
     return res.json({ message: "OTP sent successfully" });
   } catch (err) {
@@ -142,19 +164,33 @@ module.exports.sendOtp = async (req, res, next) => {
   }
 };
 
+
 module.exports.verifyOtp = async (req, res, next) => {
   try {
-    let { email, code, type } = req.body;
+    let { identifier, code, type } = req.body;
 
-    // Basic input validation -> handled by OTP middleware
-    if (!email || !code) {
+    // Basic input validation -> handled consistently with other modules
+    if (!identifier || !code) {
       return next({
         status: 400,
-        message: "email and code are required",
+        message: "identifier and code are required",
         isOtpError: true,
-        code: "EMAIL_AND_CODE_REQUIRED"
+        code: "IDENTIFIER_AND_CODE_REQUIRED"
       });
     }
+
+    const parsed = parseIdentifier(identifier);
+
+    if (parsed.type === "invalid") {
+      return next({
+        status: 400,
+        message: "Invalid email or phone number format",
+        isOtpError: true,
+        code: "INVALID_IDENTIFIER"
+      });
+    }
+
+    const { email, phoneNumber } = parsed;
 
     // Normalize OTP type
     if (!type) type = "LOGIN";
@@ -170,7 +206,7 @@ module.exports.verifyOtp = async (req, res, next) => {
       });
     }
 
-    const result = await otpService.verifyOtp({ email, code, type });
+    const result = await otpService.verifyOtp({ identifier, code, type });
 
     // Map service-level result to standardized OTP errors
     if (!result.ok) {
@@ -183,6 +219,24 @@ module.exports.verifyOtp = async (req, res, next) => {
         });
       }
 
+      if (result.reason === "INVALID_IDENTIFIER") {
+        return next({
+          status: 400,
+          message: "Invalid email or phone number format",
+          isOtpError: true,
+          code: "INVALID_IDENTIFIER"
+        });
+      }
+
+      if (result.reason === "IDENTIFIER_REQUIRED") {
+        return next({
+          status: 400,
+          message: "identifier is required",
+          isOtpError: true,
+          code: "IDENTIFIER_REQUIRED"
+        });
+      }
+
       return next({
         status: 400,
         message: "Invalid or expired OTP",
@@ -191,7 +245,10 @@ module.exports.verifyOtp = async (req, res, next) => {
       });
     }
 
-    const user = await prisma.user.findUnique({ where: { email } });
+    // Find the user by identifier
+    const where = email ? { email } : { phoneNumber };
+
+    const user = await prisma.user.findUnique({ where });
 
     if (!user) {
       return next({
@@ -202,7 +259,8 @@ module.exports.verifyOtp = async (req, res, next) => {
       });
     }
 
-    if (type === "EMAIL_VERIFY") {
+    // For EMAIL_VERIFY flow, mark email as verified
+    if (type === "EMAIL_VERIFY" && email) {
       await prisma.user.update({
         where: { id: user.id },
         data: { isEmailVerified: true }
@@ -229,4 +287,5 @@ module.exports.verifyOtp = async (req, res, next) => {
     next(err);
   }
 };
+
 

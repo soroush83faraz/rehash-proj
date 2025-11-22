@@ -19,70 +19,68 @@ enum OtpType {
   RESET_PASSWORD
 }
 
-
-
 model User {
-  id               String     @id @default(uuid())
-  email            String?    @unique
-  passwordHash     String
-  phoneNumber      String?    @unique
-  lastLogin        DateTime?
-  createdAt        DateTime   @default(now())
-  updatedAt        DateTime   @updatedAt
-  deletedAt        DateTime?
+  id           String    @id @default(uuid())
+  email        String?   @unique
+  passwordHash String
+  phoneNumber  String?   @unique
+  lastLogin    DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  deletedAt    DateTime?
 
   profile          Profile?
   hostedActivities Activity[]
   activityMembers  ActivityMember[]
   messages         Message[]
   refreshTokens    RefreshToken[]
-  otpCodes OtpCode[]
-
+  otpCodes         OtpCode[]
 }
 
 model RefreshToken {
-  id              String      @id @default(uuid())
-  userId          String
-  token           String      @unique
-  createdAt       DateTime    @default(now())
-  expiresAt       DateTime    
-  revokedAt       DateTime?
+  id        String    @id @default(uuid())
+  userId    String
+  token     String    @unique
+  createdAt DateTime  @default(now())
+  expiresAt DateTime
+  revokedAt DateTime?
 
-  user            User        @relation(fields: [userId], references: [id])
+  user User @relation(fields: [userId], references: [id])
+
   @@index([userId])
 }
 
 model OtpCode {
-  id        String   @id @default(uuid())
-  userId    String?
-  email     String
-  codeHash  String
-  type      OtpType
-  channel   String   @default("EMAIL")
-  attempts  Int      @default(0)
-  expiresAt DateTime
-  usedAt    DateTime?
-  createdAt DateTime @default(now())
+  id          String    @id @default(uuid())
+  userId      String?
+  email       String?
+  phoneNumber String?
+  codeHash    String
+  type        OtpType
+  channel     String    @default("EMAIL")
+  attempts    Int       @default(0)
+  expiresAt   DateTime
+  usedAt      DateTime?
+  createdAt   DateTime  @default(now())
 
   user User? @relation(fields: [userId], references: [id])
 }
 
-
 model Profile {
-  id        String   @id @default(uuid())
-  userId    String   @unique
+  id        String    @id @default(uuid())
+  userId    String    @unique
   firstName String?
   lastName  String?
   avatarUrl String?
-  gender    Gender? 
+  gender    Gender?
   birthdate DateTime?
 
-  user      User     @relation(fields: [userId], references: [id])
+  user      User                          @relation(fields: [userId], references: [id])
   favorites ProfileFavoriteActivityType[]
 }
 
 model ActivityType {
-  id        String   @id @default(uuid())
+  id        String  @id @default(uuid())
   name      String
   avatarUrl String?
 
@@ -91,7 +89,7 @@ model ActivityType {
 }
 
 model ProfileFavoriteActivityType {
-  id             String   @id @default(uuid())
+  id             String @id @default(uuid())
   profileId      String
   activityTypeId String
 
@@ -100,7 +98,7 @@ model ProfileFavoriteActivityType {
 }
 
 model Activity {
-  id              String      @id @default(uuid())
+  id              String    @id @default(uuid())
   hostId          String
   typeId          String
   name            String
@@ -109,48 +107,48 @@ model Activity {
   longitude       Float
   startTime       DateTime
   maxParticipants Int
-  createdAt       DateTime    @default(now())
-  updatedAt       DateTime    @updatedAt
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
   deletedAt       DateTime?
 
-  host           User           @relation(fields: [hostId], references: [id])
-  type           ActivityType   @relation(fields: [typeId], references: [id])
-  members        ActivityMember[]
-  chat           Chat?
+  host    User             @relation(fields: [hostId], references: [id])
+  type    ActivityType     @relation(fields: [typeId], references: [id])
+  members ActivityMember[]
+  chat    Chat?
 }
 
 model ActivityMember {
-  id         String   @id @default(uuid())
+  id         String    @id @default(uuid())
   activityId String
   userId     String
   joinedAt   DateTime?
   role       String?
 
-  activity   Activity @relation(fields: [activityId], references: [id])
-  user       User     @relation(fields: [userId], references: [id])
+  activity Activity @relation(fields: [activityId], references: [id])
+  user     User     @relation(fields: [userId], references: [id])
 
   @@unique([activityId, userId])
   @@index([userId])
-  @@index([activityId]) 
+  @@index([activityId])
 }
 
 model Chat {
-  id         String   @id @default(uuid())
-  activityId String   @unique
+  id         String @id @default(uuid())
+  activityId String @unique
 
-  activity   Activity @relation(fields: [activityId], references: [id])
-  messages   Message[]
+  activity Activity  @relation(fields: [activityId], references: [id])
+  messages Message[]
 }
 
 model Message {
-  id        String   @id @default(uuid())
+  id        String    @id @default(uuid())
   chatId    String
   senderId  String
   content   String
-  sentAt    DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  sentAt    DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
   deletedAt DateTime?
 
-  chat      Chat     @relation(fields: [chatId], references: [id])
-  sender    User     @relation(fields: [senderId], references: [id])
+  chat   Chat @relation(fields: [chatId], references: [id])
+  sender User @relation(fields: [senderId], references: [id])
 }
