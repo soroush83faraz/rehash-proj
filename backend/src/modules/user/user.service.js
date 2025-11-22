@@ -1,5 +1,5 @@
 const prisma = require("../../config/prisma");
-const { hashPassword, comparePassword } = require("../../utils/hashing.js");
+const { hashInput, compareInput } = require("../../utils/hashing.js");
 
 module.exports.getUser = (userId) => {
   return prisma.user.findUnique({
@@ -28,11 +28,11 @@ module.exports.checkUserPassword = async (userId, password) => {
 
   if (!user || !user.passwordHash) return false;
 
-  return comparePassword(password, user.passwordHash);
+  return compareInput(password, user.passwordHash);
 };
 
 module.exports.updateUserPassword = async (userId, newPassword) => {
-  const hashed = hashPassword(newPassword);
+  const hashed = hashInput(newPassword);
 
   return prisma.user.update({
     where: { id: userId },

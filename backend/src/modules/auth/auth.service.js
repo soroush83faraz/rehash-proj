@@ -19,7 +19,7 @@ async function createUser(email, phoneNumber, passwordHash) {
   await prisma.profile.create({
     data: {
       userId: user.id,
-      avatarUrl: "https://ibb.co/4HP9NWb"
+      avatarUrl: "https://i.ibb.co/pSJGX2H/person.png"
     }
   });
 
@@ -27,7 +27,6 @@ async function createUser(email, phoneNumber, passwordHash) {
 }
 
 async function checkExist(email, phoneNumber) {
-  console.log(prisma)
   return prisma.user.findFirst({
     where: {
       OR: [

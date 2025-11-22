@@ -29,20 +29,20 @@ module.exports.softDeleteUser = async (req, res, next) => {
 };
 
 module.exports.changePassword = async (req, res, next) => {
-  const { oldPassword, newPassword } = req.body;
+  const {newPassword } = req.body;
 
-  if (!oldPassword || !newPassword) {
-    return res.status(400).json({ message: "Missing password fields" });
-  }
+  // if (!oldPassword || !newPassword) {
+  //   return res.status(400).json({ message: "Missing password fields" });
+  // }
 
   try {
-    const valid = await checkUserPassword(req.user.id, oldPassword);
-    if (!valid) return res.status(401).json({ message: "Incorrect current password" });
+    // const valid = await checkUserPassword(req.user.id, oldPassword);
+    // if (!valid) return res.status(401).json({ message: "Incorrect current password" });
 
-    const sameAsOld = await checkUserPassword(req.user.id, newPassword);
-    if (sameAsOld) {
-      return res.status(400).json({ message: "New password must be different from old password" });
-    }
+    // const sameAsOld = await checkUserPassword(req.user.id, newPassword);
+    // if (sameAsOld) {
+    //   return res.status(400).json({ message: "New password must be different from old password" });
+    // }
 
     await updateUserPassword(req.user.id, newPassword);
     return res.json({ message: "Password updated" });

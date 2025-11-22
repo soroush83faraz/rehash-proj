@@ -15,41 +15,42 @@ Content-Type: application/json
   "identifier": "09904969220"
 }
 
-### 3) Send verification code (after getting pendingUserId from step 2)
+### 3) Send verification code
 POST http://localhost:3000/auth/register/send-code
 Content-Type: application/json
 
 {
-  "pendingUserId": "544ff013-d0b5-4373-803a-d8a6dfd8a719"
+  "pendingUserId": "392738cd-51b0-4365-92c7-b84ba261429e"
 }
 
-### 4) Verify the code and create real user
+### 4) Verify the code (creates final user)
 POST http://localhost:3000/auth/register/verify-code
 Content-Type: application/json
 
-###
 {
-  "pendingUserId": "544ff013-d0b5-4373-803a-d8a6dfd8a719",
-  "code": "6145"
+  "pendingUserId": "392738cd-51b0-4365-92c7-b84ba261429e",
+  "code": "6191"
 }
 
-### 5) Login (with the same identifier and password)
+### 5) Login
 POST http://localhost:3000/auth/login
 Content-Type: application/json
 
 {
-  "password": "password",
-  "identifier": "09904969220"
+  "identifier": "09904969220",
+  "password": "newPassword123"
 }
 
-### 6) Refresh token (cookie must be stored automatically by REST client)
+### 6) Refresh token
 POST http://localhost:3000/auth/refresh
 
-###
+
+### 7) Get profile (protected)
 GET http://localhost:3000/profile
 Authorization: Bearer ***REMOVED-JWT***
 
-###
+
+### 8) Update profile (protected)
 PUT http://localhost:3000/profile
 Authorization: Bearer ***REMOVED-JWT***
 Content-Type: application/json
@@ -60,5 +61,23 @@ Content-Type: application/json
   "gender": "MALE",
   "birthdate": "1993-11-10"
 }
-### 8) Logout (revokes refresh token and clears cookie)
+
+### 9) Get user info (protected)
+GET http://localhost:3000/user
+Authorization: Bearer ***REMOVED-JWT***
+
+### 10) Soft delete user (protected)
+DELETE http://localhost:3000/user
+Authorization: Bearer ***REMOVED-JWT***
+
+### 11) Change user password (protected)
+PUT http://localhost:3000/user/password
+Authorization: Bearer ***REMOVED-JWT***
+Content-Type: application/json
+
+{
+  "newPassword": "newPassword123"
+}
+
+### 12) Logout
 POST http://localhost:3000/auth/logout
