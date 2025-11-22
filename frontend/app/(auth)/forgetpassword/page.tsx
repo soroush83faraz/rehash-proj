@@ -1,18 +1,13 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import RehashButton from "@/components/ui/customizedUIs/RehashButton";
 import RehashForm from "@/components/forms/rehashform";
 import { showRehashToast } from "@/components/ui/customizedUIs/rehashToast";
+import OtpVerification from "@/components/auth/OtpVerification";
 
 type Step = "request" | "verify";
-
-const formatTime = (totalSeconds: number) => {
-  const m = Math.floor(totalSeconds / 60);
-  const s = totalSeconds % 60;
-  return `${m}:${s.toString().padStart(2, "0")}`; // e.g. 1:59
-};
 
 export default function ForgotPasswordPage() {
   const [step, setStep] = useState<Step>("request");
@@ -22,10 +17,6 @@ export default function ForgotPasswordPage() {
   const [requestValues, setRequestValues] = useState<Record<string, string>>(
     {}
   );
-  const [verifyValues, setVerifyValues] = useState<Record<string, string>>({});
-
-  // resend timer (2 minutes)
-  const [secondsLeft, setSecondsLeft] = useState(60);
 
   // Simple email regex
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -47,20 +38,8 @@ export default function ForgotPasswordPage() {
       autoComplete: "email",
       labelPlacement: "outside" as const,
       errorMessage: "لطفاً ایمیل یا شماره موبایل را وارد کنید",
-
       pattern: identifierRegex,
       patternErrorMessage: "ایمیل یا شماره موبایل معتبر وارد کنید",
-    },
-  ];
-
-  const verifyFields = [
-    {
-      name: "otp",
-      placeholder: "مثال 123456",
-      isRequired: true,
-      type: "text",
-      labelPlacement: "outside" as const,
-      errorMessage: "لطفاً کد تأیید را وارد کنید",
     },
   ];
 
@@ -71,7 +50,7 @@ export default function ForgotPasswordPage() {
     const input = (values.identifier as string) ?? "";
     setIdentifier(input);
 
-    // mock API call
+    // mock API call – send OTP here
     await new Promise((res) => setTimeout(res, 800));
 
     showRehashToast({
@@ -80,52 +59,22 @@ export default function ForgotPasswordPage() {
     });
 
     setStep("verify");
-    setSecondsLeft(60); // start 2-minute timer when entering verify step
   };
 
-  // when user submits OTP
-  const handleVerifySubmit = (values: Record<string, FormDataEntryValue>) => {
-    const otp = (values.otp as string) ?? "";
-
-    // if (otp === "1234") {
-    //   alert("کد تایید شد! (اینجا باید به صفحه‌ی تنظیم رمز جدید ریدایرکت کنید)");
-    //   // router.push("/reset-password");
-    // } else {
-    //   alert("کد وارد شده اشتباه است");
-    // }
-  };
-
-  // countdown effect for resend timer
-  useEffect(() => {
-    if (step !== "verify") return;
-
-    if (secondsLeft === 0) return; // avoid running when expired
-
-    const timer = setInterval(() => {
-      setSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, [step, secondsLeft]); // ✅ add secondsLeft
-
-  // resend handler
-  const handleResend = async () => {
-    if (secondsLeft > 0) return; // guard
-
-    // mock API call to resend OTP
-    await new Promise((res) => setTimeout(res, 500));
-
-    setSecondsLeft(60); // restart timer
+  // when user submits OTP (from OtpVerification)
+  const handleOtpSubmit = async (otp: string) => {
+    // Here you would call your backend to verify OTP for `identifier`
+    // Example:
+    // await api.verifyForgotPasswordOtp({ identifier, otp });
 
     showRehashToast({
-      message: "کد دوباره ارسال شد",
-      type: "info",
+      message: "کد تأیید شد ",
+      type: "success",
     });
   };
 
-  // enable buttons only when input has value
+  // enable button only when identifier has value
   const isRequestFilled = !!requestValues.identifier?.trim();
-  const isVerifyFilled = !!verifyValues.otp?.trim();
 
   return (
     <div className="flex min-h-screen justify-center items-start px-4 pt-10">
@@ -183,49 +132,14 @@ export default function ForgotPasswordPage() {
           </>
         )}
 
-        {/* --- STEP 2: Verify OTP --- */}
+        {/* --- STEP 2: Verify OTP (reusable component) --- */}
         {step === "verify" && (
-          <>
-            <div className="mb-4 text-start">
-              <h2 className="mb-2 text-3xl font-extrabold">کد تأیید</h2>
-              <p className="text-gray-600">کد برایت ارسال شد</p>
-            </div>
-
-            <RehashForm
-              fields={verifyFields}
-              formId="verify-otp-form"
-              className="w-full flex flex-col gap-4"
-              onSubmit={handleVerifySubmit}
-              onValuesChange={setVerifyValues}
-            />
-
-            {/* resend + timer row (like the screenshot) */}
-            <div className="mt-2 flex justify-between text-sm text-gray-500 px-1">
-              <button
-                type="button"
-                onClick={handleResend}
-                disabled={secondsLeft > 0}
-                className={
-                  secondsLeft > 0
-                    ? "cursor-not-allowed text-gray-400"
-                    : "text-green-600 hover:text-green-700"
-                }
-              >
-                ارسال مجدد
-              </button>
-              <span dir="ltr">{formatTime(secondsLeft)}</span>
-            </div>
-
-            <div className="mt-6">
-              <RehashButton
-                text="ادامه"
-                type="submit"
-                form="verify-otp-form"
-                customSize="medium"
-                isDisabled={!isVerifyFilled}
-              />
-            </div>
-          </>
+          <OtpVerification
+            title="کد تأیید"
+            subtitle="کد برایت ارسال شد"
+            initialSeconds={60}
+            onSubmitOtp={handleOtpSubmit}
+          />
         )}
       </div>
     </div>
