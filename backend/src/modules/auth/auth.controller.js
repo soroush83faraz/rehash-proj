@@ -26,33 +26,23 @@ module.exports.pendingRegister = async (req, res, next) => {
   try {
     const { identifier, password } = req.body;
 
-    const { status } = await authService.lookupIdentifier(identifier);
-
-    if (status === "active") {
-      return res.status(400).json({ message: "Identifier already belongs to a registered user" });
-    }
-
-    if (status === "pending") {
-      return res.status(400).json({ message: "Identifier is already in pending registration" });
-    }
-
     const { pendingUserId } = await authService.createPendingUser(identifier, password);
 
     return res.status(200).json({
-      message: "User is created in pending mode",
+      message: "کاربر در انتظار تایید",
       pendingUserId
     });
-
   } catch (err) {
     next(err);
   }
+
 };
 
 module.exports.sendCode = async (req, res, next) => {
   try {
     const { pendingUserId } = req.body;
     await authService.sendVerificationCode(pendingUserId);
-    return res.status(200).json({ message: "Verification code sent" });
+    return res.status(200).json({ message: "کد تایید ارسال شد" });
   } catch (err) {
     next(err);
   }
@@ -99,7 +89,7 @@ module.exports.refresh = async (req, res, next) => {
     const oldRefreshToken = req.cookies.refreshToken;
 
     if (!oldRefreshToken) {
-      return res.status(401).json({ message: "No refresh token provided" });
+      throw { status: 401, code: "NO_REFRESH_TOKEN", message: "No refresh token provided" }
     }
 
     const { accessToken, refreshToken: newRefreshToken } =
@@ -131,7 +121,7 @@ module.exports.logout = async (req, res, next) => {
       sameSite: "strict"
     });
 
-    return res.json({ message: "Logged out successfully" });
+    return res.json({ message: "خروج موفق از حساب کاربری" });
 
   } catch (err) {
     next(err);

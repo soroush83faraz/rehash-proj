@@ -26,8 +26,19 @@ async function createUser(email, phoneNumber, passwordHash) {
   return user;
 }
 
-async function checkExist(email, phoneNumber) {
+async function checkExistingUser(email, phoneNumber) {
   return prisma.user.findFirst({
+    where: {
+      OR: [
+        email ? { email } : undefined,
+        phoneNumber ? { phoneNumber } : undefined
+      ].filter(Boolean)
+    }
+  });
+}
+
+async function checkExistingPending(email, phoneNumber) {
+  return prisma.pendingUser.findFirst({
     where: {
       OR: [
         email ? { email } : undefined,
@@ -43,24 +54,24 @@ async function checkExist(email, phoneNumber) {
 module.exports.lookupIdentifier = async (identifier) => {
   const parsed = parseIdentifier(identifier);
   if (parsed.type === "invalid") {
-    throw { status: 400, message: "Invalid email or phone format" };
+    throw {
+      status: 400,
+      code: "INVALID_IDENTIFIER_FORMAT",
+      message: "فرمت شماره یا ایمیل معتبر نیست"
+    };
   }
 
   const { email, phoneNumber } = parsed;
 
-  const user = await checkExist(email, phoneNumber);
-  if (user) return { exists: true, status: "active", source: "User" };
+  const user = await checkExistingUser(email, phoneNumber);
+  if (user) {
+    return { exists: true, status: "active", source: "User" };
+  }
 
-  const pending = await prisma.pendingUser.findFirst({
-    where: {
-      OR: [
-        email ? { email } : undefined,
-        phoneNumber ? { phoneNumber } : undefined
-      ].filter(Boolean)
-    }
-  });
-
-  if (pending) return { exists: true, status: "pending", source: "PendingUser" };
+  const pending = await checkExistingPending(email, phoneNumber);
+  if (pending) {
+    return { exists: true, status: "pending", source: "PendingUser" };
+  }
 
   return { exists: false, status: "available", source: null };
 };
@@ -72,18 +83,40 @@ module.exports.createPendingUser = async (identifier, password) => {
   const parsed = parseIdentifier(identifier);
 
   if (parsed.type === "invalid") {
-    throw { status: 400, message: "Invalid email or phone number format" };
+    throw { 
+      status: 400, 
+      code: "INVALID_IDENTIFIER_FORMAT",
+      message: "فرمت شماره یا ایمیل معتبر نیست" 
+    };
   }
 
   const { email, phoneNumber } = parsed;
 
+  const existingUser = await checkExistingUser(email, phoneNumber);
+  if (existingUser) {
+    throw {
+      status: 400,
+      code: "ALREADY_REGISTERED",
+      message: "کاربر با این مشخصات وجود دارد"
+    };
+  }
+
+  const existingPending = await checkExistingPending(email, phoneNumber);
+  if (existingPending) {
+    throw {
+      status: 400,
+      code: "ALREADY_PENDING",
+      message: "کاربر با این مشخصات در انتظار تایید است"
+    };
+  }
+
   const passwordHash = await hashInput(password);
 
-  // generate first code
-  const code = Math.floor(1000 + Math.random() * 9000).toString();
-  const hashedCode = hashInput(code);
+  // generate initial code
+  const rawCode = Math.floor(1000 + Math.random() * 9000).toString();
+  const hashedCode = await hashInput(rawCode);
 
-  const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+  const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 min
 
   const pendingUser = await prisma.pendingUser.create({
     data: {
@@ -95,6 +128,8 @@ module.exports.createPendingUser = async (identifier, password) => {
     }
   });
 
+  // TODO: send rawCode by SMS/email
+
   return { pendingUserId: pendingUser.id };
 };
 
@@ -102,47 +137,86 @@ module.exports.createPendingUser = async (identifier, password) => {
 // Send Verification Code
 // --------------------------
 module.exports.sendVerificationCode = async (pendingUserId) => {
-  const pending = await prisma.pendingUser.findUnique({ where: { id: pendingUserId } });
+  const pending = await prisma.pendingUser.findUnique({
+    where: { id: pendingUserId }
+  });
 
-  if (!pending) throw { status: 404, message: "Pending user not found" };
+  if (!pending) {
+    throw {
+      status: 404,
+      code: "PENDING_NOT_FOUND",
+      message: "کاربر در انتظار یافت نشد"
+    };
+  }
 
-  const code = Math.floor(1000 + Math.random() * 9000).toString();
-  console.log(code)
-  const hashed = hashInput(code);
+  const rawCode = Math.floor(1000 + Math.random() * 9000).toString();
+  console.log("Verification code:", rawCode);
+
+  const hashedCode = await hashInput(rawCode);
   const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
   await prisma.pendingUser.update({
     where: { id: pendingUserId },
     data: {
-      verificationCode: hashed,
+      verificationCode: hashedCode,
       expiresAt
     }
   });
 
-  // TODO: send raw code via SMS/email
+  // TODO send rawCode
+
+  return true;
 };
 
 // --------------------------
 // Verify Code → Register user
 // --------------------------
-module.exports.verifyCode = async (pendingUserId, code) => {
-  const pending = await prisma.pendingUser.findUnique({ where: { id: pendingUserId } });
-  if (!pending) throw { status: 404, message: "Pending user not found" };
+module.exports.verifyCode = async (pendingUserId, submittedCode) => {
+  const pending = await prisma.pendingUser.findUnique({
+    where: { id: pendingUserId }
+  });
+
+  if (!pending) {
+    throw {
+      status: 404,
+      code: "PENDING_NOT_FOUND",
+      message: "کاربر در انتظار یافت نشد"
+    };
+  }
 
   if (!pending.verificationCode) {
-    throw { status: 400, message: "No verification code generated" };
+    throw {
+      status: 400,
+      code: "NO_CODE",
+      message: "کد تایید تولید نشده است"
+    };
   }
 
   if (pending.expiresAt < new Date()) {
-    throw { status: 400, message: "Verification code expired" };
+    throw {
+      status: 400,
+      code: "CODE_EXPIRED",
+      message: "کد تایید منقضی شده است"
+    };
   }
 
-  if (!compareInput(code,pending.verificationCode)) {
-    throw { status: 400, message: "Invalid verification code" };
+  const match = await compareInput(submittedCode, pending.verificationCode);
+  if (!match) {
+    throw {
+      status: 400,
+      code: "INVALID_CODE",
+      message: "کد تایید اشتباه است"
+    };
   }
 
-  const user = await createUser(pending.email, pending.phoneNumber, pending.passwordHash);
+  // create real user
+  const user = await createUser(
+    pending.email,
+    pending.phoneNumber,
+    pending.passwordHash
+  );
 
+  // issue tokens
   const { accessToken, refreshToken } = await tokenService.issueTokens(user.id);
 
   await prisma.user.update({
@@ -152,9 +226,9 @@ module.exports.verifyCode = async (pendingUserId, code) => {
 
   await prisma.pendingUser.delete({ where: { id: pendingUserId } });
 
-  const { passwordHash, ...userWithoutPassword } = user;
+  const { passwordHash, ...userSafe } = user;
 
-  return { user: userWithoutPassword, accessToken, refreshToken };
+  return { user: userSafe, accessToken, refreshToken };
 };
 
 // --------------------------
@@ -162,23 +236,34 @@ module.exports.verifyCode = async (pendingUserId, code) => {
 // --------------------------
 module.exports.login = async ({ identifier, password }) => {
   const parsed = parseIdentifier(identifier);
-  if (parsed.type === "invalid") throw { status: 400, message: "Invalid email or phone format" };
+
+  if (parsed.type === "invalid") {
+    throw {
+      status: 400,
+      code: "INVALID_IDENTIFIER_FORMAT",
+      message: "فرمت شماره یا ایمیل معتبر نیست"
+    };
+  }
 
   const { email, phoneNumber } = parsed;
 
-  const user = await prisma.user.findFirst({
-    where: {
-      OR: [
-        email ? { email } : undefined,
-        phoneNumber ? { phoneNumber } : undefined
-      ].filter(Boolean)
-    }
-  });
-
-  if (!user) throw { status: 400, message: "Invalid credentials" };
+  const user = await checkExistingUser(email, phoneNumber);
+  if (!user) {
+    throw {
+      status: 400,
+      code: "INVALID_CREDENTIALS",
+      message: "نام کاربری یا رمز عبور اشتباه است"
+    };
+  }
 
   const valid = await compareInput(password, user.passwordHash);
-  if (!valid) throw { status: 400, message: "Invalid credentials" };
+  if (!valid) {
+    throw {
+      status: 400,
+      code: "INVALID_CREDENTIALS",
+      message: "نام کاربری یا رمز عبور اشتباه است"
+    };
+  }
 
   const { accessToken, refreshToken } = await tokenService.issueTokens(user.id);
 
@@ -187,11 +272,11 @@ module.exports.login = async ({ identifier, password }) => {
     data: { lastLogin: new Date() }
   });
 
-  const { passwordHash, ...userWithoutPassword } = user;
+  const { passwordHash, ...userSafe } = user;
 
   return {
-    message: "Login successful",
-    user: userWithoutPassword,
+    message: "ورود موفق",
+    user: userSafe,
     accessToken,
     refreshToken
   };

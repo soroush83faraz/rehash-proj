@@ -1,5 +1,9 @@
 const prisma = require("../../config/prisma");
-const jalaali = require('jalaali-js')
+const jalaali = require("jalaali-js");
+
+// ----------------------------
+// Helpers
+// ----------------------------
 
 function toDateOnly(date) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
@@ -8,43 +12,57 @@ function toDateOnly(date) {
 function parseBirthdate(value) {
   if (!value) return undefined;
 
-  const parts = value.split(/[-/]/);
+  // yyyy-mm-dd OR yyyy/mm/dd
+  if (typeof value === "string") {
+    const parts = value.split(/[-/]/);
 
-//   if (parts.length === 3 && Number(parts[0]) > 1500) {
-//     const jy = Number(parts[0]);
-//     const jm = Number(parts[1]);
-//     const jd = Number(parts[2]);
-//     const g = jalaali.toGregorian(jy, jm, jd);
-//     return toDateOnly(new Date(g.gy, g.gm - 1, g.gd));
-//   }
+    // Jalali handling (optional – currently disabled)
+    // Example: 1402/10/12
+    // if (parts.length === 3 && Number(parts[0]) > 1500) {
+    //   const [jy, jm, jd] = parts.map(Number);
+    //   const g = jalaali.toGregorian(jy, jm, jd);
+    //   return toDateOnly(new Date(g.gy, g.gm - 1, g.gd));
+    // }
+  }
 
   const parsed = new Date(value);
   if (isNaN(parsed.getTime())) {
-    throw { status: 400, message: "Invalid birthdate format" };
+    throw {
+      status: 400,
+      code: "INVALID_BIRTHDATE",
+      message: "فرمت تاریخ تولد معتبر نیست"
+    };
   }
+
   return toDateOnly(parsed);
 }
 
-module.exports.getUserProfile = async (userId) => {
-    const profile = await prisma.profile.findUnique({
-        where: {
-            userId,
-        },
-        select: {
-            firstName : true,
-            lastName : true,
-            birthdate : true,
-            avatarUrl : true
-        }
-    })
+// ----------------------------
+// Services
+// ----------------------------
 
-    return profile
-}
+module.exports.getUserProfile = async (userId) => {
+  return prisma.profile.findUnique({
+    where: { userId },
+    select: {
+      firstName: true,
+      lastName: true,
+      birthdate: true,
+      avatarUrl: true,
+      gender: true
+    }
+  });
+};
 
 module.exports.updateUserProfile = async (userId, data) => {
-  const allowed = ["MALE", "FEMALE", "OTHER"];
-  if (data.gender && !allowed.includes(data.gender)) {
-    throw { status: 400, message: "Invalid gender value" };
+  const allowedGenders = ["MALE", "FEMALE", "OTHER"];
+
+  if (data.gender && !allowedGenders.includes(data.gender)) {
+    throw {
+      status: 400,
+      code: "INVALID_GENDER",
+      message: "جنسیت وارد شده معتبر نیست"
+    };
   }
 
   const birthdate = parseBirthdate(data.birthdate);
@@ -56,17 +74,27 @@ module.exports.updateUserProfile = async (userId, data) => {
       lastName: data.lastName,
       gender: data.gender,
       birthdate
+    },
+    select: {
+      firstName: true,
+      lastName: true,
+      birthdate: true,
+      avatarUrl: true,
+      gender: true
     }
   });
 };
 
-module.exports.updateAvatar = async(userId, avatarUrl) => {
-    return prisma.profile.update({
-        where: {
-            userId,
-        },
-        data: {
-            avatarUrl
-        }
-    })
-}
+module.exports.updateAvatar = async (userId, avatarUrl) => {
+  return prisma.profile.update({
+    where: { userId },
+    data: { avatarUrl },
+    select: {
+      firstName: true,
+      lastName: true,
+      avatarUrl: true,
+      birthdate: true,
+      gender: true
+    }
+  });
+};

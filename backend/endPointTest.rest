@@ -20,7 +20,7 @@ POST http://localhost:3000/auth/register/send-code
 Content-Type: application/json
 
 {
-  "pendingUserId": "392738cd-51b0-4365-92c7-b84ba261429e"
+  "pendingUserId": "bb6493ed-e65f-4a3e-bb44-ea3baa50580a"
 }
 
 ### 4) Verify the code (creates final user)
@@ -28,8 +28,8 @@ POST http://localhost:3000/auth/register/verify-code
 Content-Type: application/json
 
 {
-  "pendingUserId": "392738cd-51b0-4365-92c7-b84ba261429e",
-  "code": "6191"
+  "pendingUserId": "bb6493ed-e65f-4a3e-bb44-ea3baa50580a",
+  "code": "7279"
 }
 
 ### 5) Login
@@ -38,7 +38,7 @@ Content-Type: application/json
 
 {
   "identifier": "09904969220",
-  "password": "newPassword123"
+  "password": "password"
 }
 
 ### 6) Refresh token
