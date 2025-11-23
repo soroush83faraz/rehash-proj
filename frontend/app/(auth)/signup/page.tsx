@@ -16,22 +16,6 @@ export default function Signup() {
           formId={formId}
           fields={[
             {
-              name: "firstName",
-              label: "نام",
-              placeholder: "نام خود را وارد کنید",
-              type: "text",
-              isRequired: true,
-              errorMessage: "لطفا یک اسم معتبر وارد کنید",
-            },
-            {
-              name: "lastName",
-              label: "نام خانوادگی",
-              placeholder: "نام خانوادگی خود را وارد کنید",
-              type: "text",
-              isRequired: true,
-              errorMessage: "لطفا یک فامیلی معتبر وارد کنید",
-            },
-            {
               name: "email",
               label: "ایمیل یا شماره",
               placeholder: "09123456789 یا example@gmail.com",
