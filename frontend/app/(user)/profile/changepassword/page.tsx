@@ -78,8 +78,8 @@ export default function ChangePasswordPage() {
   const isRequestFilled = !!requestValues.identifier?.trim();
 
   return (
-    <div className="flex min-h-screen justify-center items-start px-4 pt-10">
-      <div className="w-full max-w-md rounded-2xl p-6" dir="rtl">
+    <div className="flex  justify-center">
+      <div className="w-full max-w-md rounded-2xl" dir="rtl">
         {/* 🔙 Back */}
         <div className="mb-4 flex justify-start">
           {step === "request" ? (
