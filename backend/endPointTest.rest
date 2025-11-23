@@ -3,7 +3,7 @@ POST http://localhost:3000/auth/check-exist
 Content-Type: application/json
 
 {
-  "identifier": "09904969220"
+  "identifier": "salehshafaghi@gmail.com"
 }
 
 ### 2) Create pending user (start registration)
@@ -12,7 +12,7 @@ Content-Type: application/json
 
 {
   "password": "password",
-  "identifier": "09904969220"
+  "identifier": "salehshafaghi@gmail.com"
 }
 
 ### 3) Send verification code
@@ -20,7 +20,7 @@ POST http://localhost:3000/auth/register/send-code
 Content-Type: application/json
 
 {
-  "pendingUserId": "bb6493ed-e65f-4a3e-bb44-ea3baa50580a"
+  "pendingUserId": "ea483e81-c80e-4abb-96ab-8c3ccdcf664f"
 }
 
 ### 4) Verify the code (creates final user)
@@ -28,8 +28,8 @@ POST http://localhost:3000/auth/register/verify-code
 Content-Type: application/json
 
 {
-  "pendingUserId": "bb6493ed-e65f-4a3e-bb44-ea3baa50580a",
-  "code": "7279"
+  "pendingUserId": "ea483e81-c80e-4abb-96ab-8c3ccdcf664f",
+  "code": "2806"
 }
 
 ### 5) Login
@@ -38,7 +38,7 @@ Content-Type: application/json
 
 {
   "identifier": "09904969220",
-  "password": "password"
+  "password": "newPassword123"
 }
 
 ### 6) Refresh token

@@ -2,7 +2,7 @@ const prisma = require("../../config/prisma.js");
 const { hashInput, compareInput } = require("../../utils/hashing");
 const { parseIdentifier } = require("../../utils/identifier");
 const tokenService = require("./token.service");
-
+const {sendEmail} = require('./../../utils/codeSend.js')
 // --------------------------
 // Helpers
 // --------------------------
@@ -116,7 +116,7 @@ module.exports.createPendingUser = async (identifier, password) => {
   const rawCode = Math.floor(1000 + Math.random() * 9000).toString();
   const hashedCode = await hashInput(rawCode);
 
-  const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 min
+  const expiresAt = new Date(Date.now() + 2 * 60 * 1000); // 10 min
 
   const pendingUser = await prisma.pendingUser.create({
     data: {
@@ -128,7 +128,8 @@ module.exports.createPendingUser = async (identifier, password) => {
     }
   });
 
-  // TODO: send rawCode by SMS/email
+  console.log("Verification code:", rawCode);
+  if (email) await sendEmail({to: email,code:rawCode})
 
   return { pendingUserId: pendingUser.id };
 };
@@ -153,7 +154,7 @@ module.exports.sendVerificationCode = async (pendingUserId) => {
   console.log("Verification code:", rawCode);
 
   const hashedCode = await hashInput(rawCode);
-  const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+  const expiresAt = new Date(Date.now() + process.env.VERIFICATION_CODE_EXPIRY_MINUTES * 60 * 1000);
 
   await prisma.pendingUser.update({
     where: { id: pendingUserId },
@@ -163,7 +164,7 @@ module.exports.sendVerificationCode = async (pendingUserId) => {
     }
   });
 
-  // TODO send rawCode
+  if (pending.email) await sendEmail({to: pending.email,code:rawCode})
 
   return true;
 };
