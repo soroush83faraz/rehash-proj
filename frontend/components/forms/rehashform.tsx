@@ -1,7 +1,7 @@
 // RehashForm.tsx
 "use client";
 
-import React, { useRef, useState, useEffect } from "react";
+import React, { useRef, useState } from "react";
 import { Form, Input } from "@heroui/react";
 
 type FieldConfig = {
