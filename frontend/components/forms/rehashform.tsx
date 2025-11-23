@@ -2,30 +2,65 @@
 "use client";
 
 import React, { useRef, useState } from "react";
-import { Form, Input } from "@heroui/react";
+import { Form, Input, DatePicker } from "@heroui/react";
+import type { DateValue } from "@internationalized/date";
+import { I18nProvider } from "@react-aria/i18n";
 
-type FieldConfig = {
-  name: string;
+// ------------------ Shared style types ------------------
+
+type FieldVariant = "flat" | "bordered" | "faded" | "underlined";
+type FieldColor =
+  | "default"
+  | "primary"
+  | "secondary"
+  | "success"
+  | "warning"
+  | "danger";
+
+// ------------------ FieldConfig ------------------
+
+type BaseFieldConfig = {
+  name: string; // کلید اصلی/ID فیلد در FormData
   label?: string;
   placeholder?: string;
-  type?: string;
   isRequired?: boolean;
   errorMessage?: string;
   labelPlacement?: "inside" | "outside" | "outside-left";
   autoComplete?: string;
-  //checking if the input is valid
   pattern?: RegExp;
   patternErrorMessage?: string;
+
+  // 🎨 استایل‌های مشترک بین Input و DatePicker
+  variant?: FieldVariant;
+  color?: FieldColor;
 };
+
+type InputFieldConfig = BaseFieldConfig & {
+  kind?: "input"; // پیش‌فرض
+  type?: string; // "text" | "email" | "password" | ...
+};
+
+type DatePickerFieldConfig = BaseFieldConfig & {
+  kind: "datePicker"; // 👈 فیلدهای تقویمی HeroUI
+  granularity?: "day" | "hour" | "minute" | "second";
+  minValue?: DateValue | null | undefined;
+  maxValue?: DateValue | null | undefined;
+};
+
+export type FieldConfig = InputFieldConfig | DatePickerFieldConfig;
+
+// ------------------ Props ------------------
 
 type RehashFormProps = {
   fields: FieldConfig[];
   onSubmit?: (values: Record<string, FormDataEntryValue>) => void;
   className?: string;
   formId?: string;
-  onValuesChange?: (values: Record<string, string>) => void; // ✅ IMPORTANT
+  onValuesChange?: (values: Record<string, string>) => void;
   initialValues?: Record<string, string>;
 };
+
+// ------------------ Component ------------------
 
 export default function RehashForm({
   fields,
@@ -35,6 +70,7 @@ export default function RehashForm({
   onValuesChange,
   initialValues = {},
 }: RehashFormProps) {
+  // همه‌ی مقادیر (متن، ایمیل، پسورد، تاریخ، ...) به صورت string
   const [values, setValues] = useState<Record<string, string>>(
     () => initialValues || {}
   );
@@ -43,6 +79,8 @@ export default function RehashForm({
     Record<string, boolean>
   >({});
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
+
+  // ------------------ Password Validation ------------------
 
   const runPasswordValidation = (newValues: Record<string, string>) => {
     const pwd = newValues.password ?? "";
@@ -67,14 +105,18 @@ export default function RehashForm({
     });
   };
 
+  // ------------------ Common Change Handler ------------------
+
   const handleChange = (name: string, value: string) => {
     const newValues = { ...values, [name]: value };
     setValues(newValues);
 
+    // اعتبارسنجی پسورد
     if (name === "password" || name === "confirmPassword") {
       runPasswordValidation(newValues);
     }
 
+    // اعتبارسنجی pattern سفارشی فقط برای فیلدهای متنی
     const fieldConfig = fields.find((f) => f.name === name);
     if (fieldConfig?.pattern) {
       setExtraErrors((prev) => {
@@ -93,9 +135,11 @@ export default function RehashForm({
       });
     }
 
-    // ✅ this is what updates `requestValues` / `verifyValues` in the page
+    // ریپورت کردن به بیرون
     onValuesChange?.(newValues);
   };
+
+  // ------------------ Enter Navigation ------------------
 
   const handleKeyDown = (
     e: React.KeyboardEvent,
@@ -108,10 +152,12 @@ export default function RehashForm({
       const currentValue = (e.currentTarget as HTMLInputElement).value;
       const newValues = { ...values, [name]: currentValue };
       setValues(newValues);
+
       if (name === "password" || name === "confirmPassword") {
         runPasswordValidation(newValues);
       }
-      onValuesChange?.(newValues); // ✅ also here
+
+      onValuesChange?.(newValues);
 
       const next = inputRefs.current[index + 1];
       if (next) {
@@ -121,6 +167,8 @@ export default function RehashForm({
       }
     }
   };
+
+  // ------------------ Submit ------------------
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -143,6 +191,7 @@ export default function RehashForm({
       newExtraErrors.confirmPassword = "تکرار رمز عبور مطابقت ندارد";
     }
 
+    // pattern برای فیلدهای input (تاریخ هم اگر خواستی می‌تونی با pattern چک کنی)
     fields.forEach((field) => {
       const pattern = field.pattern;
       if (!pattern) return;
@@ -172,60 +221,103 @@ export default function RehashForm({
     }));
   };
 
-  return (
-    <Form id={formId} className={className} onSubmit={handleSubmit}>
-      {fields.map((field, index) => {
-        const isPasswordField =
-          field.name === "password" || field.name === "confirmPassword";
-        const customError = extraErrors[field.name];
-        const visible = passwordVisible[field.name] ?? false;
-        const requiredMessage =
-          field.errorMessage || "لطفاً این فیلد را پر کنید";
+  // ------------------ Field Renderer ------------------
 
-        return (
-          <Input
-            key={`${field.name}-${index}`}
-            ref={(el) => {
-              inputRefs.current[index] = el;
-            }}
+  const renderField = (field: FieldConfig, index: number) => {
+    const customError = extraErrors[field.name];
+    const requiredMessage =
+      field.errorMessage || "لطفاً این فیلد را پر کنید";
+
+    const isPasswordField =
+      field.name === "password" || field.name === "confirmPassword";
+    const visible = passwordVisible[field.name] ?? false;
+
+    // 🎨 استایل پیش‌فرض اگر چیزی ندی
+    const variant = field.variant ?? "bordered";
+    const color = field.color ?? "default";
+
+    // -------- DatePicker field --------
+    if (field.kind === "datePicker") {
+      return (
+        <I18nProvider
+          key={`${field.name}-${index}`}
+          locale="fa-IR-u-ca-persian"
+        >
+          <DatePicker classNames={{label:"text-black dark:text-white"}}
             name={field.name}
             label={field.label}
-            placeholder={field.placeholder}
-            type={
-              isPasswordField
-                ? visible
-                  ? "text"
-                  : "password"
-                : field.type ?? "text"
-            }
-            autoComplete={field.autoComplete}
+            variant={variant}
+            color={color}
             isRequired={field.isRequired}
-            value={values[field.name] ?? ""}
             isInvalid={!!customError}
             errorMessage={customError ?? field.errorMessage}
             labelPlacement={field.labelPlacement ?? "outside"}
-            onChange={(e) => {
-              (e.target as HTMLInputElement).setCustomValidity("");
-              handleChange(field.name, e.target.value);
+            granularity={field.granularity ?? "day"}
+            minValue={field.minValue}
+            maxValue={field.maxValue}
+            onChange={(date: DateValue | null) => {
+              const strValue = date ? date.toString() : "";
+              handleChange(field.name, strValue);
             }}
-            onKeyDown={(e) => handleKeyDown(e, index, field.name)}
-            onInvalid={(e) => {
-              (e.target as HTMLInputElement).setCustomValidity(requiredMessage);
-            }}
-            endContent={
-              isPasswordField && (
-                <button
-                  type="button"
-                  onClick={() => togglePassword(field.name)}
-                  className="text-xs text-default-500 focus:outline-none"
-                >
-                  {visible ? "🔑" : "🔐"}
-                </button>
-              )
-            }
+            validationBehavior="native"
           />
-        );
-      })}
+        </I18nProvider>
+      );
+    }
+
+    // -------- Input field (default) --------
+
+    const inputType =
+      isPasswordField && !visible
+        ? "password"
+        : field.type ?? (isPasswordField ? "password" : "text");
+
+    return (
+      <Input
+        key={`${field.name}-${index}`}
+        ref={(el) => {
+          inputRefs.current[index] = el;
+        }}
+        name={field.name}
+        label={field.label}
+        placeholder={field.placeholder}
+        type={inputType}
+        autoComplete={field.autoComplete}
+        isRequired={field.isRequired}
+        value={values[field.name] ?? ""}
+        isInvalid={!!customError}
+        errorMessage={customError ?? field.errorMessage}
+        labelPlacement={field.labelPlacement ?? "outside"}
+        variant={variant}
+        color={color}
+        onChange={(e) => {
+          (e.target as HTMLInputElement).setCustomValidity("");
+          handleChange(field.name, e.target.value);
+        }}
+        onKeyDown={(e) => handleKeyDown(e, index, field.name)}
+        onInvalid={(e) => {
+          (e.target as HTMLInputElement).setCustomValidity(requiredMessage);
+        }}
+        endContent={
+          isPasswordField && (
+            <button
+              type="button"
+              onClick={() => togglePassword(field.name)}
+              className="text-xs text-default-500 focus:outline-none"
+            >
+              {visible ? "🔑" : "🔐"}
+            </button>
+          )
+        }
+      />
+    );
+  };
+
+  // ------------------ Render ------------------
+
+  return (
+    <Form id={formId} className={className} onSubmit={handleSubmit}>
+      {fields.map((field, index) => renderField(field, index))}
     </Form>
   );
 }

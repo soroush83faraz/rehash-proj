@@ -1,95 +1,84 @@
+// SignupForm.tsx
 "use client";
-import RehashForm from "@/components/forms/rehashform";
-import RehashButton from "@/components/ui/customizedUIs/RehashButton";
-import { Calendar, Radio, RadioGroup } from "@heroui/react";
-import Link from "next/link";
-import { I18nProvider } from "@react-aria/i18n";
-import { GenderRadio } from "@/components/forms/RehashGenderRadio";
 
-const FirstLoginPage = () => {
-  const formId = "first-login";
+import React, { useState } from "react";
+import RehashForm, { FieldConfig } from "@/components/forms/rehashform";
+
+export default function SignupForm() {
+  const [liveValues, setLiveValues] = useState<Record<string, string>>({});
+
+  const fields: FieldConfig[] = [
+    {
+      kind: "input",
+      name: "email",
+      label: "ایمیل",
+      placeholder: "ایمیل خود را وارد کنید",
+      type: "email",
+      isRequired: true,
+      autoComplete: "email",
+      errorMessage: "ایمیل الزامی است",
+      pattern: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+      patternErrorMessage: "فرمت ایمیل صحیح نیست",
+    },
+    {
+      kind: "input",
+      name: "password",
+      label: "رمز عبور",
+      placeholder: "حداقل ۸ کاراکتر",
+      type: "password",
+      isRequired: true,
+      autoComplete: "new-password",
+      errorMessage: "رمز عبور الزامی است",
+    },
+    {
+      kind: "input",
+      name: "confirmPassword",
+      label: "تکرار رمز عبور",
+      placeholder: "رمز عبور را دوباره وارد کنید",
+      type: "password",
+      isRequired: true,
+      autoComplete: "new-password",
+      errorMessage: "تکرار رمز عبور الزامی است",
+    },
+  {
+    kind: "datePicker",
+    name: "birthday",
+    label: "تاریخ تولد",
+    variant: "bordered",
+    color: "success",
+    isRequired: true,
+  },
+    {
+      kind: "input",
+      name: "phone",
+      label: "شماره موبایل",
+      placeholder: "09123456789",
+      type: "tel",
+      pattern: /^09\d{9}$/,
+      patternErrorMessage: "فرمت شماره موبایل صحیح نیست",
+    },
+  ];
+
+  const handleSubmit = (data: Record<string, FormDataEntryValue>) => {
+    // اینجا همه‌چیز رو داری: email, password, birthday, phone, ...
+    console.log("SUBMIT DATA:", data);
+  };
+
   return (
-    <main>
-      <div className="min-h-screen  px-4">
-        <h1 className="text-2xl font-bold mb-6 text-center">
-          تکمیل پروفایل کاربر
+    <div className="flex min-h-screen items-center justify-center bg-background">
+      <div className="w-full max-w-sm rounded-2xl  p-6 ">
+        <h1 className="mb-4 text-center text-xl font-semibold">
+          فرم ثبت‌نام
         </h1>
 
-        <div className="flex flex-col items-center">
-          <RehashForm
-            formId={formId}
-            fields={[
-              {
-                name: "name",
-                label: "نام",
-                placeholder: "نام خود را وارد کنید",
-                type: "text",
-                isRequired: true,
-                errorMessage: "لطفا نام خود را وارد کنید",
-              },
-              {
-                name: "lastName",
-                label: "نام خانوادگی",
-                placeholder: "نام خانوادگی خود را وارد کنید",
-                type: "text",
-                isRequired: false,
-                errorMessage: "لطفا نام خانوادگی خود را وارد کنید",
-              },
-              {
-                name: "nickname",
-                label: "نام نمایشی",
-                placeholder: "نامی که دیگران در برنامه می‌بینند",
-                type: "text",
-                isRequired: false,
-                errorMessage: "لطفا نام نمایشی خود را وارد کنید",
-              },
-            ]}
-          />
-        </div>
-
-        <div className="flex flex-col gap-3 mt-4">
-          <span className="text-sm">تاریخ تولد</span>
-          <I18nProvider locale="fa-IR-u-ca-persian">
-            <Calendar
-              showMonthAndYearPickers
-              color="success"
-              aria-label="Date (Persian Calendar)"
-            />
-          </I18nProvider>
-        </div>
-        <div className="flex justify-center mt-3">
-          <RadioGroup
-            classNames={{
-              wrapper: "gap-6 mr-2",
-              base: "gap-3 w-80",
-              label: "text-black text-sm",
-            }}
-            orientation="horizontal"
-            label="جنسیت"
-          >
-            <GenderRadio value="مرد">مرد</GenderRadio>
-            <GenderRadio value="زن">زن</GenderRadio>
-          </RadioGroup>
-        </div>
-        <div className="w-full max-w-xs mx-auto mt-4">
-          <RehashButton
-            text="تایید"
-            customColor="green"
-            customSize="medium"
-            type="submit"
-            form={formId}
-          />
-        </div>
-
-        <div className="flex items-center justify-center gap-1 text-sm mt-4">
-          <span className="text-gray-700">قبلاً ثبت‌نام کردی؟</span>
-          <Link href="/login" className="font-semibold text-green-600">
-            ورود
-          </Link>
-        </div>
+        <RehashForm
+          fields={fields}
+          onSubmit={handleSubmit}
+          onValuesChange={setLiveValues}
+          formId="signup-form"
+          className="w-full flex flex-col gap-4"
+        />
       </div>
-    </main>
+    </div>
   );
-};
-
-export default FirstLoginPage;
+}
