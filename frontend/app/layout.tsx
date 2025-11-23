@@ -1,18 +1,7 @@
-import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import Providers from "./providers";
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
 
 const vazirmatn = localFont({
   src: [
@@ -40,20 +29,13 @@ export const metadata: Metadata = {
   description: "Rehash application",
 };
 
-export const viewport: Viewport = {
-  width: "device-width",
-  initialScale: 1,
-};
-
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html
       lang="fa"
       dir="rtl"
-      suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} ${vazirmatn.variable}`}
     >
-      <body className="antialiased">
+      <body className="antialiased" style={{ fontFamily: "vazirmatn" }}>
         <Providers>{children}</Providers>
       </body>
     </html>

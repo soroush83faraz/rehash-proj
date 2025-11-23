@@ -57,7 +57,7 @@ const Login = () => {
 
         {/* لینک پایین */}
         <div className="flex items-center justify-center gap-1 text-sm mt-4">
-          <span className="text-gray-700">حساب کاربری نداری؟</span>
+          <span>حساب کاربری نداری؟</span>
           <Link href="/signup" className="font-semibold text-green-600">
             ثبت نام
           </Link>

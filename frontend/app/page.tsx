@@ -3,8 +3,8 @@ import RehashButton from "../components/ui/customizedUIs/RehashButton";
 
 const Page = () => {
   return (
-    <main className="min-h-screen bg-background text-foreground flex items-center justify-center">
-      <section className="w-full max-w-md bg-background flex flex-col justify-between px-8 py-16 gap-16">
+    <main className="min-h-screen flex items-center justify-center">
+      <section className="w-full max-w-md flex flex-col justify-between px-8 py-16 gap-16">
         <div className="text-center">
           <h1 className="text-3xl font-bold mb-2">جای لوگو</h1>
           <p className="text-sm text-gray-500 py-4">
