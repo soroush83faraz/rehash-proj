@@ -53,6 +53,15 @@ model RefreshToken {
   @@index([userId])
 }
 
+model OtpVerification {
+  id          String   @id @default(uuid())
+  identifier  String   // email or phone
+  codeHash    String
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+}
+
+
 model Profile {
   id        String    @id @default(uuid())
   userId    String    @unique

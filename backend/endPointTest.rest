@@ -1,4 +1,6 @@
-### 1) Check if identifier already exists
+############################################################
+# AUTH — Identifier Existence Check
+############################################################
 POST http://localhost:3000/auth/check-exist
 Content-Type: application/json
 
@@ -6,33 +8,45 @@ Content-Type: application/json
   "identifier": "salehshafaghi@gmail.com"
 }
 
-### 2) Create pending user (start registration)
+
+############################################################
+# AUTH — Begin Registration (Pending User)
+############################################################
 POST http://localhost:3000/auth/pending-register
 Content-Type: application/json
 
 {
-  "password": "password",
-  "identifier": "salehshafaghi@gmail.com"
+  "identifier": "salehshafaghi@gmail.com",
+  "password": "password"
 }
 
-### 3) Send verification code
+
+############################################################
+# AUTH — Send Verification Code to Pending User
+############################################################
 POST http://localhost:3000/auth/register/send-code
 Content-Type: application/json
 
 {
-  "pendingUserId": "ea483e81-c80e-4abb-96ab-8c3ccdcf664f"
+  "pendingUserId": "19d1afa2-431e-49f8-bbb4-06102cdfc970"
 }
 
-### 4) Verify the code (creates final user)
+
+############################################################
+# AUTH — Verify Pending User (Complete Registration)
+############################################################
 POST http://localhost:3000/auth/register/verify-code
 Content-Type: application/json
 
 {
-  "pendingUserId": "ea483e81-c80e-4abb-96ab-8c3ccdcf664f",
-  "code": "2806"
+  "pendingUserId": "19d1afa2-431e-49f8-bbb4-06102cdfc970",
+  "code": "2311"
 }
 
-### 5) Login
+
+############################################################
+# AUTH — Password Login
+############################################################
 POST http://localhost:3000/auth/login
 Content-Type: application/json
 
@@ -41,18 +55,67 @@ Content-Type: application/json
   "password": "password"
 }
 
-### 6) Refresh token
+
+############################################################
+# AUTH — Refresh Token
+# (Requires cookie refreshToken set by backend)
+############################################################
 POST http://localhost:3000/auth/refresh
 
 
-### 7) Get profile (protected)
+############################################################
+# AUTH — Logout (Revokes Refresh Token)
+############################################################
+POST http://localhost:3000/auth/logout
+
+
+
+############################################################
+# OTP LOGIN — Request OTP
+############################################################
+POST http://localhost:3000/auth/send-otp
+Content-Type: application/json
+
+{
+  "identifier": "salehshafaghi@gmail.com"
+}
+
+############################################################
+# 9) OTP LOGIN — Resend OTP using verificationId
+############################################################
+POST http://localhost:3000/auth/resend-otp
+Content-Type: application/json
+
+{
+  "verificationId": "4c59afda-f7e1-454b-88a5-26690839175f"
+}
+
+############################################################
+# OTP LOGIN — Verify OTP
+############################################################
+POST http://localhost:3000/auth/verify-otp
+Content-Type: application/json
+
+{
+  "verificationId": "4c59afda-f7e1-454b-88a5-26690839175f",
+  "code": "6433"
+}
+
+
+
+############################################################
+# PROFILE — Get Profile (Protected)
+############################################################
 GET http://localhost:3000/profile
-Authorization: Bearer ***REMOVED-JWT***
+Authorization: Bearer REPLACE_ACCESS_TOKEN
 
 
-### 8) Update profile (protected)
+
+############################################################
+# PROFILE — Update Profile (Protected)
+############################################################
 PUT http://localhost:3000/profile
-Authorization: Bearer ***REMOVED-JWT***
+Authorization: Bearer REPLACE_ACCESS_TOKEN
 Content-Type: application/json
 
 {
@@ -62,22 +125,32 @@ Content-Type: application/json
   "birthdate": "1993-11-10"
 }
 
-### 9) Get user info (protected)
+
+
+############################################################
+# USER — Get User Info (Protected)
+############################################################
 GET http://localhost:3000/user
-Authorization: Bearer ***REMOVED-JWT***
+Authorization: Bearer REPLACE_ACCESS_TOKEN
 
-### 10) Soft delete user (protected)
+
+
+############################################################
+# USER — Soft Delete User (Protected)
+############################################################
 DELETE http://localhost:3000/user
-Authorization: Bearer ***REMOVED-JWT***
+Authorization: Bearer REPLACE_ACCESS_TOKEN
 
-### 11) Change user password (protected)
+
+
+############################################################
+# USER — Change Password (Protected)
+############################################################
 PUT http://localhost:3000/user/password
-Authorization: Bearer ***REMOVED-JWT***
+Authorization: Bearer REPLACE_ACCESS_TOKEN
 Content-Type: application/json
 
 {
   "newPassword": "newPassword123"
 }
 
-### 12) Logout
-POST http://localhost:3000/auth/logout
