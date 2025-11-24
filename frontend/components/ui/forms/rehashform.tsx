@@ -4,6 +4,7 @@ import React, { useRef, useState } from "react";
 import { Form, Input, DatePicker } from "@heroui/react";
 import type { DateValue } from "@internationalized/date";
 import { I18nProvider } from "@react-aria/i18n";
+import RehashLabel from "@/components/ui/typography/RehashLabel";
 
 // ------------------ Shared style types ------------------
 
@@ -243,33 +244,41 @@ export default function RehashForm({
     const variant = field.variant ?? "bordered";
     const color = field.color ?? "default";
 
+    //lale node for our custom form label
+    const labelNode = field.label ? (
+      <RehashLabel required={field.isRequired}>{field.label}</RehashLabel>
+    ) : undefined;
+
     // -------- DatePicker field --------
     if (field.kind === "datePicker") {
       return (
-        <I18nProvider
-          key={`${field.name}-${index}`}
-          locale="fa-IR-u-ca-persian"
-        >
-          <DatePicker
-            classNames={{ label: "text-black dark:text-white" }}
-            name={field.name}
-            label={field.label}
-            variant={variant}
-            color={color}
-            isRequired={field.isRequired}
-            isInvalid={!!customError}
-            errorMessage={customError ?? field.errorMessage}
-            labelPlacement={field.labelPlacement ?? "outside"}
-            granularity={field.granularity ?? "day"}
-            minValue={field.minValue}
-            maxValue={field.maxValue}
-            onChange={(date: DateValue | null) => {
-              const strValue = date ? date.toString() : "";
-              handleChange(field.name, strValue);
-            }}
-            validationBehavior="native"
-          />
-        </I18nProvider>
+        <div key={`${field.name}-${index}`} className="w-full">
+          {field.label && (
+            <RehashLabel required={field.isRequired}>{field.label}</RehashLabel>
+          )}
+          <I18nProvider locale="fa-IR-u-ca-persian">
+            <DatePicker
+              className="w-full"
+              classNames={{ label: "text-black dark:text-white" }}
+              name={field.name}
+              label={undefined} // no internal label
+              labelPlacement="inside"
+              variant={variant}
+              color={color}
+              isRequired={field.isRequired}
+              isInvalid={!!customError}
+              errorMessage={customError ?? field.errorMessage}
+              granularity={field.granularity ?? "day"}
+              minValue={field.minValue}
+              maxValue={field.maxValue}
+              onChange={(date: DateValue | null) => {
+                const strValue = date ? date.toString() : "";
+                handleChange(field.name, strValue);
+              }}
+              validationBehavior="native"
+            />
+          </I18nProvider>
+        </div>
       );
     }
 
@@ -281,43 +290,50 @@ export default function RehashForm({
         : field.type ?? (isPasswordField ? "password" : "text");
 
     return (
-      <Input
-        key={`${field.name}-${index}`}
-        ref={(el) => {
-          inputRefs.current[index] = el;
-        }}
-        name={field.name}
-        label={field.label}
-        placeholder={field.placeholder}
-        type={inputType}
-        autoComplete={field.autoComplete}
-        isRequired={field.isRequired}
-        value={values[field.name] ?? ""}
-        isInvalid={!!customError}
-        errorMessage={customError ?? field.errorMessage}
-        labelPlacement={field.labelPlacement ?? "outside"}
-        variant={variant}
-        color={color}
-        onChange={(e) => {
-          (e.target as HTMLInputElement).setCustomValidity("");
-          handleChange(field.name, e.target.value);
-        }}
-        onKeyDown={(e) => handleKeyDown(e, index, field.name)}
-        onInvalid={(e) => {
-          (e.target as HTMLInputElement).setCustomValidity(requiredMessage);
-        }}
-        endContent={
-          isPasswordField && (
-            <button
-              type="button"
-              onClick={() => togglePassword(field.name)}
-              className="text-xs text-default-500 focus:outline-none"
-            >
-              {visible ? "🔑" : "🔐"}
-            </button>
-          )
-        }
-      />
+      <div key={field.name} className="w-full">
+        {/* Our custom label */}
+        {field.label && (
+          <RehashLabel required={field.isRequired}>{field.label}</RehashLabel>
+        )}
+
+        <Input
+          ref={(el) => {
+            inputRefs.current[index] = el;
+          }}
+          name={field.name}
+          placeholder={field.placeholder}
+          type={inputType}
+          autoComplete={field.autoComplete}
+          isRequired={field.isRequired}
+          value={values[field.name] ?? ""}
+          isInvalid={!!customError}
+          errorMessage={customError ?? field.errorMessage}
+          variant={variant}
+          color={color}
+          // IMPORTANT — disable internal labels:
+          label={undefined}
+          labelPlacement="inside"
+          onChange={(e) => {
+            (e.target as HTMLInputElement).setCustomValidity("");
+            handleChange(field.name, e.target.value);
+          }}
+          onKeyDown={(e) => handleKeyDown(e, index, field.name)}
+          onInvalid={(e) => {
+            (e.target as HTMLInputElement).setCustomValidity(requiredMessage);
+          }}
+          endContent={
+            isPasswordField && (
+              <button
+                type="button"
+                onClick={() => togglePassword(field.name)}
+                className="text-xs text-default-500 focus:outline-none"
+              >
+                {visible ? "🔑" : "🔐"}
+              </button>
+            )
+          }
+        />
+      </div>
     );
   };
 
