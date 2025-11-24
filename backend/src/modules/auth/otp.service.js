@@ -25,15 +25,14 @@ function hashOtpCode(code) {
  *  - creates a new OTP row
  *  - returns the plain code (to send) plus the row (for debugging, if needed)
  */
-async function createOrReplaceOtp({ identifier, userId = null, type }) {
+async function createOrReplaceOtp({ identifier, userId = null }){
+
   const parsed = parseIdentifier(identifier);
 
   if (parsed.type === "invalid") {
     throw {
       status: 400,
       message: "Invalid email or phone number format",
-      isOtpError: true,
-      code: "INVALID_IDENTIFIER"
     };
   }
 
@@ -43,8 +42,6 @@ async function createOrReplaceOtp({ identifier, userId = null, type }) {
     throw {
       status: 400,
       message: "Email or phone number is required",
-      isOtpError: true,
-      code: "IDENTIFIER_REQUIRED"
     };
   }
 
@@ -57,7 +54,6 @@ async function createOrReplaceOtp({ identifier, userId = null, type }) {
 
   // Expire any previous active OTPs for this identifier + type
   const whereBase = {
-    type,
     usedAt: null,
     expiresAt: { gt: new Date() }
   };
@@ -76,7 +72,6 @@ async function createOrReplaceOtp({ identifier, userId = null, type }) {
     email,
     phoneNumber,
     codeHash,
-    type,
     channel,
     attempts: 0,
     expiresAt
@@ -102,7 +97,8 @@ async function createOrReplaceOtp({ identifier, userId = null, type }) {
  *  - { ok: true, otp: <record> }
  *  - { ok: false, reason: "NOT_FOUND_OR_EXPIRED" | "TOO_MANY_ATTEMPTS" | "INVALID_CODE" | "INVALID_IDENTIFIER" | "IDENTIFIER_REQUIRED" }
  */
-async function verifyOtp({ identifier, code, type }) {
+async function verifyOtp({ identifier, code }) {
+
   const parsed = parseIdentifier(identifier);
 
   if (parsed.type === "invalid") {
@@ -116,7 +112,6 @@ async function verifyOtp({ identifier, code, type }) {
   }
 
   const whereBase = {
-    type,
     usedAt: null,
     expiresAt: { gt: new Date() }
   };

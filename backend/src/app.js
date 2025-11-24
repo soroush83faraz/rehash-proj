@@ -18,7 +18,6 @@ app.get('/', (req, res) => {
 
 app.use('/auth',authRoute);
 
-app.use(otpErrorMiddleware);
 app.use(errorMiddleware);
 
 module.exports = app;
