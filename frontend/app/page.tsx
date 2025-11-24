@@ -1,15 +1,19 @@
 import Link from "next/link";
 import RehashButton from "../components/ui/buttons/RehashButton";
+import RehashTitle from "../components/ui/typography/RehashTitle";
+import RehashText from "../components/ui/typography/RehashText";
 
 const Page = () => {
   return (
     <main className="min-h-screen flex items-center justify-center">
       <section className="w-full max-w-md flex flex-col justify-between px-8 py-16 gap-16">
         <div className="text-center">
-          <h1 className="text-3xl font-bold mb-2">جای لوگو</h1>
-          <p className="text-sm text-gray-500 py-4">
+          <RehashTitle className="text-3xl font-bold mb-2">
+            جای لوگو
+          </RehashTitle>
+          <RehashText className="text-sm text-gray-500 py-4">
             با آدم های فعال آشنا شو و فعالیت های جدید پیدا کن
-          </p>
+          </RehashText>
         </div>
 
         <div className="w-full flex flex-col gap-4 items-center justify-center">

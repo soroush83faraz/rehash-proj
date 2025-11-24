@@ -2,19 +2,22 @@ import RehashForm from "@/components/ui/forms/rehashform";
 import RehashButton from "@/components/ui/buttons/RehashButton";
 import Link from "next/link";
 
+import RehashTitle from "@/components/ui/typography/RehashTitle";
+import RehashText from "@/components/ui/typography/RehashText";
+
 export default function Signup() {
   const formId = "signup-form";
 
   return (
     <main>
       <div className="min-h-screen flex flex-col items-center justify-center px-4">
-        <h1 className="text-2xl font-bold mb-6 text-center">
+        <RehashTitle className="mb-6 text-center">
           ثبت نام در Rehash
-        </h1>
+        </RehashTitle>
 
         <RehashForm
           formId={formId}
-          logOnSubmit // 👈 این باعث میشه محتویات فرم تو کنسول لاگ بشه
+          logOnSubmit
           fields={[
             {
               name: "email",
@@ -49,12 +52,12 @@ export default function Signup() {
             customColor="green"
             customSize="medium"
             type="submit"
-            form={formId} // 👈 این فرم رو submit می‌کنه
+            form={formId}
           />
         </div>
 
         <div className="flex items-center justify-center gap-1 text-sm mt-4">
-          <span className="text-gray-700">قبلاً ثبت‌نام کردی؟</span>
+          <RehashText className="text-gray-700">قبلاً ثبت‌نام کردی؟</RehashText>
           <Link href="/login" className="font-semibold text-green-600">
             ورود
           </Link>

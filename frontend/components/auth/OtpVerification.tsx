@@ -5,6 +5,9 @@ import RehashForm from "@/components/ui/forms/rehashform";
 import RehashButton from "@/components/ui/buttons/RehashButton";
 import { showRehashToast } from "@/components/ui/feedback/rehashToast";
 
+import RehashSubTitle from "@/components/ui/typography/RehashSubTitle";
+import RehashText from "@/components/ui/typography/RehashText";
+
 type OtpVerificationProps = {
   onSubmitOtp: (otp: string) => void | Promise<void>;
   /** Optional text overrides so you can reuse this later (e.g. in change-password flow) */
@@ -77,8 +80,10 @@ export default function OtpVerification({
   return (
     <>
       <div className="mb-4 text-start">
-        <h2 className="mb-2 text-3xl font-extrabold">{title}</h2>
-        <p className="text-gray-600">{subtitle}</p>
+        <RehashSubTitle className="mb-2 text-3xl font-extrabold">
+          {title}
+        </RehashSubTitle>
+        <RehashText className="text-gray-600">{subtitle}</RehashText>
       </div>
 
       <RehashForm

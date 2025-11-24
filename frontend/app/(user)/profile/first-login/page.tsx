@@ -2,6 +2,9 @@ import RehashForm, { FieldConfig } from "@/components/ui/forms/rehashform";
 import RehashButton from "@/components/ui/buttons/RehashButton";
 import GenderSelector from "../components/genderselector";
 
+import RehashTitle from "@/components/ui/typography/RehashTitle";
+import RehashDescription from "@/components/ui/typography/RehashDescription";
+
 export default function SignupForm() {
   const formId = "signup-form";
 
@@ -15,7 +18,7 @@ export default function SignupForm() {
       isRequired: true,
       autoComplete: "email",
       errorMessage: "ایمیل الزامی است",
-      pattern: "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$", // حتما string بمونه
+      pattern: "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$", // توجه: اگر FieldConfig الان RegExp می‌خواهد، این را باید تبدیل کنی
       patternErrorMessage: "فرمت ایمیل صحیح نیست",
     },
     {
@@ -60,15 +63,14 @@ export default function SignupForm() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background">
       <div className="w-full max-w-sm rounded-2xl p-6">
-        <h1 className="mb-4 text-center text-xl font-semibold">
+        <RehashTitle className="mb-4 text-center text-xl font-semibold">
           تکمیل پروفایل کاربر
-        </h1>
-        <h6 className="mb-4 text-center text-sm leading-relaxed">
+        </RehashTitle>
+        <RehashDescription className="mb-4 text-center text-sm leading-relaxed">
           لطفا اطلاعات پایه‌ای پروفایل خود را تکمیل نمایید. نام و نام خانوادگی
           الزامی و بقیه‌ی فیلدها اختیاری هستند.
-        </h6>
+        </RehashDescription>
 
-        {/* 👇 اینجا را به React بگو اگر اختلاف جزئی بود، غر نزن */}
         <div suppressHydrationWarning>
           <RehashForm
             fields={fields}

@@ -7,6 +7,10 @@ import RehashForm from "@/components/ui/forms/rehashform";
 import { showRehashToast } from "@/components/ui/feedback/rehashToast";
 import OtpVerification from "@/components/auth/OtpVerification";
 
+import RehashTitle from "@/components/ui/typography/RehashTitle";
+import RehashSubTitle from "@/components/ui/typography/RehashSubTitle";
+import RehashText from "@/components/ui/typography/RehashText";
+
 type Step = "request" | "verify";
 
 export default function ForgotPasswordPage() {
@@ -63,26 +67,20 @@ export default function ForgotPasswordPage() {
 
   // when user submits OTP (from OtpVerification)
   const handleOtpSubmit = async (otp: string) => {
-    // Here you would call your backend to verify OTP for `identifier`
-    // Example:
-    // await api.verifyForgotPasswordOtp({ identifier, otp });
-
     showRehashToast({
       message: "کد تأیید شد ",
       type: "success",
     });
   };
 
-  // enable button only when identifier has value
   const isRequestFilled = !!requestValues.identifier?.trim();
 
   return (
     <div className="flex min-h-screen justify-center items-start px-4 pt-10">
-      <div className="w-full  rounded-2xl p-6" dir="rtl">
+      <div className="w-full rounded-2xl p-6" dir="rtl">
         {/* 🔙 Back link */}
         <div className="mb-4 flex justify-start">
           {step === "request" ? (
-            // first state → go back to /login
             <Link
               href="/login"
               className="text-sm text-gray-500 hover:opacity-70"
@@ -90,7 +88,6 @@ export default function ForgotPasswordPage() {
               &lt; بازگشت
             </Link>
           ) : (
-            // verify state → go back to first state
             <button
               type="button"
               onClick={() => setStep("request")}
@@ -105,10 +102,10 @@ export default function ForgotPasswordPage() {
         {step === "request" && (
           <>
             <div className="mb-4 text-center">
-              <h2 className="mb-2 text-2xl font-bold">فراموشی رمز عبور</h2>
-              <p className="text-gray-600">
+              <RehashSubTitle className="mb-2">فراموشی رمز عبور</RehashSubTitle>
+              <RehashText className="text-gray-600">
                 ایمیل یا شماره موبایل خود را وارد کنید
-              </p>
+              </RehashText>
             </div>
 
             <RehashForm
@@ -132,7 +129,7 @@ export default function ForgotPasswordPage() {
           </>
         )}
 
-        {/* --- STEP 2: Verify OTP (reusable component) --- */}
+        {/* --- STEP 2: Verify OTP --- */}
         {step === "verify" && (
           <OtpVerification
             title="کد تأیید"

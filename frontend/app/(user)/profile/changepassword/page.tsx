@@ -7,6 +7,9 @@ import RehashForm from "@/components/ui/forms/rehashform";
 import RehashButton from "@/components/ui/buttons/RehashButton";
 import { showRehashToast } from "@/components/ui/feedback/rehashToast";
 
+import RehashSubTitle from "@/components/ui/typography/RehashSubTitle";
+import RehashText from "@/components/ui/typography/RehashText";
+
 type Step = "request" | "verify";
 
 export default function ChangePasswordPage() {
@@ -62,9 +65,6 @@ export default function ChangePasswordPage() {
 
   // Step 2: user submits OTP
   const handleOtpSubmit = async (otp: string) => {
-    // Here you verify OTP with backend using `identifier` and `otp`
-    // await api.verifyChangePasswordOtp({ identifier, otp });
-
     showRehashToast({
       message: "کد تأیید شد",
       type: "success",
@@ -72,13 +72,12 @@ export default function ChangePasswordPage() {
 
     // Example: redirect to actual change-password form page
     // router.push("/profile/change-password/new");
-    // or "/reset-password", etc.
   };
 
   const isRequestFilled = !!requestValues.identifier?.trim();
 
   return (
-    <div className="flex  justify-center">
+    <div className="flex justify-center">
       <div className="w-full max-w-md rounded-2xl" dir="rtl">
         {/* 🔙 Back */}
         <div className="mb-4 flex justify-start">
@@ -104,10 +103,10 @@ export default function ChangePasswordPage() {
         {step === "request" && (
           <>
             <div className="mb-4 text-center">
-              <h2 className="mb-2 text-2xl font-bold">تغییر رمز عبور</h2>
-              <p className="text-gray-600">
+              <RehashSubTitle className="mb-2">تغییر رمز عبور</RehashSubTitle>
+              <RehashText className="text-gray-600">
                 ایمیل یا شماره موبایل خود را وارد کن تا کد تأیید ارسال شود
-              </p>
+              </RehashText>
             </div>
 
             <RehashForm
