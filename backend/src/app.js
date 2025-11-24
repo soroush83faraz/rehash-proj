@@ -3,7 +3,6 @@ const cors = require('cors');
 const errorMiddleware = require('./middleware/error.middleware');
 const authRoute = require('./modules/auth/auth.routes')
 const cookieParser = require('cookie-parser')
-const otpErrorMiddleware = require('./middleware/otpError.middleware');
 
 const app = express();
 

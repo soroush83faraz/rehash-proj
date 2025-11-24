@@ -25,7 +25,7 @@ function hashOtpCode(code) {
  *  - creates a new OTP row
  *  - returns the plain code (to send) plus the row (for debugging, if needed)
  */
-async function createOrReplaceOtp({ identifier, userId = null }){
+async function sendOtp({ identifier, userId = null }){
 
   const parsed = parseIdentifier(identifier);
 
@@ -154,6 +154,6 @@ async function verifyOtp({ identifier, code }) {
 }
 
 module.exports = {
-  createOrReplaceOtp,
+  createOrReplaceOtp: sendOtp,
   verifyOtp
 };
