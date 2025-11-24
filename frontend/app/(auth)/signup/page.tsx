@@ -14,6 +14,7 @@ export default function Signup() {
 
         <RehashForm
           formId={formId}
+          logOnSubmit // 👈 این باعث میشه محتویات فرم تو کنسول لاگ بشه
           fields={[
             {
               name: "email",
@@ -48,7 +49,7 @@ export default function Signup() {
             customColor="green"
             customSize="medium"
             type="submit"
-            form={formId}
+            form={formId} // 👈 این فرم رو submit می‌کنه
           />
         </div>
 

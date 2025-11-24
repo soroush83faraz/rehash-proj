@@ -1,4 +1,3 @@
-import React from "react";
 import RehashForm from "@/components/forms/rehashform";
 import RehashButton from "@/components/ui/customizedUIs/RehashButton";
 import Link from "next/link";
@@ -13,6 +12,7 @@ const Login = () => {
 
         <RehashForm
           formId={formId}
+          logOnSubmit    
           fields={[
             {
               name: "email",
@@ -22,6 +22,8 @@ const Login = () => {
               isRequired: true,
               errorMessage: "لطفا یک ایمیل معتبر وارد کنید",
               labelPlacement: "outside",
+              // اگر خواستی می‌تونی pattern هم اضافه کنی
+              // pattern: "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$",
             },
             {
               name: "password",
@@ -34,7 +36,6 @@ const Login = () => {
           ]}
         />
 
-        {/* 🔥 لینک فراموشی رمز – بالای دکمه */}
         <div className="w-full max-w-xs mt-2 text-right">
           <Link
             href="/forgetpassword"
@@ -44,18 +45,16 @@ const Login = () => {
           </Link>
         </div>
 
-        {/* دکمه */}
         <div className="w-full max-w-xs mt-3">
           <RehashButton
             text="ورود"
             customColor="green"
             customSize="medium"
             type="submit"
-            form={formId}
+            form={formId}   
           />
         </div>
 
-        {/* لینک پایین */}
         <div className="flex items-center justify-center gap-1 text-sm mt-4">
           <span>حساب کاربری نداری؟</span>
           <Link href="/signup" className="font-semibold text-green-600">

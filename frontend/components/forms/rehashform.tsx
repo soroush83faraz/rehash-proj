@@ -1,4 +1,3 @@
-// RehashForm.tsx
 "use client";
 
 import React, { useRef, useState } from "react";
@@ -27,16 +26,14 @@ type BaseFieldConfig = {
   errorMessage?: string;
   labelPlacement?: "inside" | "outside" | "outside-left";
   autoComplete?: string;
-  pattern?: RegExp;
+  pattern?: string | RegExp;
   patternErrorMessage?: string;
-
-  // 🎨 استایل‌های مشترک بین Input و DatePicker
   variant?: FieldVariant;
   color?: FieldColor;
 };
 
 type InputFieldConfig = BaseFieldConfig & {
-  kind?: "input"; // پیش‌فرض
+  kind?: "input"; 
   type?: string; // "text" | "email" | "password" | ...
 };
 
@@ -58,6 +55,7 @@ type RehashFormProps = {
   formId?: string;
   onValuesChange?: (values: Record<string, string>) => void;
   initialValues?: Record<string, string>;
+  logOnSubmit?: boolean;
 };
 
 // ------------------ Component ------------------
@@ -69,8 +67,8 @@ export default function RehashForm({
   formId = "rehash-form",
   onValuesChange,
   initialValues = {},
+  logOnSubmit = false,
 }: RehashFormProps) {
-  // همه‌ی مقادیر (متن، ایمیل، پسورد، تاریخ، ...) به صورت string
   const [values, setValues] = useState<Record<string, string>>(
     () => initialValues || {}
   );
@@ -116,13 +114,16 @@ export default function RehashForm({
       runPasswordValidation(newValues);
     }
 
-    // اعتبارسنجی pattern سفارشی فقط برای فیلدهای متنی
     const fieldConfig = fields.find((f) => f.name === name);
     if (fieldConfig?.pattern) {
+      const rawPattern = fieldConfig.pattern;
+      const regex =
+        rawPattern instanceof RegExp ? rawPattern : new RegExp(rawPattern);
+
       setExtraErrors((prev) => {
         const next = { ...prev };
 
-        if (value && !fieldConfig.pattern!.test(value)) {
+        if (value && !regex.test(value)) {
           next[name] =
             fieldConfig.patternErrorMessage ??
             fieldConfig.errorMessage ??
@@ -135,7 +136,6 @@ export default function RehashForm({
       });
     }
 
-    // ریپورت کردن به بیرون
     onValuesChange?.(newValues);
   };
 
@@ -191,13 +191,15 @@ export default function RehashForm({
       newExtraErrors.confirmPassword = "تکرار رمز عبور مطابقت ندارد";
     }
 
-    // pattern برای فیلدهای input (تاریخ هم اگر خواستی می‌تونی با pattern چک کنی)
     fields.forEach((field) => {
-      const pattern = field.pattern;
-      if (!pattern) return;
+      const rawPattern = field.pattern;
+      if (!rawPattern) return;
+
+      const regex =
+        rawPattern instanceof RegExp ? rawPattern : new RegExp(rawPattern);
 
       const value = (data[field.name] as string) ?? "";
-      if (value && !pattern.test(value)) {
+      if (value && !regex.test(value)) {
         newExtraErrors[field.name] =
           field.patternErrorMessage ??
           field.errorMessage ??
@@ -211,6 +213,11 @@ export default function RehashForm({
     }
 
     setExtraErrors({});
+
+    if (logOnSubmit) {
+      console.log("FORM SUBMIT DATA:", data);
+    }
+
     onSubmit?.(data);
   };
 
@@ -243,7 +250,8 @@ export default function RehashForm({
           key={`${field.name}-${index}`}
           locale="fa-IR-u-ca-persian"
         >
-          <DatePicker classNames={{label:"text-black dark:text-white"}}
+          <DatePicker
+            classNames={{ label: "text-black dark:text-white" }}
             name={field.name}
             label={field.label}
             variant={variant}

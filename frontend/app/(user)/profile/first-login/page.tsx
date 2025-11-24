@@ -1,11 +1,9 @@
-// SignupForm.tsx
-"use client";
-
-import React, { useState } from "react";
 import RehashForm, { FieldConfig } from "@/components/forms/rehashform";
+import RehashButton from "@/components/ui/customizedUIs/RehashButton";
+import GenderSelector from "../components/genderselector";
 
 export default function SignupForm() {
-  const [liveValues, setLiveValues] = useState<Record<string, string>>({});
+  const formId = "signup-form";
 
   const fields: FieldConfig[] = [
     {
@@ -17,7 +15,7 @@ export default function SignupForm() {
       isRequired: true,
       autoComplete: "email",
       errorMessage: "ایمیل الزامی است",
-      pattern: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+      pattern: "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$", // حتما string بمونه
       patternErrorMessage: "فرمت ایمیل صحیح نیست",
     },
     {
@@ -40,44 +38,57 @@ export default function SignupForm() {
       autoComplete: "new-password",
       errorMessage: "تکرار رمز عبور الزامی است",
     },
-  {
-    kind: "datePicker",
-    name: "birthday",
-    label: "تاریخ تولد",
-    variant: "bordered",
-    color: "success",
-    isRequired: true,
-  },
+    {
+      kind: "datePicker",
+      name: "birthday",
+      label: "تاریخ تولد",
+      variant: "bordered",
+      color: "success",
+      isRequired: true,
+    },
     {
       kind: "input",
       name: "phone",
       label: "شماره موبایل",
       placeholder: "09123456789",
       type: "tel",
-      pattern: /^09\d{9}$/,
+      pattern: "^09\\d{9}$",
       patternErrorMessage: "فرمت شماره موبایل صحیح نیست",
     },
   ];
 
-  const handleSubmit = (data: Record<string, FormDataEntryValue>) => {
-    // اینجا همه‌چیز رو داری: email, password, birthday, phone, ...
-    console.log("SUBMIT DATA:", data);
-  };
-
   return (
     <div className="flex min-h-screen items-center justify-center bg-background">
-      <div className="w-full max-w-sm rounded-2xl  p-6 ">
+      <div className="w-full max-w-sm rounded-2xl p-6">
         <h1 className="mb-4 text-center text-xl font-semibold">
-          فرم ثبت‌نام
+          تکمیل پروفایل کاربر
         </h1>
+        <h6 className="mb-4 text-center text-sm leading-relaxed">
+          لطفا اطلاعات پایه‌ای پروفایل خود را تکمیل نمایید. نام و نام خانوادگی
+          الزامی و بقیه‌ی فیلدها اختیاری هستند.
+        </h6>
 
-        <RehashForm
-          fields={fields}
-          onSubmit={handleSubmit}
-          onValuesChange={setLiveValues}
-          formId="signup-form"
-          className="w-full flex flex-col gap-4"
-        />
+        {/* 👇 اینجا را به React بگو اگر اختلاف جزئی بود، غر نزن */}
+        <div suppressHydrationWarning>
+          <RehashForm
+            fields={fields}
+            formId={formId}
+            className="w-full flex flex-col gap-4"
+            logOnSubmit
+          />
+
+          <GenderSelector formId={formId} />
+        </div>
+
+        <div className="w-full mt-6">
+          <RehashButton
+            text="تایید"
+            customColor="green"
+            customSize="medium"
+            type="submit"
+            form={formId}
+          />
+        </div>
       </div>
     </div>
   );
