@@ -2,7 +2,7 @@
 "use client";
 
 import React, { useState } from "react";
-import RehashForm, { FieldConfig } from "@/components/forms/rehashform";
+import RehashForm, { FieldConfig } from "@/components/ui/forms/rehashform";
 
 export default function SignupForm() {
   const [liveValues, setLiveValues] = useState<Record<string, string>>({});
@@ -40,14 +40,14 @@ export default function SignupForm() {
       autoComplete: "new-password",
       errorMessage: "تکرار رمز عبور الزامی است",
     },
-  {
-    kind: "datePicker",
-    name: "birthday",
-    label: "تاریخ تولد",
-    variant: "bordered",
-    color: "success",
-    isRequired: true,
-  },
+    {
+      kind: "datePicker",
+      name: "birthday",
+      label: "تاریخ تولد",
+      variant: "bordered",
+      color: "success",
+      isRequired: true,
+    },
     {
       kind: "input",
       name: "phone",
@@ -67,9 +67,7 @@ export default function SignupForm() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background">
       <div className="w-full max-w-sm rounded-2xl  p-6 ">
-        <h1 className="mb-4 text-center text-xl font-semibold">
-          فرم ثبت‌نام
-        </h1>
+        <h1 className="mb-4 text-center text-xl font-semibold">فرم ثبت‌نام</h1>
 
         <RehashForm
           fields={fields}

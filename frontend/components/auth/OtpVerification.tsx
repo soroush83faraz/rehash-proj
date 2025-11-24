@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import RehashForm from "@/components/forms/rehashform";
-import RehashButton from "@/components/ui/customizedUIs/RehashButton";
-import { showRehashToast } from "@/components/ui/customizedUIs/rehashToast";
+import RehashForm from "@/components/ui/forms/rehashform";
+import RehashButton from "@/components/ui/buttons/RehashButton";
+import { showRehashToast } from "@/components/ui/feedback/rehashToast";
 
 type OtpVerificationProps = {
   onSubmitOtp: (otp: string) => void | Promise<void>;
