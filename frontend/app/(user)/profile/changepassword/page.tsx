@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState } from "react";
-import Link from "next/link";
 import OtpVerification from "@/components/auth/OtpVerification";
 import RehashForm from "@/components/ui/forms/rehashform";
 import RehashButton from "@/components/ui/buttons/RehashButton";
@@ -9,6 +8,9 @@ import { showRehashToast } from "@/components/ui/feedback/rehashToast";
 
 import RehashSubTitle from "@/components/ui/typography/RehashSubTitle";
 import RehashText from "@/components/ui/typography/RehashText";
+
+import RehashBackButton from "@/components/ui/navigation/RehashBackButton";
+import RehashBackLink from "@/components/ui/navigation/RehashBackLink";
 
 type Step = "request" | "verify";
 
@@ -20,13 +22,8 @@ export default function ChangePasswordPage() {
     {}
   );
 
-  // Simple email regex
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-  // Iranian mobile: 09XXXXXXXXX or +989XXXXXXXXX
   const iranPhoneRegex = /^(?:\+98|0)?9\d{9}$/;
-
-  // Combined: email OR phone
   const identifierRegex = new RegExp(
     `(${emailRegex.source})|(${iranPhoneRegex.source})`
   );
@@ -45,14 +42,12 @@ export default function ChangePasswordPage() {
     },
   ];
 
-  // Step 1: user submits email/phone
   const handleRequestSubmit = async (
     values: Record<string, FormDataEntryValue>
   ) => {
     const input = (values.identifier as string) ?? "";
     setIdentifier(input);
 
-    // mock API call – send OTP for change-password
     await new Promise((res) => setTimeout(res, 800));
 
     showRehashToast({
@@ -63,15 +58,11 @@ export default function ChangePasswordPage() {
     setStep("verify");
   };
 
-  // Step 2: user submits OTP
   const handleOtpSubmit = async (otp: string) => {
     showRehashToast({
       message: "کد تأیید شد",
       type: "success",
     });
-
-    // Example: redirect to actual change-password form page
-    // router.push("/profile/change-password/new");
   };
 
   const isRequestFilled = !!requestValues.identifier?.trim();
@@ -82,24 +73,13 @@ export default function ChangePasswordPage() {
         {/* 🔙 Back */}
         <div className="mb-4 flex justify-start">
           {step === "request" ? (
-            <Link
-              href="/profile"
-              className="text-sm text-gray-500 hover:opacity-70"
-            >
-              &lt; بازگشت
-            </Link>
+            <RehashBackLink href="/profile" />
           ) : (
-            <button
-              type="button"
-              onClick={() => setStep("request")}
-              className="text-sm text-gray-500 hover:opacity-70"
-            >
-              &lt; بازگشت
-            </button>
+            <RehashBackButton onClick={() => setStep("request")} />
           )}
         </div>
 
-        {/* STEP 1: Enter email/phone */}
+        {/* STEP 1 */}
         {step === "request" && (
           <>
             <div className="mb-4 text-center">
@@ -130,7 +110,7 @@ export default function ChangePasswordPage() {
           </>
         )}
 
-        {/* STEP 2: OTP verification (reusing the component) */}
+        {/* STEP 2 */}
         {step === "verify" && (
           <OtpVerification
             title="کد تأیید"

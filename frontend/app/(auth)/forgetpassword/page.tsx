@@ -1,15 +1,16 @@
 "use client";
 
 import React, { useState } from "react";
-import Link from "next/link";
 import RehashButton from "@/components/ui/buttons/RehashButton";
 import RehashForm from "@/components/ui/forms/rehashform";
 import { showRehashToast } from "@/components/ui/feedback/rehashToast";
 import OtpVerification from "@/components/auth/OtpVerification";
 
-import RehashTitle from "@/components/ui/typography/RehashTitle";
 import RehashSubTitle from "@/components/ui/typography/RehashSubTitle";
 import RehashText from "@/components/ui/typography/RehashText";
+
+import RehashBackLink from "@/components/ui/navigation/RehashBackLink";
+import RehashBackButton from "@/components/ui/navigation/RehashBackButton";
 
 type Step = "request" | "verify";
 
@@ -17,18 +18,13 @@ export default function ForgotPasswordPage() {
   const [step, setStep] = useState<Step>("request");
   const [identifier, setIdentifier] = useState<string>("");
 
-  // track form values for disabling buttons
   const [requestValues, setRequestValues] = useState<Record<string, string>>(
     {}
   );
 
-  // Simple email regex
+  // Regex rules
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-  // Iranian mobile: 09XXXXXXXXX or +989XXXXXXXXX
   const iranPhoneRegex = /^(?:\+98|0)?9\d{9}$/;
-
-  // Combined: email OR phone
   const identifierRegex = new RegExp(
     `(${emailRegex.source})|(${iranPhoneRegex.source})`
   );
@@ -47,14 +43,12 @@ export default function ForgotPasswordPage() {
     },
   ];
 
-  // when user submits phone/email
   const handleRequestSubmit = async (
     values: Record<string, FormDataEntryValue>
   ) => {
     const input = (values.identifier as string) ?? "";
     setIdentifier(input);
 
-    // mock API call – send OTP here
     await new Promise((res) => setTimeout(res, 800));
 
     showRehashToast({
@@ -65,7 +59,6 @@ export default function ForgotPasswordPage() {
     setStep("verify");
   };
 
-  // when user submits OTP (from OtpVerification)
   const handleOtpSubmit = async (otp: string) => {
     showRehashToast({
       message: "کد تأیید شد ",
@@ -78,27 +71,16 @@ export default function ForgotPasswordPage() {
   return (
     <div className="flex min-h-screen justify-center items-start px-4 pt-10">
       <div className="w-full rounded-2xl p-6" dir="rtl">
-        {/* 🔙 Back link */}
+        {/* 🔙 Back */}
         <div className="mb-4 flex justify-start">
           {step === "request" ? (
-            <Link
-              href="/login"
-              className="text-sm text-gray-500 hover:opacity-70"
-            >
-              &lt; بازگشت
-            </Link>
+            <RehashBackLink href="/login" />
           ) : (
-            <button
-              type="button"
-              onClick={() => setStep("request")}
-              className="text-sm text-gray-500 hover:opacity-70"
-            >
-              &lt; بازگشت
-            </button>
+            <RehashBackButton onClick={() => setStep("request")} />
           )}
         </div>
 
-        {/* --- STEP 1: Request OTP --- */}
+        {/* STEP 1 */}
         {step === "request" && (
           <>
             <div className="mb-4 text-center">
@@ -129,7 +111,7 @@ export default function ForgotPasswordPage() {
           </>
         )}
 
-        {/* --- STEP 2: Verify OTP --- */}
+        {/* STEP 2 */}
         {step === "verify" && (
           <OtpVerification
             title="کد تأیید"
