@@ -28,12 +28,13 @@ type BaseFieldConfig = {
   autoComplete?: string;
   pattern?: string | RegExp;
   patternErrorMessage?: string;
+
   variant?: FieldVariant;
   color?: FieldColor;
 };
 
 type InputFieldConfig = BaseFieldConfig & {
-  kind?: "input"; 
+  kind?: "input";
   type?: string; // "text" | "email" | "password" | ...
 };
 
@@ -232,8 +233,7 @@ export default function RehashForm({
 
   const renderField = (field: FieldConfig, index: number) => {
     const customError = extraErrors[field.name];
-    const requiredMessage =
-      field.errorMessage || "لطفاً این فیلد را پر کنید";
+    const requiredMessage = field.errorMessage || "لطفاً این فیلد را پر کنید";
 
     const isPasswordField =
       field.name === "password" || field.name === "confirmPassword";

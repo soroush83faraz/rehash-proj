@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import RehashButton from "@/components/ui/customizedUIs/RehashButton";
+import RehashButton from "@/components/ui/buttons/RehashButton";
 
 type GenderSelectorProps = {
   formId: string;

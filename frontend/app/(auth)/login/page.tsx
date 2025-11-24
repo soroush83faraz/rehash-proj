@@ -1,4 +1,3 @@
-import React from "react";
 import RehashForm from "@/components/ui/forms/rehashform";
 import RehashButton from "@/components/ui/buttons/RehashButton";
 import Link from "next/link";
@@ -13,7 +12,7 @@ const Login = () => {
 
         <RehashForm
           formId={formId}
-          logOnSubmit    
+          logOnSubmit
           fields={[
             {
               name: "email",
@@ -52,7 +51,7 @@ const Login = () => {
             customColor="green"
             customSize="medium"
             type="submit"
-            form={formId}   
+            form={formId}
           />
         </div>
 
