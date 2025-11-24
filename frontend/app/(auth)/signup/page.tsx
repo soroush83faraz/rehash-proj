@@ -1,5 +1,5 @@
-import RehashForm from "@/components/forms/rehashform";
-import RehashButton from "@/components/ui/customizedUIs/RehashButton";
+import RehashForm from "@/components/ui/forms/rehashform";
+import RehashButton from "@/components/ui/buttons/RehashButton";
 import Link from "next/link";
 
 export default function Signup() {

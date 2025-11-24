@@ -1,5 +1,5 @@
 import Link from "next/link";
-import RehashButton from "../components/ui/customizedUIs/RehashButton";
+import RehashButton from "../components/ui/buttons/RehashButton";
 
 const Page = () => {
   return (

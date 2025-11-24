@@ -3,9 +3,9 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import OtpVerification from "@/components/auth/OtpVerification";
-import RehashForm from "@/components/forms/rehashform";
-import RehashButton from "@/components/ui/customizedUIs/RehashButton";
-import { showRehashToast } from "@/components/ui/customizedUIs/rehashToast";
+import RehashForm from "@/components/ui/forms/rehashform";
+import RehashButton from "@/components/ui/buttons/RehashButton";
+import { showRehashToast } from "@/components/ui/feedback/rehashToast";
 
 type Step = "request" | "verify";
 
