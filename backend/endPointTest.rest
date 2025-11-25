@@ -24,11 +24,11 @@ Content-Type: application/json
 ############################################################
 # AUTH — Send Verification Code to Pending User
 ############################################################
-POST http://localhost:3000/auth/register/send-code
+POST http://localhost:3004/auth/register/send-code
 Content-Type: application/json
 
 {
-  "pendingUserId": "19d1afa2-431e-49f8-bbb4-06102cdfc970"
+  "pendingUserId": "39d1235e-a189-461b-bcb3-7c2673ef0e0c"
 }
 
 
