@@ -99,6 +99,17 @@ export default function Signup() {
     // router.push("/login");
   };
 
+  // 🔹 page-specific resend handler for signup
+  const handleOtpResend = async () => {
+    // mock API – you can call a real `/auth/resend-register-code` here using `identifier`
+    await new Promise((res) => setTimeout(res, 500));
+
+    showRehashToast({
+      message: "کد دوباره ارسال شد",
+      type: "info",
+    });
+  };
+
   return (
     <main>
       <div className="mb-4">
@@ -179,6 +190,7 @@ export default function Signup() {
             subtitle={`کد برای ${identifier} ارسال شد`}
             initialSeconds={60}
             onSubmitOtp={handleOtpSubmit}
+            onResend={handleOtpResend} // ✅ added
           />
         )}
       </div>
