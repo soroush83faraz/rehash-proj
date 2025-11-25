@@ -9,18 +9,18 @@ export default function SignupForm() {
   const formId = "signup-form";
 
   const fields: FieldConfig[] = [
-    {
-      kind: "input",
-      name: "email",
-      label: "ایمیل",
-      placeholder: "ایمیل خود را وارد کنید",
-      type: "email",
-      isRequired: true,
-      autoComplete: "email",
-      errorMessage: "ایمیل الزامی است",
-      pattern: "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$", // توجه: اگر FieldConfig الان RegExp می‌خواهد، این را باید تبدیل کنی
-      patternErrorMessage: "فرمت ایمیل صحیح نیست",
-    },
+    // {
+    //   kind: "input",
+    //   name: "email",
+    //   label: "ایمیل",
+    //   placeholder: "ایمیل خود را وارد کنید",
+    //   type: "email",
+    //   isRequired: true,
+    //   autoComplete: "email",
+    //   errorMessage: "ایمیل الزامی است",
+    //   pattern: "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$", // توجه: اگر FieldConfig الان RegExp می‌خواهد، این را باید تبدیل کنی
+    //   patternErrorMessage: "فرمت ایمیل صحیح نیست",
+    // },
     {
       kind: "input",
       name: "password",
@@ -48,15 +48,6 @@ export default function SignupForm() {
       variant: "bordered",
       color: "success",
       isRequired: true,
-    },
-    {
-      kind: "input",
-      name: "phone",
-      label: "شماره موبایل",
-      placeholder: "09123456789",
-      type: "tel",
-      pattern: "^09\\d{9}$",
-      patternErrorMessage: "فرمت شماره موبایل صحیح نیست",
     },
   ];
 

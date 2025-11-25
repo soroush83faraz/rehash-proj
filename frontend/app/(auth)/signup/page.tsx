@@ -1,3 +1,4 @@
+"use client"
 import RehashForm from "@/components/ui/forms/rehashform";
 import RehashButton from "@/components/ui/buttons/RehashButton";
 import Link from "next/link";
@@ -8,6 +9,44 @@ import RehashText from "@/components/ui/typography/RehashText";
 export default function Signup() {
   const formId = "signup-form";
 
+  const handleSubmit = async (values: Record<string, FormDataEntryValue>) => {
+    // values مثلاً همچین چیزی می‌شه:
+    // { email: "a@b.com", password: "12345678", confirmPassword: "12345678", birthDate: "2025-01-01" }
+    // console.log(values)
+    const existingRes = await fetch("http://localhost:3004/auth/check-exist", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ identifier: values.email }),
+    });
+    console.log(existingRes)
+    // اگر مطمئنی همه‌چی string هست:
+    // const body = Object.fromEntries(
+    //   Object.entries(values).map(([key, value]) => [key, String(value)])
+    // );
+
+    // اگر لازم داری بعضیا رو تبدیل کنی (مثلاً تاریخ):
+    // body.birthDate = new Date(body.birthDate).toISOString();
+
+    // const res = await fetch("/api/auth/signup", {
+    //   method: "POST",
+    //   headers: {
+    //     "Content-Type": "application/json",
+    //   },
+    //   body: JSON.stringify(body),
+    // });
+
+    // if (!res.ok) {
+    //   // هندل ارور
+    //   console.error("Signup failed");
+    //   return;
+    // }
+
+    // const json = await res.json();
+    // console.log("Signup success:", json);
+  };
+
   return (
     <main>
       <div className="min-h-screen flex flex-col items-center justify-center px-4">
@@ -16,8 +55,9 @@ export default function Signup() {
         </RehashTitle>
 
         <RehashForm
+        onSubmit={handleSubmit}
           formId={formId}
-          logOnSubmit
+          // logOnSubmit
           fields={[
             {
               name: "email",
