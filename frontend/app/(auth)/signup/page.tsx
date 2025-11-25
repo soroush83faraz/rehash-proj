@@ -11,7 +11,9 @@ import { useState } from "react";
 import OtpVerification from "@/components/auth/OtpVerification";
 import RehashBackLink from "@/components/ui/navigation/RehashBackLink";
 import RehashBackButton from "@/components/ui/navigation/RehashBackButton";
-
+import { apiFetch } from "@/lib/api";
+import { useRouter } from "next/navigation";
+import { useAuthStore } from "@/store/auth";
 export default function Signup() {
   const [step, setStep] = useState<"form" | "verify">("form");
   const [identifier, setIdentifier] = useState<string>("");
@@ -20,16 +22,21 @@ export default function Signup() {
   const [pendingUserId, setPendingUserId] = useState<string>("");
 
   const formId = "signup-form";
-
+  const router = useRouter();
+  const setAuth = useAuthStore((s) => s.setAuth);
   const handleSubmit = async (values: Record<string, FormDataEntryValue>) => {
-  // 1) Check availability
-    const existingRes = await fetch("http://localhost:3004/auth/check-exist", {
+    // 1) Check availability
+    const existingRes = await apiFetch("/auth/check-exist", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
       body: JSON.stringify({ identifier: values.email }),
     });
+    // const existingRes = await fetch("http://localhost:3004/auth/check-exist", {
+    //   method: "POST",
+    //   headers: {
+    //     "Content-Type": "application/json",
+    //   },
+    //   body: JSON.stringify({ identifier: values.email }),
+    // });
 
     const existingData = await existingRes.json();
     console.log(existingData);
@@ -46,67 +53,54 @@ export default function Signup() {
     setIdentifier(values.email as string);
 
     // 2) Create pending user
-    const sendCodeRes = await fetch(
-      "http://localhost:3004/auth/pending-register",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          identifier: values.email,
-          password: values.password,
-        }),
-      }
-    );
+    const sendCodeRes = await apiFetch("/auth/pending-register", {
+      method: "POST",
+      body: JSON.stringify({
+        identifier: values.email,
+        password: values.password,
+      }),
+    });
 
     const sendCodeJson = await sendCodeRes.json();
-      console.log(sendCodeJson);
-    
-      if (!sendCodeRes.ok) {
-        showRehashToast({
-          message: sendCodeJson?.error || "خطا در ایجاد کاربر در انتظار",
-          type: "error",
-        });
-        return;
-      }
-    
-      // Save pendingUserId so we can verify later
-      setPendingUserId(sendCodeJson.pendingUserId);
-    
-      // 3) Required: Send OTP code to user
-      const otpRes = await fetch("http://localhost:3004/auth/register/send-code", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          pendingUserId: sendCodeJson.pendingUserId,
-        }),
+    console.log(sendCodeJson);
+
+    if (!sendCodeRes.ok) {
+      showRehashToast({
+        message: sendCodeJson?.error || "خطا در ایجاد کاربر در انتظار",
+        type: "error",
       });
-    
-      const otpJson = await otpRes.json();
-      console.log(otpJson);
-    
-      if (!otpRes.ok) {
-        showRehashToast({
-          message: otpJson?.error || "ارسال کد ناموفق بود",
-          type: "error",
-        });
-        return;
-      }
-    
-      // Switch UI to OTP step
-      setStep("verify");
+      return;
+    }
+
+    // Save pendingUserId so we can verify later
+    setPendingUserId(sendCodeJson.pendingUserId);
+
+    // 3) Required: Send OTP code to user
+    const otpRes = await apiFetch("/auth/register/send-code", {
+      method: "POST",
+      body: JSON.stringify({
+        pendingUserId: sendCodeJson.pendingUserId,
+      }),
+    });
+
+    const otpJson = await otpRes.json();
+    console.log(otpJson);
+
+    if (!otpRes.ok) {
+      showRehashToast({
+        message: otpJson?.error || "ارسال کد ناموفق بود",
+        type: "error",
+      });
+      return;
+    }
+
+    // Switch UI to OTP step
+    setStep("verify");
   };
 
-
   const handleResend = async () => {
-    const res = await fetch("http://localhost:3004/auth/register/send-code", {
+    const res = await apiFetch("/auth/register/send-code", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
       body: JSON.stringify({ pendingUserId }),
     });
 
@@ -127,11 +121,8 @@ export default function Signup() {
   };
 
   const handleOtpSubmit = async (otp: string) => {
-    const res = await fetch("http://localhost:3004/auth/register/verify-code", {
+    const res = await apiFetch("/auth/register/verify-code", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
       body: JSON.stringify({
         pendingUserId,
         code: otp,
@@ -148,16 +139,15 @@ export default function Signup() {
       });
       return;
     }
-
+    setAuth(json.accessToken, json.user);
     showRehashToast({
       message: "ثبت نام با موفقیت انجام شد",
       type: "success",
     });
-
+    router.push("/");
     // redirect to login if needed
     // router.push("/login");
   };
-
 
   return (
     <main>

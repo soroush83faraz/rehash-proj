@@ -9,7 +9,14 @@ const userRoute = require('./modules/user/user.routes.js')
 
 const app = express();
 
-app.use(cors());
+const corsOptions = {
+  origin: 'http://localhost:3000', // آدرس فرانت
+  credentials: true,               // اجازه ارسال کوکی و هدرهای auth
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+};
+
+app.use(cors(corsOptions));
 app.use(express.json());
 app.use(cookieParser());
 

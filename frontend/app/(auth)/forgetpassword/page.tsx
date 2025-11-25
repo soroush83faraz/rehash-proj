@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import { useState } from "react";
 import RehashButton from "@/components/ui/buttons/RehashButton";
 import RehashForm from "@/components/ui/forms/rehashform";
 import { showRehashToast } from "@/components/ui/feedback/rehashToast";
@@ -11,12 +11,15 @@ import RehashText from "@/components/ui/typography/RehashText";
 
 import RehashBackLink from "@/components/ui/navigation/RehashBackLink";
 import RehashBackButton from "@/components/ui/navigation/RehashBackButton";
-
+import { apiFetch } from "@/lib/api";
+import { useAuthStore } from "@/store/auth";
+import { useRouter } from "next/navigation";
 type Step = "request" | "verify";
 
 export default function ForgotPasswordPage() {
   const [verificationId, setVerificationId] = useState<string>("");
-
+  const setAuth = useAuthStore((s) => s.setAuth);
+  const router = useRouter();
 
   const [step, setStep] = useState<Step>("request");
   const [identifier, setIdentifier] = useState<string>("");
@@ -51,9 +54,8 @@ export default function ForgotPasswordPage() {
     const input = String(values.identifier);
     setIdentifier(input);
 
-    const res = await fetch("http://localhost:3004/auth/send-otp", {
+    const res = await apiFetch("/auth/send-otp", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ identifier: input }),
     });
 
@@ -80,9 +82,8 @@ export default function ForgotPasswordPage() {
   const handleResend = async () => {
     if (!verificationId) return;
 
-    const res = await fetch("http://localhost:3004/auth/resend-otp", {
+    const res = await apiFetch("/auth/resend-otp", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ verificationId }),
     });
 
@@ -102,11 +103,9 @@ export default function ForgotPasswordPage() {
     });
   };
 
-
   const handleOtpSubmit = async (otp: string) => {
-    const res = await fetch("http://localhost:3004/auth/verify-otp", {
+    const res = await apiFetch("/auth/verify-otp", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         verificationId,
         code: otp,
@@ -122,7 +121,7 @@ export default function ForgotPasswordPage() {
       });
       return;
     }
-
+    setAuth(json.accessToken, json.user);
     showRehashToast({
       message: "ورود موفق",
       type: "success",
@@ -130,9 +129,8 @@ export default function ForgotPasswordPage() {
 
     // backend will set refreshToken cookie + return accessToken
     // here you can redirect to dashboard
-    // router.push("/");
+    router.push("/");
   };
-
 
   const isRequestFilled = !!requestValues.identifier?.trim();
 

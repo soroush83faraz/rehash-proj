@@ -1,4 +1,4 @@
-'use client'
+"use client";
 
 import RehashForm from "@/components/ui/forms/rehashform";
 import RehashButton from "@/components/ui/buttons/RehashButton";
@@ -8,24 +8,34 @@ import RehashTitle from "@/components/ui/typography/RehashTitle";
 import RehashText from "@/components/ui/typography/RehashText";
 
 import { showRehashToast } from "@/components/ui/feedback/rehashToast";
+import { apiFetch } from "@/lib/api";
+import { useAuthStore } from "@/store/auth";
+import { useRouter } from "next/navigation";
 
 const Login = () => {
   const formId = "login-form";
-
+  const setAuth = useAuthStore((s) => s.setAuth);
+  const router = useRouter();
   const handleLogin = async (values: Record<string, FormDataEntryValue>) => {
     const identifier = values.email;
     const password = values.password;
-
-    const res = await fetch("http://localhost:3004/auth/login", {
+    const res = await apiFetch("/auth/login", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
       body: JSON.stringify({
         identifier,
         password,
       }),
     });
+    // const res = await fetch("http://localhost:3004/auth/login", {
+    //   method: "POST",
+    //   headers: {
+    //     "Content-Type": "application/json",
+    //   },
+    //   body: JSON.stringify({
+    //     identifier,
+    //     password,
+    //   }),
+    // });
 
     const json = await res.json();
     console.log(json);
@@ -37,13 +47,13 @@ const Login = () => {
       });
       return;
     }
-
+    setAuth(json.accessToken, json.user);
     showRehashToast({
       message: "ورود موفق",
       type: "success",
     });
+    router.push("/");
   };
-  
 
   return (
     <main>
