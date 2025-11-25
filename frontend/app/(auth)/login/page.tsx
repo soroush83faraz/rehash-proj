@@ -1,7 +1,9 @@
-import React from "react";
-import RehashForm from "@/components/forms/rehashform";
-import RehashButton from "@/components/ui/customizedUIs/RehashButton";
+import RehashForm from "@/components/ui/forms/rehashform";
+import RehashButton from "@/components/ui/buttons/RehashButton";
 import Link from "next/link";
+
+import RehashTitle from "@/components/ui/typography/RehashTitle";
+import RehashText from "@/components/ui/typography/RehashText";
 
 const Login = () => {
   const formId = "login-form";
@@ -9,10 +11,11 @@ const Login = () => {
   return (
     <main>
       <div className="min-h-screen flex flex-col items-center justify-center px-4">
-        <h1 className="text-2xl font-bold mb-6 text-center">ورود به Rehash</h1>
+        <RehashTitle className="mb-6 text-center">ورود به Rehash</RehashTitle>
 
         <RehashForm
           formId={formId}
+          logOnSubmit
           fields={[
             {
               name: "email",
@@ -34,7 +37,6 @@ const Login = () => {
           ]}
         />
 
-        {/* 🔥 لینک فراموشی رمز – بالای دکمه */}
         <div className="w-full max-w-xs mt-2 text-right">
           <Link
             href="/forgetpassword"
@@ -44,7 +46,6 @@ const Login = () => {
           </Link>
         </div>
 
-        {/* دکمه */}
         <div className="w-full max-w-xs mt-3">
           <RehashButton
             text="ورود"
@@ -55,9 +56,8 @@ const Login = () => {
           />
         </div>
 
-        {/* لینک پایین */}
         <div className="flex items-center justify-center gap-1 text-sm mt-4">
-          <span className="text-gray-700">حساب کاربری نداری؟</span>
+          <RehashText>حساب کاربری نداری؟</RehashText>
           <Link href="/signup" className="font-semibold text-green-600">
             ثبت نام
           </Link>

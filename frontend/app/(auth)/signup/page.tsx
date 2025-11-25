@@ -1,36 +1,64 @@
-import RehashForm from "@/components/forms/rehashform";
-import RehashButton from "@/components/ui/customizedUIs/RehashButton";
+"use client"
+import RehashForm from "@/components/ui/forms/rehashform";
+import RehashButton from "@/components/ui/buttons/RehashButton";
 import Link from "next/link";
+
+import RehashTitle from "@/components/ui/typography/RehashTitle";
+import RehashText from "@/components/ui/typography/RehashText";
 
 export default function Signup() {
   const formId = "signup-form";
 
+  const handleSubmit = async (values: Record<string, FormDataEntryValue>) => {
+    // values مثلاً همچین چیزی می‌شه:
+    // { email: "a@b.com", password: "12345678", confirmPassword: "12345678", birthDate: "2025-01-01" }
+    // console.log(values)
+    const existingRes = await fetch("http://localhost:3004/auth/check-exist", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ identifier: values.email }),
+    });
+    console.log(existingRes)
+    // اگر مطمئنی همه‌چی string هست:
+    // const body = Object.fromEntries(
+    //   Object.entries(values).map(([key, value]) => [key, String(value)])
+    // );
+
+    // اگر لازم داری بعضیا رو تبدیل کنی (مثلاً تاریخ):
+    // body.birthDate = new Date(body.birthDate).toISOString();
+
+    // const res = await fetch("/api/auth/signup", {
+    //   method: "POST",
+    //   headers: {
+    //     "Content-Type": "application/json",
+    //   },
+    //   body: JSON.stringify(body),
+    // });
+
+    // if (!res.ok) {
+    //   // هندل ارور
+    //   console.error("Signup failed");
+    //   return;
+    // }
+
+    // const json = await res.json();
+    // console.log("Signup success:", json);
+  };
+
   return (
     <main>
       <div className="min-h-screen flex flex-col items-center justify-center px-4">
-        <h1 className="text-2xl font-bold mb-6 text-center">
+        <RehashTitle className="mb-6 text-center">
           ثبت نام در Rehash
-        </h1>
+        </RehashTitle>
 
         <RehashForm
+        onSubmit={handleSubmit}
           formId={formId}
+          // logOnSubmit
           fields={[
-            {
-              name: "firstName",
-              label: "نام",
-              placeholder: "نام خود را وارد کنید",
-              type: "text",
-              isRequired: true,
-              errorMessage: "لطفا یک اسم معتبر وارد کنید",
-            },
-            {
-              name: "lastName",
-              label: "نام خانوادگی",
-              placeholder: "نام خانوادگی خود را وارد کنید",
-              type: "text",
-              isRequired: true,
-              errorMessage: "لطفا یک فامیلی معتبر وارد کنید",
-            },
             {
               name: "email",
               label: "ایمیل یا شماره",
@@ -69,7 +97,7 @@ export default function Signup() {
         </div>
 
         <div className="flex items-center justify-center gap-1 text-sm mt-4">
-          <span className="text-gray-700">قبلاً ثبت‌نام کردی؟</span>
+          <RehashText className="text-gray-700">قبلاً ثبت‌نام کردی؟</RehashText>
           <Link href="/login" className="font-semibold text-green-600">
             ورود
           </Link>
