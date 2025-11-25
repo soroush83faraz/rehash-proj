@@ -22,7 +22,6 @@ export default function ForgotPasswordPage() {
     {}
   );
 
-  // Regex rules
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   const iranPhoneRegex = /^(?:\+98|0)?9\d{9}$/;
   const identifierRegex = new RegExp(
@@ -69,58 +68,56 @@ export default function ForgotPasswordPage() {
   const isRequestFilled = !!requestValues.identifier?.trim();
 
   return (
-    <div className="flex min-h-screen justify-center items-start px-4 pt-10">
-      <div className="w-full rounded-2xl p-6" dir="rtl">
-        {/* 🔙 Back */}
-        <div className="mb-4 flex justify-start">
-          {step === "request" ? (
-            <RehashBackLink href="/login" />
-          ) : (
-            <RehashBackButton onClick={() => setStep("request")} />
-          )}
-        </div>
-
-        {/* STEP 1 */}
-        {step === "request" && (
-          <>
-            <div className="mb-4 text-center">
-              <RehashSubTitle className="mb-2">فراموشی رمز عبور</RehashSubTitle>
-              <RehashText className="text-gray-600">
-                ایمیل یا شماره موبایل خود را وارد کنید
-              </RehashText>
-            </div>
-
-            <RehashForm
-              fields={requestFields}
-              formId="request-otp-form"
-              className="w-full flex flex-col gap-4"
-              onSubmit={handleRequestSubmit}
-              onValuesChange={setRequestValues}
-              initialValues={requestValues}
-            />
-
-            <div className="mt-4">
-              <RehashButton
-                text="ارسال"
-                type="submit"
-                form="request-otp-form"
-                customSize="medium"
-                isDisabled={!isRequestFilled}
-              />
-            </div>
-          </>
-        )}
-
-        {/* STEP 2 */}
-        {step === "verify" && (
-          <OtpVerification
-            title="کد تأیید"
-            subtitle="کد برایت ارسال شد"
-            initialSeconds={60}
-            onSubmitOtp={handleOtpSubmit}
-          />
+    <div dir="rtl">
+      {/* Back */}
+      <div className="mb-4">
+        {step === "request" ? (
+          <RehashBackLink href="/login" />
+        ) : (
+          <RehashBackButton onClick={() => setStep("request")} />
         )}
       </div>
+
+      {/* STEP 1 */}
+      {step === "request" && (
+        <>
+          <div className="mb-4 text-center">
+            <RehashSubTitle className="mb-2">فراموشی رمز عبور</RehashSubTitle>
+            <RehashText className="text-gray-600">
+              ایمیل یا شماره موبایل خود را وارد کنید
+            </RehashText>
+          </div>
+
+          <RehashForm
+            fields={requestFields}
+            formId="request-otp-form"
+            className="flex flex-col gap-4"
+            onSubmit={handleRequestSubmit}
+            onValuesChange={setRequestValues}
+            initialValues={requestValues}
+          />
+
+          <div className="mt-4">
+            <RehashButton
+              text="ارسال"
+              type="submit"
+              form="request-otp-form"
+              customSize="medium"
+              isDisabled={!isRequestFilled}
+            />
+          </div>
+        </>
+      )}
+
+      {/* STEP 2 */}
+      {step === "verify" && (
+        <OtpVerification
+          title="کد تأیید"
+          subtitle="کد برایت ارسال شد"
+          initialSeconds={60}
+          onSubmitOtp={handleOtpSubmit}
+        />
+      )}
     </div>
   );
 }
