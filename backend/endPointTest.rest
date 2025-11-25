@@ -1,48 +1,156 @@
-### 1) Check if identifier already exists
+############################################################
+# AUTH — Identifier Existence Check
+############################################################
 POST http://localhost:3000/auth/check-exist
 Content-Type: application/json
 
 {
-  "identifier": "09904969220"
+  "identifier": "salehshafaghi@gmail.com"
 }
 
-### 2) Create pending user (start registration)
+
+############################################################
+# AUTH — Begin Registration (Pending User)
+############################################################
 POST http://localhost:3000/auth/pending-register
 Content-Type: application/json
 
 {
-  "password": "password",
-  "identifier": "09904969220"
+  "identifier": "salehshafaghi@gmail.com",
+  "password": "password"
 }
 
-### 3) Send verification code (after getting pendingUserId from step 2)
+
+############################################################
+# AUTH — Send Verification Code to Pending User
+############################################################
 POST http://localhost:3000/auth/register/send-code
 Content-Type: application/json
 
 {
-  "pendingUserId": "544ff013-d0b5-4373-803a-d8a6dfd8a719"
+  "pendingUserId": "19d1afa2-431e-49f8-bbb4-06102cdfc970"
 }
 
-### 4) Verify the code and create real user
+
+############################################################
+# AUTH — Verify Pending User (Complete Registration)
+############################################################
 POST http://localhost:3000/auth/register/verify-code
 Content-Type: application/json
 
 {
-  "pendingUserId": "544ff013-d0b5-4373-803a-d8a6dfd8a719",
-  "code": "6145"
+  "pendingUserId": "19d1afa2-431e-49f8-bbb4-06102cdfc970",
+  "code": "2311"
 }
 
-### 5) Login (with the same identifier and password)
+
+############################################################
+# AUTH — Password Login
+############################################################
 POST http://localhost:3000/auth/login
 Content-Type: application/json
 
 {
-  "password": "password",
-  "identifier": "09904969220"
+  "identifier": "salehshafaghi@gmail.com",
+  "password": "password"
 }
 
-### 6) Refresh token (cookie must be stored automatically by REST client)
+
+############################################################
+# AUTH — Refresh Token
+# (Requires cookie refreshToken set by backend)
+############################################################
 POST http://localhost:3000/auth/refresh
 
-### 8) Logout (revokes refresh token and clears cookie)
+
+############################################################
+# AUTH — Logout (Revokes Refresh Token)
+############################################################
 POST http://localhost:3000/auth/logout
+
+
+
+############################################################
+# OTP LOGIN — Request OTP
+############################################################
+POST http://localhost:3000/auth/send-otp
+Content-Type: application/json
+
+{
+  "identifier": "salehshafaghi@gmail.com"
+}
+
+############################################################
+# 9) OTP LOGIN — Resend OTP using verificationId
+############################################################
+POST http://localhost:3000/auth/resend-otp
+Content-Type: application/json
+
+{
+  "verificationId": "4c59afda-f7e1-454b-88a5-26690839175f"
+}
+
+############################################################
+# OTP LOGIN — Verify OTP
+############################################################
+POST http://localhost:3000/auth/verify-otp
+Content-Type: application/json
+
+{
+  "verificationId": "4c59afda-f7e1-454b-88a5-26690839175f",
+  "code": "6433"
+}
+
+
+
+############################################################
+# PROFILE — Get Profile (Protected)
+############################################################
+GET http://localhost:3000/profile
+Authorization: Bearer REPLACE_ACCESS_TOKEN
+
+
+
+############################################################
+# PROFILE — Update Profile (Protected)
+############################################################
+PUT http://localhost:3000/profile
+Authorization: Bearer REPLACE_ACCESS_TOKEN
+Content-Type: application/json
+
+{
+  "firstName": "Saleh",
+  "lastName": "Shafaghi",
+  "gender": "MALE",
+  "birthdate": "1993-11-10"
+}
+
+
+
+############################################################
+# USER — Get User Info (Protected)
+############################################################
+GET http://localhost:3000/user
+Authorization: Bearer REPLACE_ACCESS_TOKEN
+
+
+
+############################################################
+# USER — Soft Delete User (Protected)
+############################################################
+DELETE http://localhost:3000/user
+Authorization: Bearer REPLACE_ACCESS_TOKEN
+
+
+
+############################################################
+# USER — Change Password (Protected)
+############################################################
+PUT http://localhost:3000/user/password
+Authorization: Bearer REPLACE_ACCESS_TOKEN
+Content-Type: application/json
+
+{
+  "newPassword": "newPassword123"
+}
+
