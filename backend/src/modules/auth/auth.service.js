@@ -129,7 +129,14 @@ module.exports.createPendingUser = async (identifier, password) => {
   });
 
   console.log("Verification code:", rawCode);
-  if (email) await sendEmail({to: email,code:rawCode})
+
+  console.log("pending user:\n", pendingUser)
+  console.log("email:",email)
+  if (email){
+    console.log("123")
+    await sendEmail({to: email,code:rawCode})
+  }
+    
 
   return { pendingUserId: pendingUser.id };
 };
