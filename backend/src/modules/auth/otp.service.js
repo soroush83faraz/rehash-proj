@@ -46,6 +46,7 @@ module.exports.sendOtp = async (identifier) => {
     data: { identifier, codeHash, expiresAt }
   });
 
+  console.log("Verification code:", rawCode);
   if (parsed.email) {
     await sendEmail({ to: parsed.email, code: rawCode });
   } else {
@@ -95,6 +96,8 @@ module.exports.resendOtp = async (verificationId) => {
       expiresAt
     }
   });
+
+  console.log("Verification code:", rawCode);
 
   if (parsed.email) {
     await sendEmail({ to: parsed.email, code: rawCode });

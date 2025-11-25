@@ -1,3 +1,5 @@
+'use client'
+
 import RehashForm from "@/components/ui/forms/rehashform";
 import RehashButton from "@/components/ui/buttons/RehashButton";
 import Link from "next/link";
@@ -5,8 +7,43 @@ import Link from "next/link";
 import RehashTitle from "@/components/ui/typography/RehashTitle";
 import RehashText from "@/components/ui/typography/RehashText";
 
+import { showRehashToast } from "@/components/ui/feedback/rehashToast";
+
 const Login = () => {
   const formId = "login-form";
+
+  const handleLogin = async (values: Record<string, FormDataEntryValue>) => {
+    const identifier = values.email;
+    const password = values.password;
+
+    const res = await fetch("http://localhost:3004/auth/login", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        identifier,
+        password,
+      }),
+    });
+
+    const json = await res.json();
+    console.log(json);
+
+    if (!res.ok) {
+      showRehashToast({
+        message: json?.error || "ورود ناموفق بود",
+        type: "error",
+      });
+      return;
+    }
+
+    showRehashToast({
+      message: "ورود موفق",
+      type: "success",
+    });
+  };
+  
 
   return (
     <main>
@@ -16,6 +53,7 @@ const Login = () => {
         <RehashForm
           formId={formId}
           logOnSubmit
+          onSubmit={handleLogin}
           fields={[
             {
               name: "email",

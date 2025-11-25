@@ -15,6 +15,9 @@ import RehashBackButton from "@/components/ui/navigation/RehashBackButton";
 type Step = "request" | "verify";
 
 export default function ForgotPasswordPage() {
+  const [verificationId, setVerificationId] = useState<string>("");
+
+
   const [step, setStep] = useState<Step>("request");
   const [identifier, setIdentifier] = useState<string>("");
 
@@ -45,36 +48,91 @@ export default function ForgotPasswordPage() {
   const handleRequestSubmit = async (
     values: Record<string, FormDataEntryValue>
   ) => {
-    const input = (values.identifier as string) ?? "";
+    const input = String(values.identifier);
     setIdentifier(input);
 
-    await new Promise((res) => setTimeout(res, 800));
+    const res = await fetch("http://localhost:3004/auth/send-otp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ identifier: input }),
+    });
+
+    const json = await res.json();
+
+    if (!res.ok) {
+      showRehashToast({
+        message: json?.error || "خطا در ارسال کد",
+        type: "error",
+      });
+      return;
+    }
+
+    setVerificationId(json.verificationId);
 
     showRehashToast({
-      message: "کد تأیید برایت ارسال شد",
+      message: "کد تأیید ارسال شد",
       type: "success",
     });
 
     setStep("verify");
   };
 
-  const handleOtpSubmit = async (otp: string) => {
+  const handleResend = async () => {
+    if (!verificationId) return;
+
+    const res = await fetch("http://localhost:3004/auth/resend-otp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ verificationId }),
+    });
+
+    const json = await res.json();
+
+    if (!res.ok) {
+      showRehashToast({
+        message: json?.error || "ارسال مجدد ناموفق بود",
+        type: "error",
+      });
+      return;
+    }
+
     showRehashToast({
-      message: "کد تأیید شد ",
+      message: "کد جدید ارسال شد",
       type: "success",
     });
   };
 
-  // 🔹 page-specific resend handler
-  const handleOtpResend = async () => {
-    // mock API call – replace with real resend using `identifier`
-    await new Promise((res) => setTimeout(res, 500));
+
+  const handleOtpSubmit = async (otp: string) => {
+    const res = await fetch("http://localhost:3004/auth/verify-otp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        verificationId,
+        code: otp,
+      }),
+    });
+
+    const json = await res.json();
+
+    if (!res.ok) {
+      showRehashToast({
+        message: json?.error || "کد وارد شده صحیح نیست",
+        type: "error",
+      });
+      return;
+    }
 
     showRehashToast({
-      message: "کد دوباره ارسال شد",
-      type: "info",
+      message: "ورود موفق",
+      type: "success",
     });
+
+    // backend will set refreshToken cookie + return accessToken
+    // here you can redirect to dashboard
+    // router.push("/");
   };
+
 
   const isRequestFilled = !!requestValues.identifier?.trim();
 
@@ -127,7 +185,7 @@ export default function ForgotPasswordPage() {
           subtitle="کد برایت ارسال شد"
           initialSeconds={60}
           onSubmitOtp={handleOtpSubmit}
-          onResend={handleOtpResend} // ✅ added
+          onResend={handleResend}
         />
       )}
     </div>

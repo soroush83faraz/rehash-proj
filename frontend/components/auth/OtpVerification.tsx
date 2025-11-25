@@ -9,7 +9,7 @@ import RehashText from "@/components/ui/typography/RehashText";
 
 type OtpVerificationProps = {
   onSubmitOtp: (otp: string) => void | Promise<void>;
-  onResend: () => void | Promise<void>; // 👈 NEW: parent-defined resend handler
+  onResend: () => void | Promise<void>;
   /** Optional text overrides so you can reuse this later (e.g. in change-password flow) */
   title?: string;
   subtitle?: string;
@@ -67,7 +67,8 @@ export default function OtpVerification({
   const handleResendClick = async () => {
     if (secondsLeft > 0) return;
 
-    await onResend();
+    // mock API call – replace with real resend
+    await onResend();  
 
     setSecondsLeft(initialSeconds);
   };

@@ -17,12 +17,12 @@ export default function Signup() {
   const [identifier, setIdentifier] = useState<string>("");
   const [formValues, setFormValues] = useState<Record<string, string>>({});
 
+  const [pendingUserId, setPendingUserId] = useState<string>("");
+
   const formId = "signup-form";
 
   const handleSubmit = async (values: Record<string, FormDataEntryValue>) => {
-    // values مثلاً همچین چیزی می‌شه:
-    // { email: "a@b.com", password: "12345678", confirmPassword: "12345678", birthDate: "2025-01-01" }
-    // console.log(values)
+  // 1) Check availability
     const existingRes = await fetch("http://localhost:3004/auth/check-exist", {
       method: "POST",
       headers: {
@@ -30,8 +30,10 @@ export default function Signup() {
       },
       body: JSON.stringify({ identifier: values.email }),
     });
+
     const existingData = await existingRes.json();
     console.log(existingData);
+
     if (existingData.status !== "available") {
       showRehashToast({
         message: "شماره یا ایمیل در دسترس نیست",
@@ -40,9 +42,10 @@ export default function Signup() {
       return;
     }
 
-    // store identifier for OTP page
+    // keep identifier on UI
     setIdentifier(values.email as string);
 
+    // 2) Create pending user
     const sendCodeRes = await fetch(
       "http://localhost:3004/auth/pending-register",
       {
@@ -56,59 +59,105 @@ export default function Signup() {
         }),
       }
     );
+
     const sendCodeJson = await sendCodeRes.json();
-    console.log(sendCodeJson);
-    // اگر مطمئنی همه‌چی string هست:
-    // const body = Object.fromEntries(
-    //   Object.entries(values).map(([key, value]) => [key, String(value)])
-    // );
+      console.log(sendCodeJson);
+    
+      if (!sendCodeRes.ok) {
+        showRehashToast({
+          message: sendCodeJson?.error || "خطا در ایجاد کاربر در انتظار",
+          type: "error",
+        });
+        return;
+      }
+    
+      // Save pendingUserId so we can verify later
+      setPendingUserId(sendCodeJson.pendingUserId);
+    
+      // 3) Required: Send OTP code to user
+      const otpRes = await fetch("http://localhost:3004/auth/register/send-code", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          pendingUserId: sendCodeJson.pendingUserId,
+        }),
+      });
+    
+      const otpJson = await otpRes.json();
+      console.log(otpJson);
+    
+      if (!otpRes.ok) {
+        showRehashToast({
+          message: otpJson?.error || "ارسال کد ناموفق بود",
+          type: "error",
+        });
+        return;
+      }
+    
+      // Switch UI to OTP step
+      setStep("verify");
+  };
 
-    // اگر لازم داری بعضیا رو تبدیل کنی (مثلاً تاریخ):
-    // body.birthDate = new Date(body.birthDate).toISOString();
 
-    // const res = await fetch("/api/auth/signup", {
-    //   method: "POST",
-    //   headers: {
-    //     "Content-Type": "application/json",
-    //   },
-    //   body: JSON.stringify(body),
-    // });
+  const handleResend = async () => {
+    const res = await fetch("http://localhost:3004/auth/register/send-code", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ pendingUserId }),
+    });
 
-    // if (!res.ok) {
-    //   // هندل ارور
-    //   console.error("Signup failed");
-    //   return;
-    // }
+    const json = await res.json();
 
-    // const json = await res.json();
-    // console.log("Signup success:", json);
+    if (!res.ok) {
+      showRehashToast({
+        message: json?.error || "ارسال کد ناموفق بود",
+        type: "error",
+      });
+      return;
+    }
 
-    setStep("verify");
+    showRehashToast({
+      message: "کد جدید ارسال شد",
+      type: "success",
+    });
   };
 
   const handleOtpSubmit = async (otp: string) => {
-    // Here you should verify OTP with backend
-    // await api.verifyRegisterOtp({ identifier, otp });
+    const res = await fetch("http://localhost:3004/auth/register/verify-code", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        pendingUserId,
+        code: otp,
+      }),
+    });
+
+    const json = await res.json();
+    console.log(json);
+
+    if (!res.ok) {
+      showRehashToast({
+        message: json?.error || "کد وارد شده صحیح نیست",
+        type: "error",
+      });
+      return;
+    }
 
     showRehashToast({
       message: "ثبت نام با موفقیت انجام شد",
       type: "success",
     });
 
-    // redirect to login
+    // redirect to login if needed
     // router.push("/login");
   };
 
-  // 🔹 page-specific resend handler for signup
-  const handleOtpResend = async () => {
-    // mock API – you can call a real `/auth/resend-register-code` here using `identifier`
-    await new Promise((res) => setTimeout(res, 500));
-
-    showRehashToast({
-      message: "کد دوباره ارسال شد",
-      type: "info",
-    });
-  };
 
   return (
     <main>
@@ -190,7 +239,7 @@ export default function Signup() {
             subtitle={`کد برای ${identifier} ارسال شد`}
             initialSeconds={60}
             onSubmitOtp={handleOtpSubmit}
-            onResend={handleOtpResend} // ✅ added
+            onResend={handleResend}
           />
         )}
       </div>
