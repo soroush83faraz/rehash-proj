@@ -3,13 +3,13 @@
 import { useEffect, useState } from "react";
 import RehashForm from "@/components/ui/forms/rehashform";
 import RehashButton from "@/components/ui/buttons/RehashButton";
-import { showRehashToast } from "@/components/ui/feedback/rehashToast";
 
 import RehashSubTitle from "@/components/ui/typography/RehashSubTitle";
 import RehashText from "@/components/ui/typography/RehashText";
 
 type OtpVerificationProps = {
   onSubmitOtp: (otp: string) => void | Promise<void>;
+  onResend: () => void | Promise<void>; // 👈 NEW: parent-defined resend handler
   /** Optional text overrides so you can reuse this later (e.g. in change-password flow) */
   title?: string;
   subtitle?: string;
@@ -25,6 +25,7 @@ const formatTime = (totalSeconds: number) => {
 
 export default function OtpVerification({
   onSubmitOtp,
+  onResend,
   title = "کد تأیید",
   subtitle = "کد برایت ارسال شد",
   initialSeconds = 60,
@@ -62,19 +63,13 @@ export default function OtpVerification({
     return () => clearInterval(timer);
   }, [secondsLeft]);
 
-  // resend handler
-  const handleResend = async () => {
+  // resend handler (calls parent + resets timer)
+  const handleResendClick = async () => {
     if (secondsLeft > 0) return;
 
-    // mock API call – replace with real resend
-    await new Promise((res) => setTimeout(res, 500));
+    await onResend();
 
     setSecondsLeft(initialSeconds);
-
-    showRehashToast({
-      message: "کد دوباره ارسال شد",
-      type: "info",
-    });
   };
 
   return (
@@ -98,7 +93,7 @@ export default function OtpVerification({
       <div className="mt-2 flex justify-between text-sm text-gray-500 px-1">
         <button
           type="button"
-          onClick={handleResend}
+          onClick={handleResendClick}
           disabled={secondsLeft > 0}
           className={
             secondsLeft > 0

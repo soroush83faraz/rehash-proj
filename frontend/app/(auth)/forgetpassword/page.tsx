@@ -65,6 +65,17 @@ export default function ForgotPasswordPage() {
     });
   };
 
+  // 🔹 page-specific resend handler
+  const handleOtpResend = async () => {
+    // mock API call – replace with real resend using `identifier`
+    await new Promise((res) => setTimeout(res, 500));
+
+    showRehashToast({
+      message: "کد دوباره ارسال شد",
+      type: "info",
+    });
+  };
+
   const isRequestFilled = !!requestValues.identifier?.trim();
 
   return (
@@ -116,6 +127,7 @@ export default function ForgotPasswordPage() {
           subtitle="کد برایت ارسال شد"
           initialSeconds={60}
           onSubmitOtp={handleOtpSubmit}
+          onResend={handleOtpResend} // ✅ added
         />
       )}
     </div>

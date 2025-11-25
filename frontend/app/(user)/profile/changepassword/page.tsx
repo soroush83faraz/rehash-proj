@@ -65,6 +65,17 @@ export default function ChangePasswordPage() {
     });
   };
 
+  // 🔹 page-specific resend handler
+  const handleOtpResend = async () => {
+    // mock API call – replace with real change-password resend using `identifier`
+    await new Promise((res) => setTimeout(res, 500));
+
+    showRehashToast({
+      message: "کد دوباره ارسال شد",
+      type: "info",
+    });
+  };
+
   const isRequestFilled = !!requestValues.identifier?.trim();
 
   return (
@@ -117,6 +128,7 @@ export default function ChangePasswordPage() {
             subtitle={`کد برای ${identifier} ارسال شد`}
             initialSeconds={60}
             onSubmitOtp={handleOtpSubmit}
+            onResend={handleOtpResend} // ✅ added
           />
         )}
       </div>
