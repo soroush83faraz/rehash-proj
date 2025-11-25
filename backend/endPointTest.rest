@@ -1,7 +1,7 @@
 ############################################################
 # AUTH — Identifier Existence Check
 ############################################################
-POST http://localhost:3000/auth/check-exist
+POST http://localhost:3004/auth/check-exist
 Content-Type: application/json
 
 {

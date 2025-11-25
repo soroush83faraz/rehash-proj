@@ -1,10 +1,11 @@
-"use client"
+"use client";
 import RehashForm from "@/components/ui/forms/rehashform";
 import RehashButton from "@/components/ui/buttons/RehashButton";
 import Link from "next/link";
 
 import RehashTitle from "@/components/ui/typography/RehashTitle";
 import RehashText from "@/components/ui/typography/RehashText";
+import { showRehashToast } from "@/components/ui/feedback/rehashToast";
 
 export default function Signup() {
   const formId = "signup-form";
@@ -20,7 +21,30 @@ export default function Signup() {
       },
       body: JSON.stringify({ identifier: values.email }),
     });
-    console.log(existingRes)
+    const existingData = await existingRes.json();
+    console.log(existingData);
+    if (existingData.status !== "available") {
+      showRehashToast({
+        message: "شماره یا ایمیل در دسترس نیست",
+        type: "error",
+      });
+      return;
+    }
+    const sendCodeRes = await fetch(
+      "http://localhost:3004/auth/pending-register",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          identifier: values.email,
+          password: values.password,
+        }),
+      }
+    );
+    const sendCodeJson = await sendCodeRes.json();
+    console.log(sendCodeJson)
     // اگر مطمئنی همه‌چی string هست:
     // const body = Object.fromEntries(
     //   Object.entries(values).map(([key, value]) => [key, String(value)])
@@ -55,7 +79,7 @@ export default function Signup() {
         </RehashTitle>
 
         <RehashForm
-        onSubmit={handleSubmit}
+          onSubmit={handleSubmit}
           formId={formId}
           // logOnSubmit
           fields={[
