@@ -11,6 +11,8 @@ import RehashText from "@/components/ui/typography/RehashText";
 
 import RehashBackButton from "@/components/ui/navigation/RehashBackButton";
 import RehashBackLink from "@/components/ui/navigation/RehashBackLink";
+import { useAuthStore } from "@/store/auth";
+import { useRouter } from "next/navigation";
 
 type Step = "request" | "verify";
 
@@ -21,6 +23,8 @@ export default function ChangePasswordPage() {
   const [requestValues, setRequestValues] = useState<Record<string, string>>(
     {}
   );
+  const setAuth = useAuthStore((s) => s.setAuth);
+  const router = useRouter();
 
   const requestFields = [
     {

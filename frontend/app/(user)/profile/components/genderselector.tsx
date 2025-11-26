@@ -9,7 +9,7 @@ type GenderSelectorProps = {
 };
 
 export default function GenderSelector({ formId }: GenderSelectorProps) {
-  const [gender, setGender] = useState<"male" | "female" | "none">("none");
+  const [gender, setGender] = useState<"MALE" | "FEMALE" | "none">("none");
 
   return (
     <div className="mt-4">
@@ -25,9 +25,9 @@ export default function GenderSelector({ formId }: GenderSelectorProps) {
           type="button"
           isFullWidth={false}
           customSize="small"
-          customColor={gender === "female" ? "green" : "white"}
-          isBordered={gender !== "female"}
-          onClick={() => setGender("female")}
+          customColor={gender === "FEMALE" ? "green" : "white"}
+          isBordered={gender !== "FEMALE"}
+          onClick={() => setGender("FEMALE")}
         />
 
         <RehashButton
@@ -35,9 +35,9 @@ export default function GenderSelector({ formId }: GenderSelectorProps) {
           type="button"
           isFullWidth={false}
           customSize="small"
-          customColor={gender === "male" ? "green" : "white"}
-          isBordered={gender !== "male"}
-          onClick={() => setGender("male")}
+          customColor={gender === "MALE" ? "green" : "white"}
+          isBordered={gender !== "MALE"}
+          onClick={() => setGender("MALE")}
         />
 
         <RehashButton

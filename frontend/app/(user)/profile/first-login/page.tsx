@@ -10,7 +10,8 @@ import RehashDescription from "@/components/ui/typography/RehashDescription";
 import RehashLabel from "@/components/ui/typography/RehashLabel";
 import RehashText from "@/components/ui/typography/RehashText";
 import RehashBackLink from "@/components/ui/navigation/RehashBackLink";
-
+import { apiFetch } from "@/lib/api";
+import { showRehashToast } from "@/components/ui/feedback/rehashToast";
 import { useRouter } from "next/navigation";
 
 export default function SignupForm() {
@@ -59,9 +60,55 @@ export default function SignupForm() {
     },
   ];
 
-  const handleFormSubmit = (values: Record<string, FormDataEntryValue>) => {
-    console.log("FINAL VALUES:", values);
-    router.push("/"); // redirect after submit
+  const handleFormSubmit = async (
+    values: Record<string, FormDataEntryValue>
+  ) => {
+    console.log(values);
+    const firstName = String(values.firstName || "").trim();
+    const lastName = String(values.lastName || "").trim();
+    const nickname = String(values.nickname || "").trim();
+    const gender = String(values.gender || "").trim();
+    const birthday = values.birthday ? String(values.birthday) : undefined;
+
+    if (!firstName || !nickname) {
+      showRehashToast({
+        message: "نام و نام نمایشی الزامی هستند",
+        type: "error",
+      });
+      return;
+    }
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const payload: any = {
+      firstName,
+      lastName: lastName || null,
+      nickname,
+      // اگر gender را از GenderSelector در state نگه می‌داری، اینجا اضافه‌اش کن:
+      gender,
+      birthdate: birthday || null,
+    };
+
+    const res = await apiFetch("/profile", {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    });
+
+    const json = await res.json();
+
+    if (!res.ok) {
+      showRehashToast({
+        message: json?.error || "خطا در به‌روزرسانی پروفایل",
+        type: "error",
+      });
+      return;
+    }
+
+    showRehashToast({
+      message: "پروفایل با موفقیت ذخیره شد",
+      type: "success",
+    });
+
+    router.push("/"); // بعد از تکمیل پروفایل
   };
 
   return (
