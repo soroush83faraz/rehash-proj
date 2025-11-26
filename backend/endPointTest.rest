@@ -5,7 +5,7 @@ POST http://localhost:3004/auth/check-exist
 Content-Type: application/json
 
 {
-  "identifier": "salehshafaghi@gmail.com"
+  "identifier": "saeedgeshani2@gmail.com"
 }
 
 
@@ -16,7 +16,11 @@ POST http://localhost:3004/auth/pending-register
 Content-Type: application/json
 
 {
+<<<<<<< Updated upstream
   "identifier": "123100123@gmail.com",
+=======
+  "identifier": "saeedgeshani2@gmail.com",
+>>>>>>> Stashed changes
   "password": "password"
 }
 
@@ -39,26 +43,26 @@ POST http://localhost:3004/auth/register/send-code
 Content-Type: application/json
 
 {
-  "pendingUserId": "39d1235e-a189-461b-bcb3-7c2673ef0e0c"
+  "pendingUserId": "69912863-90c2-4554-a075-2b81676bdad9"
 }
 
 
 ############################################################
 # AUTH — Verify Pending User (Complete Registration)
 ############################################################
-POST http://localhost:3000/auth/register/verify-code
+POST http://localhost:3004/auth/register/verify-code
 Content-Type: application/json
 
 {
-  "pendingUserId": "19d1afa2-431e-49f8-bbb4-06102cdfc970",
-  "code": "2311"
+  "pendingUserId": "69912863-90c2-4554-a075-2b81676bdad9",
+  "code": "8883"
 }
 
 
 ############################################################
 # AUTH — Password Login
 ############################################################
-POST http://localhost:3000/auth/login
+POST http://localhost:3004/auth/login
 Content-Type: application/json
 
 {
@@ -104,7 +108,7 @@ Content-Type: application/json
 ############################################################
 # OTP LOGIN — Verify OTP
 ############################################################
-POST http://localhost:3000/auth/verify-otp
+POST http://localhost:3004/auth/verify-otp
 Content-Type: application/json
 
 {

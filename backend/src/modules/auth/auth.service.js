@@ -2,7 +2,7 @@ const prisma = require("../../config/prisma.js");
 const { hashInput, compareInput } = require("../../utils/hashing");
 const { parseIdentifier } = require("../../utils/identifier");
 const tokenService = require("./token.service");
-const {sendEmail} = require('./../../utils/codeSend.js')
+const {sendOtpEmail} = require('./../../utils/codeSend.js')
 // --------------------------
 // Helpers
 // --------------------------
@@ -131,7 +131,12 @@ module.exports.createPendingUser = async (identifier, password) => {
   console.log("Verification code:", rawCode);
 
   if (email){
+<<<<<<< Updated upstream
     await sendEmail({to: email,code:rawCode})
+=======
+    console.log("123")
+    await sendOtpEmail(email, rawCode)
+>>>>>>> Stashed changes
   }
     
 
@@ -168,7 +173,7 @@ module.exports.sendVerificationCode = async (pendingUserId) => {
     }
   });
 
-  if (pending.email) await sendEmail({to: pending.email,code:rawCode})
+  if (pending.email) await sendOtpEmail(pending.email, rawCode)
 
   return true;
 };
