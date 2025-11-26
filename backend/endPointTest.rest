@@ -75,13 +75,13 @@ Content-Type: application/json
 # AUTH — Refresh Token
 # (Requires cookie refreshToken set by backend)
 ############################################################
-POST http://localhost:3000/auth/refresh
+POST http://localhost:3004/auth/refresh
 
 
 ############################################################
 # AUTH — Logout (Revokes Refresh Token)
 ############################################################
-POST http://localhost:3000/auth/logout
+POST http://localhost:3004/auth/logout
 
 
 
