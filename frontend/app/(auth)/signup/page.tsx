@@ -14,6 +14,7 @@ import RehashBackButton from "@/components/ui/navigation/RehashBackButton";
 import { apiFetch } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/store/auth";
+
 export default function Signup() {
   const [step, setStep] = useState<"form" | "verify">("form");
   const [identifier, setIdentifier] = useState<string>("");
@@ -24,19 +25,13 @@ export default function Signup() {
   const formId = "signup-form";
   const router = useRouter();
   const setAuth = useAuthStore((s) => s.setAuth);
+
   const handleSubmit = async (values: Record<string, FormDataEntryValue>) => {
     // 1) Check availability
     const existingRes = await apiFetch("/auth/check-exist", {
       method: "POST",
       body: JSON.stringify({ identifier: values.email }),
     });
-    // const existingRes = await fetch("http://localhost:3004/auth/check-exist", {
-    //   method: "POST",
-    //   headers: {
-    //     "Content-Type": "application/json",
-    //   },
-    //   body: JSON.stringify({ identifier: values.email }),
-    // });
 
     const existingData = await existingRes.json();
     console.log(existingData);
@@ -72,10 +67,9 @@ export default function Signup() {
       return;
     }
 
-    // Save pendingUserId so we can verify later
     setPendingUserId(sendCodeJson.pendingUserId);
 
-    // 3) Required: Send OTP code to user
+    // 3) Send OTP
     const otpRes = await apiFetch("/auth/register/send-code", {
       method: "POST",
       body: JSON.stringify({
@@ -94,7 +88,6 @@ export default function Signup() {
       return;
     }
 
-    // Switch UI to OTP step
     setStep("verify");
   };
 
@@ -139,18 +132,19 @@ export default function Signup() {
       });
       return;
     }
+
     setAuth(json.accessToken, json.user);
     showRehashToast({
       message: "ثبت نام با موفقیت انجام شد",
       type: "success",
     });
-    router.push("/");
-    // redirect to login if needed
-    // router.push("/login");
+
+    router.push("/profile/first-login");
   };
 
   return (
     <main>
+      {/* Back Button Row */}
       <div className="mb-4">
         {step === "form" ? (
           <RehashBackLink href="/" />
@@ -158,72 +152,73 @@ export default function Signup() {
           <RehashBackButton onClick={() => setStep("form")} />
         )}
       </div>
-      {/* CENTERED CONTENT BELOW */}
-      <div className="flex flex-col items-center justify-center px-4">
-        {/* STEP 1: SIGNUP FORM */}
-        {step === "form" && (
-          <>
-            <RehashTitle className="mb-6 text-center">
-              ثبت نام در Rehash
-            </RehashTitle>
 
-            <RehashForm
-              onSubmit={handleSubmit}
-              onValuesChange={setFormValues}
-              initialValues={formValues}
-              formId={formId}
-              // logOnSubmit
-              fields={[
-                {
-                  name: "email",
-                  label: "ایمیل یا شماره",
-                  placeholder: "09123456789 یا example@gmail.com",
-                  type: "text",
-                  isRequired: true,
-                  errorMessage: "لطفا یک ایمیل معتبر وارد کنید",
-                },
-                {
-                  name: "password",
-                  label: "رمز عبور",
-                  placeholder: "حداقل ۸ کاراکتر",
-                  type: "password",
-                  isRequired: true,
-                  errorMessage: "رمز عبور را درست وارد کنید",
-                },
-                {
-                  name: "confirmPassword",
-                  label: "تکرار رمز عبور",
-                  placeholder: "رمز خود را تکرار کنید",
-                  type: "password",
-                  isRequired: true,
-                  errorMessage: "رمز عبور را تکرار کنید",
-                },
-              ]}
+      {/* STEP 1 — FORM */}
+      {step === "form" && (
+        <div className="min-h-screen flex flex-col items-center justify-center px-4">
+          <RehashTitle className="mb-6 text-center">
+            ثبت نام در Rehash
+          </RehashTitle>
+
+          <RehashForm
+            onSubmit={handleSubmit}
+            onValuesChange={setFormValues}
+            initialValues={formValues}
+            formId={formId}
+            fields={[
+              {
+                name: "email",
+                label: "ایمیل یا شماره",
+                placeholder: "09123456789 یا example@gmail.com",
+                type: "text",
+                isRequired: true,
+                validationType: "emailOrIranPhone",
+                patternErrorMessage: "ایمیل یا شماره موبایل معتبر وارد کنید",
+                errorMessage: "لطفا یک ایمیل معتبر وارد کنید",
+              },
+              {
+                name: "password",
+                label: "رمز عبور",
+                placeholder: "حداقل ۸ کاراکتر",
+                type: "password",
+                isRequired: true,
+                errorMessage: "رمز عبور را درست وارد کنید",
+              },
+              {
+                name: "confirmPassword",
+                label: "تکرار رمز عبور",
+                placeholder: "رمز خود را تکرار کنید",
+                type: "password",
+                isRequired: true,
+                errorMessage: "رمز عبور را تکرار کنید",
+              },
+            ]}
+          />
+
+          <div className="w-full max-w-xs mt-4">
+            <RehashButton
+              text="ثبت نام"
+              customColor="green"
+              customSize="medium"
+              type="submit"
+              form={formId}
             />
+          </div>
 
-            <div className="w-full max-w-xs mt-4">
-              <RehashButton
-                text="ثبت نام"
-                customColor="green"
-                customSize="medium"
-                type="submit"
-                form={formId}
-              />
-            </div>
+          <div className="flex items-center justify-center gap-1 text-sm mt-4">
+            <RehashText className="text-gray-700">
+              قبلاً ثبت‌نام کردی؟
+            </RehashText>
+            <Link href="/login" className="font-semibold text-green-600">
+              ورود
+            </Link>
+          </div>
+        </div>
+      )}
 
-            <div className="flex items-center justify-center gap-1 text-sm mt-4">
-              <RehashText className="text-gray-700">
-                قبلاً ثبت‌نام کردی؟
-              </RehashText>
-              <Link href="/login" className="font-semibold text-green-600">
-                ورود
-              </Link>
-            </div>
-          </>
-        )}
-
-        {/* STEP 2: OTP VERIFICATION */}
-        {step === "verify" && (
+      {/* STEP 2 — OTP (styled identically to forgotpassword) */}
+      {step === "verify" && (
+        <div dir="rtl">
           <OtpVerification
             title="کد تأیید ثبت نام"
             subtitle={`کد برای ${identifier} ارسال شد`}
@@ -231,8 +226,8 @@ export default function Signup() {
             onSubmitOtp={handleOtpSubmit}
             onResend={handleResend}
           />
-        )}
-      </div>
+        </div>
+      )}
     </main>
   );
 }

@@ -17,6 +17,28 @@ type FieldColor =
   | "warning"
   | "danger";
 
+// ✅ Built-in validation types
+type ValidationType = "email" | "iranPhone" | "emailOrIranPhone";
+
+// ✅ Shared regexes
+const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const iranPhoneRegex = /^(?:\+98|0)?9\d{9}$/;
+
+const getPatternForValidationType = (
+  type?: ValidationType
+): RegExp | undefined => {
+  switch (type) {
+    case "email":
+      return emailRegex;
+    case "iranPhone":
+      return iranPhoneRegex;
+    case "emailOrIranPhone":
+      return new RegExp(`(${emailRegex.source})|(${iranPhoneRegex.source})`);
+    default:
+      return undefined;
+  }
+};
+
 // ------------------ FieldConfig ------------------
 
 type BaseFieldConfig = {
@@ -27,9 +49,15 @@ type BaseFieldConfig = {
   errorMessage?: string;
   labelPlacement?: "inside" | "outside" | "outside-left";
   autoComplete?: string;
-  pattern?: string | RegExp;
+
+  // می‌تونه string یا RegExp باشه (برای سازگاری با کدهای قدیمی)
+  pattern?: RegExp | string;
   patternErrorMessage?: string;
 
+  // ✅ نوع اعتبارسنجی داخلی
+  validationType?: ValidationType;
+
+  // 🎨 استایل‌های مشترک
   variant?: FieldVariant;
   color?: FieldColor;
 };
@@ -40,7 +68,7 @@ type InputFieldConfig = BaseFieldConfig & {
 };
 
 type DatePickerFieldConfig = BaseFieldConfig & {
-  kind: "datePicker"; // 👈 فیلدهای تقویمی HeroUI
+  kind: "datePicker";
   granularity?: "day" | "hour" | "minute" | "second";
   minValue?: DateValue | null | undefined;
   maxValue?: DateValue | null | undefined;
@@ -80,6 +108,47 @@ export default function RehashForm({
   >({});
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
+  // ✅ پیش‌پردازش فیلدها برای تزریق اتوماتیک pattern
+  const processedFields: FieldConfig[] = fields.map((field) => {
+    // اگر خودت pattern دادی، دست نمی‌زنیم
+    if (field.pattern) {
+      return field;
+    }
+
+    // اگر validationType ست شده، از اون استفاده می‌کنیم
+    if (field.validationType) {
+      const autoPattern = getPatternForValidationType(field.validationType);
+      if (autoPattern) {
+        return {
+          ...field,
+          pattern: autoPattern,
+          patternErrorMessage:
+            field.patternErrorMessage ||
+            (field.validationType === "email"
+              ? "ایمیل معتبر نیست"
+              : field.validationType === "iranPhone"
+              ? "شماره موبایل معتبر نیست"
+              : "ایمیل یا شماره موبایل معتبر نیست"),
+        };
+      }
+    }
+
+    // 🔹 اتوماتیک برای فیلدهایی با name رایج
+    if (["email", "identifier", "username"].includes(field.name)) {
+      const autoPattern = new RegExp(
+        `(${emailRegex.source})|(${iranPhoneRegex.source})`
+      );
+      return {
+        ...field,
+        pattern: autoPattern,
+        patternErrorMessage:
+          field.patternErrorMessage || "ایمیل یا شماره موبایل معتبر نیست",
+      };
+    }
+
+    return field;
+  });
+
   // ------------------ Password Validation ------------------
 
   const runPasswordValidation = (newValues: Record<string, string>) => {
@@ -116,7 +185,8 @@ export default function RehashForm({
       runPasswordValidation(newValues);
     }
 
-    const fieldConfig = fields.find((f) => f.name === name);
+    // ✅ اعتبارسنجی pattern / regex در لحظه تایپ
+    const fieldConfig = processedFields.find((f) => f.name === name);
     if (fieldConfig?.pattern) {
       const rawPattern = fieldConfig.pattern;
       const regex =
@@ -124,8 +194,9 @@ export default function RehashForm({
 
       setExtraErrors((prev) => {
         const next = { ...prev };
+        const mustValidate = fieldConfig.isRequired || value.length > 0;
 
-        if (value && !regex.test(value)) {
+        if (mustValidate && value && !regex.test(value)) {
           next[name] =
             fieldConfig.patternErrorMessage ??
             fieldConfig.errorMessage ??
@@ -193,12 +264,20 @@ export default function RehashForm({
       newExtraErrors.confirmPassword = "تکرار رمز عبور مطابقت ندارد";
     }
 
-    fields.forEach((field) => {
-      const rawPattern = field.pattern;
-      if (!rawPattern) return;
+    // ✅ pattern / validationType check on submit
+    processedFields.forEach((field) => {
+      let regex: RegExp | undefined;
 
-      const regex =
-        rawPattern instanceof RegExp ? rawPattern : new RegExp(rawPattern);
+      if (field.pattern) {
+        regex =
+          field.pattern instanceof RegExp
+            ? field.pattern
+            : new RegExp(field.pattern);
+      } else if (field.validationType) {
+        regex = getPatternForValidationType(field.validationType);
+      }
+
+      if (!regex) return;
 
       const value = (data[field.name] as string) ?? "";
       if (value && !regex.test(value)) {
@@ -240,14 +319,8 @@ export default function RehashForm({
       field.name === "password" || field.name === "confirmPassword";
     const visible = passwordVisible[field.name] ?? false;
 
-    // 🎨 استایل پیش‌فرض اگر چیزی ندی
     const variant = field.variant ?? "bordered";
     const color = field.color ?? "default";
-
-    //lale node for our custom form label
-    const labelNode = field.label ? (
-      <RehashLabel required={field.isRequired}>{field.label}</RehashLabel>
-    ) : undefined;
 
     // -------- DatePicker field --------
     if (field.kind === "datePicker") {
@@ -261,7 +334,7 @@ export default function RehashForm({
               className="w-full"
               classNames={{ label: "text-black dark:text-white" }}
               name={field.name}
-              label={undefined} // no internal label
+              label={undefined}
               labelPlacement="inside"
               variant={variant}
               color={color}
@@ -282,16 +355,20 @@ export default function RehashForm({
       );
     }
 
-    // -------- Input field (default) --------
-
+    // -------- Input field --------
     const inputType =
       isPasswordField && !visible
         ? "password"
         : field.type ?? (isPasswordField ? "password" : "text");
 
+    const isLTRField =
+      isPasswordField ||
+      field.validationType === "email" ||
+      field.validationType === "iranPhone" ||
+      field.validationType === "emailOrIranPhone";
+
     return (
       <div key={field.name} className="w-full">
-        {/* Our custom label */}
         {field.label && (
           <RehashLabel required={field.isRequired}>{field.label}</RehashLabel>
         )}
@@ -310,9 +387,16 @@ export default function RehashForm({
           errorMessage={customError ?? field.errorMessage}
           variant={variant}
           color={color}
-          // IMPORTANT — disable internal labels:
           label={undefined}
           labelPlacement="inside"
+          dir={isLTRField ? "ltr" : undefined}
+          classNames={
+            isLTRField
+              ? {
+                  input: "text-left",
+                }
+              : undefined
+          }
           onChange={(e) => {
             (e.target as HTMLInputElement).setCustomValidity("");
             handleChange(field.name, e.target.value);
@@ -341,7 +425,7 @@ export default function RehashForm({
 
   return (
     <Form id={formId} className={className} onSubmit={handleSubmit}>
-      {fields.map((field, index) => renderField(field, index))}
+      {processedFields.map((field, index) => renderField(field, index))}
     </Form>
   );
 }

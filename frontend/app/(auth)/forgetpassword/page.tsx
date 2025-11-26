@@ -28,12 +28,6 @@ export default function ForgotPasswordPage() {
     {}
   );
 
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  const iranPhoneRegex = /^(?:\+98|0)?9\d{9}$/;
-  const identifierRegex = new RegExp(
-    `(${emailRegex.source})|(${iranPhoneRegex.source})`
-  );
-
   const requestFields = [
     {
       name: "identifier",
@@ -42,8 +36,8 @@ export default function ForgotPasswordPage() {
       isRequired: true,
       autoComplete: "email",
       labelPlacement: "outside" as const,
+      validationType: "emailOrIranPhone" as const,
       errorMessage: "لطفاً ایمیل یا شماره موبایل را وارد کنید",
-      pattern: identifierRegex,
       patternErrorMessage: "ایمیل یا شماره موبایل معتبر وارد کنید",
     },
   ];

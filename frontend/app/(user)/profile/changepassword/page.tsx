@@ -22,22 +22,17 @@ export default function ChangePasswordPage() {
     {}
   );
 
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  const iranPhoneRegex = /^(?:\+98|0)?9\d{9}$/;
-  const identifierRegex = new RegExp(
-    `(${emailRegex.source})|(${iranPhoneRegex.source})`
-  );
-
   const requestFields = [
     {
       name: "identifier",
       label: "ایمیل یا شماره",
       placeholder: "09123456789 یا example@email.com",
+      type: "text",
       isRequired: true,
       autoComplete: "email",
       labelPlacement: "outside" as const,
+      validationType: "emailOrIranPhone" as const,
       errorMessage: "لطفاً ایمیل یا شماره موبایل را وارد کنید",
-      pattern: identifierRegex,
       patternErrorMessage: "ایمیل یا شماره موبایل معتبر وارد کنید",
     },
   ];

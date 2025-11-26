@@ -71,6 +71,8 @@ const Login = () => {
               placeholder: "09123456789 یا example@gmail.com",
               type: "text",
               isRequired: true,
+              validationType: "emailOrIranPhone",
+              patternErrorMessage: "ایمیل یا شماره موبایل معتبر وارد کنید",
               errorMessage: "لطفا یک ایمیل معتبر وارد کنید",
               labelPlacement: "outside",
             },
