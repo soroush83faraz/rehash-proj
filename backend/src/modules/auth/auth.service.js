@@ -131,17 +131,8 @@ module.exports.createPendingUser = async (identifier, password) => {
   console.log("Verification code:", rawCode);
 
   if (email){
-<<<<<<< Updated upstream
-<<<<<<< Updated upstream
-    await sendEmail({to: email,code:rawCode})
-=======
     console.log("123")
     await sendOtpEmail(email, rawCode)
->>>>>>> Stashed changes
-=======
-    console.log("123")
-    await sendOtpEmail(email, rawCode)
->>>>>>> Stashed changes
   }
     
 

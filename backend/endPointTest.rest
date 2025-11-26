@@ -16,15 +16,7 @@ POST http://localhost:3004/auth/pending-register
 Content-Type: application/json
 
 {
-<<<<<<< Updated upstream
-<<<<<<< Updated upstream
-  "identifier": "123100123@gmail.com",
-=======
   "identifier": "saeedgeshani2@gmail.com",
->>>>>>> Stashed changes
-=======
-  "identifier": "saeedgeshani2@gmail.com",
->>>>>>> Stashed changes
   "password": "password"
 }
 
