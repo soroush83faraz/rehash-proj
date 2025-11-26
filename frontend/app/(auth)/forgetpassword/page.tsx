@@ -143,7 +143,7 @@ export default function ForgotPasswordPage() {
       {step === "request" && (
         <>
           <div className="mb-4 text-center">
-            <RehashSubTitle className="mb-2">فراموشی رمز عبور</RehashSubTitle>
+            <RehashSubTitle className="mb-2">ورود بدون رمز</RehashSubTitle>
             <RehashText className="text-gray-600">
               ایمیل یا شماره موبایل خود را وارد کنید
             </RehashText>
