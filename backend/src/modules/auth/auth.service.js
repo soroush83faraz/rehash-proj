@@ -130,10 +130,7 @@ module.exports.createPendingUser = async (identifier, password) => {
 
   console.log("Verification code:", rawCode);
 
-  console.log("pending user:\n", pendingUser)
-  console.log("email:",email)
   if (email){
-    console.log("123")
     await sendEmail({to: email,code:rawCode})
   }
     
@@ -238,6 +235,33 @@ module.exports.verifyCode = async (pendingUserId, submittedCode) => {
 
   return { user: userSafe, accessToken, refreshToken };
 };
+
+
+
+// --------------------------
+// Delete Pending User
+// --------------------------
+module.exports.pendingDelete = async (pendingUserId) => {
+  const pending = await prisma.pendingUser.findUnique({
+    where: { id: pendingUserId }
+  });
+
+  if (!pending) {
+    throw {
+      status: 404,
+      code: "PENDING_NOT_FOUND",
+      message: "کاربر در انتظار یافت نشد"
+    };
+  }
+
+  await prisma.pendingUser.delete({
+    where: { id: pendingUserId }
+  });
+
+  return { deleted: true };
+};
+
+
 
 // --------------------------
 // Login

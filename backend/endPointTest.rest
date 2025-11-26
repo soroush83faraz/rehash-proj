@@ -16,8 +16,19 @@ POST http://localhost:3004/auth/pending-register
 Content-Type: application/json
 
 {
-  "identifier": "salehshafaghi@gmail.com",
+  "identifier": "123100123@gmail.com",
   "password": "password"
+}
+
+
+############################################################
+# AUTH — Delete Pending User
+############################################################
+POST http://localhost:3004/auth/pending-delete
+Content-Type: application/json
+
+{
+  "pendingUserId": "df649536-defd-435a-ad23-c021190a2316"
 }
 
 
