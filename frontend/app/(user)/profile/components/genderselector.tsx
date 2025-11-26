@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import RehashButton from "@/components/ui/buttons/RehashButton";
+import RehashLabel from "@/components/ui/typography/RehashLabel";
 
 type GenderSelectorProps = {
   formId: string;
@@ -12,14 +13,13 @@ export default function GenderSelector({ formId }: GenderSelectorProps) {
 
   return (
     <div className="mt-4">
-      <label className="text-sm mb-2 block text-gray-700">
-        جنسیت (اختیاری)
-      </label>
+      {/* 🔹 Using RehashLabel instead of <label> */}
+      <RehashLabel required={false}>جنسیت (اختیاری)</RehashLabel>
 
-      {/* این input مخفی به همون فرم وصل میشه و gender رو تو FormData میذاره */}
+      {/* Hidden input for form */}
       <input type="hidden" name="gender" value={gender} form={formId} />
 
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 mt-1">
         <RehashButton
           text="زن"
           type="button"

@@ -324,33 +324,39 @@ export default function RehashForm({
 
     // -------- DatePicker field --------
     if (field.kind === "datePicker") {
+      const labelId = `${field.name}-label`;
       return (
         <div key={`${field.name}-${index}`} className="w-full">
           {field.label && (
-            <RehashLabel required={field.isRequired}>{field.label}</RehashLabel>
+            <RehashLabel id={labelId} required={field.isRequired}>
+              {field.label}
+            </RehashLabel>
           )}
-          <I18nProvider locale="fa-IR-u-ca-persian">
-            <DatePicker
-              className="w-full"
-              classNames={{ label: "text-black dark:text-white" }}
-              name={field.name}
-              label={undefined}
-              labelPlacement="inside"
-              variant={variant}
-              color={color}
-              isRequired={field.isRequired}
-              isInvalid={!!customError}
-              errorMessage={customError ?? field.errorMessage}
-              granularity={field.granularity ?? "day"}
-              minValue={field.minValue}
-              maxValue={field.maxValue}
-              onChange={(date: DateValue | null) => {
-                const strValue = date ? date.toString() : "";
-                handleChange(field.name, strValue);
-              }}
-              validationBehavior="native"
-            />
-          </I18nProvider>
+          <div dir="ltr">
+            <I18nProvider locale="fa-IR-u-ca-persian">
+              <DatePicker
+                className="w-full"
+                classNames={{ label: "text-black dark:text-white" }}
+                name={field.name}
+                label={undefined}
+                aria-labelledby={labelId}
+                labelPlacement="inside"
+                variant={variant}
+                color={color}
+                isRequired={field.isRequired}
+                isInvalid={!!customError}
+                errorMessage={customError ?? field.errorMessage}
+                granularity={field.granularity ?? "day"}
+                minValue={field.minValue}
+                maxValue={field.maxValue}
+                onChange={(date: DateValue | null) => {
+                  const strValue = date ? date.toString() : "";
+                  handleChange(field.name, strValue);
+                }}
+                validationBehavior="native"
+              />
+            </I18nProvider>
+          </div>
         </div>
       );
     }
