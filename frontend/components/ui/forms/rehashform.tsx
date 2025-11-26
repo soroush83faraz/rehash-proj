@@ -356,13 +356,13 @@ export default function RehashForm({
     }
 
     // -------- Input field --------
-    const inputType =
-      isPasswordField && !visible
-        ? "password"
-        : field.type ?? (isPasswordField ? "password" : "text");
+    const inputType = isPasswordField
+      ? visible
+        ? "text" // 👈 show plain text when visible
+        : "password" // 👈 hide as password when not visible
+      : field.type ?? "text";
 
     const isLTRField =
-      isPasswordField ||
       field.validationType === "email" ||
       field.validationType === "iranPhone" ||
       field.validationType === "emailOrIranPhone";
