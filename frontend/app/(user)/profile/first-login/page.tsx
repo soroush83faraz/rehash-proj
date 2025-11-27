@@ -26,7 +26,6 @@ export default function SignupForm() {
       label: "نام",
       placeholder: "نام خود را وارد کنید",
       type: "text",
-      isRequired: true,
       autoComplete: "name",
       errorMessage: "نام الزامی است",
     },
@@ -36,7 +35,7 @@ export default function SignupForm() {
       label: "نام حانوادگی (اختیاری)",
       placeholder: "در صورت تمایل وارد کنید",
       type: "text",
-      isRequired: true,
+      isRequired: false,
       autoComplete: "family-name",
       errorMessage: "نام خانوادگی الزامی است",
     },
@@ -46,7 +45,6 @@ export default function SignupForm() {
       label: "نام نمایشی",
       placeholder: "نامی که دیگران در برنامه مشاهده میکنند",
       type: "text",
-      isRequired: true,
       autoComplete: "name",
       errorMessage: "نام الزامی است",
     },
@@ -67,7 +65,7 @@ export default function SignupForm() {
     const firstName = String(values.firstName || "").trim();
     const lastName = String(values.lastName || "").trim();
     const nickname = String(values.nickname || "").trim();
-    const gender = String(values.gender || "").trim();
+    const rawGender = String(values.gender || "").trim();
     const birthday = values.birthday ? String(values.birthday) : undefined;
 
     if (!firstName || !nickname) {
@@ -78,13 +76,14 @@ export default function SignupForm() {
       return;
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const genderForPayload =
+      !rawGender || rawGender === "none" ? null : rawGender;
+
     const payload: any = {
       firstName,
       lastName: lastName || null,
       nickname,
-      // اگر gender را از GenderSelector در state نگه می‌داری، اینجا اضافه‌اش کن:
-      gender,
+      gender: genderForPayload,
       birthdate: birthday || null,
     };
 
