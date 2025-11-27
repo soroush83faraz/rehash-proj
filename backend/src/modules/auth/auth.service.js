@@ -3,6 +3,7 @@ const { hashInput, compareInput } = require("../../utils/hashing");
 const { parseIdentifier } = require("../../utils/identifier");
 const tokenService = require("./token.service");
 const {sendOtpEmail} = require('./../../utils/codeSend.js')
+const {cooldown, slidingWindowLimit} = require("../../utils/rateLimiter.js")
 // --------------------------
 // Helpers
 // --------------------------
@@ -155,6 +156,15 @@ module.exports.sendVerificationCode = async (pendingUserId) => {
       message: "کاربر در انتظار یافت نشد"
     };
   }
+
+  const cooldownKey = `register:cooldown:${pendingUserId}`;
+  const hourlyKey   = `register:hourly:${pendingUserId}`;
+
+  // 3. Apply cooldown (no consecutive resends)
+  await cooldown(cooldownKey, 60); // 30 seconds
+
+  // 4. Apply hourly rate limit (max 5 per hour)
+  await slidingWindowLimit(hourlyKey, 5, 3600);
 
   const rawCode = Math.floor(1000 + Math.random() * 9000).toString();
   console.log("Verification code:", rawCode);

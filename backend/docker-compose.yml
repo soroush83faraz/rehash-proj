@@ -25,6 +25,14 @@ services:
     depends_on:
       - postgres
 
+  redis:
+    image: redis:7
+    container_name: outdoor_redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    command: ["redis-server", "--appendonly", "yes"]
+
   backend:
     build: .
     container_name: outdoor_backend

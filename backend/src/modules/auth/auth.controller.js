@@ -3,7 +3,6 @@ const tokenService = require("./token.service");
 const prisma = require("../../config/prisma");
 const otpService = require("./otp.service.js");
 
-
 // helper to set cookie
 function saveRefreshToken(res, refreshToken) {
   res.cookie("refreshToken", refreshToken, {
