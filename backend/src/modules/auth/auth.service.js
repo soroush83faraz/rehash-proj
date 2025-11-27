@@ -19,6 +19,7 @@ async function createUser(email, phoneNumber, passwordHash) {
   await prisma.profile.create({
     data: {
       userId: user.id,
+      firstName: "placeHolder",
       avatarUrl: "https://i.ibb.co/pSJGX2H/person.png"
     }
   });
@@ -113,8 +114,8 @@ module.exports.createPendingUser = async (identifier, password) => {
   const passwordHash = await hashInput(password);
 
   // generate initial code
-  const rawCode = Math.floor(1000 + Math.random() * 9000).toString();
-  const hashedCode = await hashInput(rawCode);
+  // const rawCode = Math.floor(1000 + Math.random() * 9000).toString();
+  // const hashedCode = await hashInput(rawCode);
 
   const expiresAt = new Date(Date.now() + 2 * 60 * 1000); // 10 min
 
@@ -123,17 +124,17 @@ module.exports.createPendingUser = async (identifier, password) => {
       email,
       phoneNumber,
       passwordHash,
-      verificationCode: hashedCode,
+      verificationCode: null,
       expiresAt
     }
   });
 
-  console.log("Verification code:", rawCode);
+  // console.log("Verification code:", rawCode);
 
-  if (email){
-    console.log("123")
-    await sendOtpEmail(email, rawCode)
-  }
+  // if (email){
+  //   console.log("123")
+  //   await sendOtpEmail(email, rawCode)
+  // }
     
 
   return { pendingUserId: pendingUser.id };

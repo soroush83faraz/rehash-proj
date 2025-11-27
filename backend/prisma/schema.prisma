@@ -65,8 +65,9 @@ model OtpVerification {
 model Profile {
   id        String    @id @default(uuid())
   userId    String    @unique
-  firstName String?
+  firstName String
   lastName  String?
+  nickname  String?
   avatarUrl String?
   gender    Gender?
   birthdate DateTime?

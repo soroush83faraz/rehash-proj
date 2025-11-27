@@ -72,6 +72,7 @@ module.exports.updateUserProfile = async (userId, data) => {
     data: {
       firstName: data.firstName,
       lastName: data.lastName,
+      nickname: data.nickname,
       gender: data.gender,
       birthdate
     },
