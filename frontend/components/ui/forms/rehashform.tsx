@@ -80,7 +80,9 @@ export type FieldConfig = InputFieldConfig | DatePickerFieldConfig;
 
 type RehashFormProps = {
   fields: FieldConfig[];
-  onSubmit?: (values: Record<string, FormDataEntryValue>) => void;
+  onSubmit?: (
+    values: Record<string, FormDataEntryValue>
+  ) => void | Promise<void>;
   className?: string;
   formId?: string;
   onValuesChange?: (values: Record<string, string>) => void;
@@ -107,6 +109,33 @@ export default function RehashForm({
     Record<string, boolean>
   >({});
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // ✅ helper to enable/disable all submit buttons for this form
+  const setSubmitButtonsDisabled = (disabled: boolean) => {
+    if (typeof window === "undefined") return;
+
+    // Buttons inside the form element
+    const formEl = document.getElementById(formId) as HTMLFormElement | null;
+    if (formEl) {
+      const inside = formEl.querySelectorAll<
+        HTMLButtonElement | HTMLInputElement
+      >('button[type="submit"], input[type="submit"]');
+      inside.forEach((btn) => {
+        btn.disabled = disabled;
+      });
+    }
+
+    // Buttons outside using form attribute
+    const external = document.querySelectorAll<
+      HTMLButtonElement | HTMLInputElement
+    >(
+      `button[type="submit"][form="${formId}"], input[type="submit"][form="${formId}"]`
+    );
+    external.forEach((btn) => {
+      btn.disabled = disabled;
+    });
+  };
 
   // ✅ پیش‌پردازش فیلدها برای تزریق اتوماتیک pattern
   const processedFields: FieldConfig[] = fields.map((field) => {
@@ -243,63 +272,79 @@ export default function RehashForm({
 
   // ------------------ Submit ------------------
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const form = e.currentTarget as HTMLFormElement;
-    const formData = new FormData(form);
-    const data: Record<string, FormDataEntryValue> = Object.fromEntries(
-      formData.entries()
-    );
 
-    const pwd = (formData.get("password") as string) ?? "";
-    const confirm = (formData.get("confirmPassword") as string) ?? "";
+    // 🛡️ Global double-submit guard
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+    setSubmitButtonsDisabled(true);
 
-    const newExtraErrors: Record<string, string> = {};
+    try {
+      const form = e.currentTarget as HTMLFormElement;
+      const formData = new FormData(form);
+      const data: Record<string, FormDataEntryValue> = Object.fromEntries(
+        formData.entries()
+      );
 
-    if (pwd && pwd.length < 8) {
-      newExtraErrors.password = "رمز عبور باید حداقل ۸ کاراکتر باشد";
-    }
+      const pwd = (formData.get("password") as string) ?? "";
+      const confirm = (formData.get("confirmPassword") as string) ?? "";
 
-    if (confirm && pwd && confirm !== pwd) {
-      newExtraErrors.confirmPassword = "تکرار رمز عبور مطابقت ندارد";
-    }
+      const newExtraErrors: Record<string, string> = {};
 
-    // ✅ pattern / validationType check on submit
-    processedFields.forEach((field) => {
-      let regex: RegExp | undefined;
-
-      if (field.pattern) {
-        regex =
-          field.pattern instanceof RegExp
-            ? field.pattern
-            : new RegExp(field.pattern);
-      } else if (field.validationType) {
-        regex = getPatternForValidationType(field.validationType);
+      if (pwd && pwd.length < 8) {
+        newExtraErrors.password = "رمز عبور باید حداقل ۸ کاراکتر باشد";
       }
 
-      if (!regex) return;
-
-      const value = (data[field.name] as string) ?? "";
-      if (value && !regex.test(value)) {
-        newExtraErrors[field.name] =
-          field.patternErrorMessage ??
-          field.errorMessage ??
-          "فرمت مقدار وارد شده صحیح نیست";
+      if (confirm && pwd && confirm !== pwd) {
+        newExtraErrors.confirmPassword = "تکرار رمز عبور مطابقت ندارد";
       }
-    });
 
-    if (Object.keys(newExtraErrors).length > 0) {
-      setExtraErrors(newExtraErrors);
-      return;
+      // ✅ pattern / validationType check on submit
+      processedFields.forEach((field) => {
+        let regex: RegExp | undefined;
+
+        if (field.pattern) {
+          regex =
+            field.pattern instanceof RegExp
+              ? field.pattern
+              : new RegExp(field.pattern);
+        } else if (field.validationType) {
+          regex = getPatternForValidationType(field.validationType);
+        }
+
+        if (!regex) return;
+
+        const value = (data[field.name] as string) ?? "";
+        if (value && !regex.test(value)) {
+          newExtraErrors[field.name] =
+            field.patternErrorMessage ??
+            field.errorMessage ??
+            "فرمت مقدار وارد شده صحیح نیست";
+        }
+      });
+
+      if (Object.keys(newExtraErrors).length > 0) {
+        setExtraErrors(newExtraErrors);
+        return;
+      }
+
+      setExtraErrors({});
+
+      if (logOnSubmit) {
+        console.log("FORM SUBMIT DATA:", data);
+      }
+
+      if (onSubmit) {
+        const maybePromise = onSubmit(data) as unknown;
+        if (maybePromise && typeof (maybePromise as any).then === "function") {
+          await (maybePromise as Promise<unknown>);
+        }
+      }
+    } finally {
+      setIsSubmitting(false);
+      setSubmitButtonsDisabled(false);
     }
-
-    setExtraErrors({});
-
-    if (logOnSubmit) {
-      console.log("FORM SUBMIT DATA:", data);
-    }
-
-    onSubmit?.(data);
   };
 
   const togglePassword = (name: string) => {
@@ -364,8 +409,8 @@ export default function RehashForm({
     // -------- Input field --------
     const inputType = isPasswordField
       ? visible
-        ? "text" // 👈 show plain text when visible
-        : "password" // 👈 hide as password when not visible
+        ? "text"
+        : "password"
       : field.type ?? "text";
 
     const isLTRField =

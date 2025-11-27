@@ -5,14 +5,13 @@ import { Button, type ButtonProps } from "@heroui/react";
 type RehashButtonProps = {
   isBordered?: boolean;
   customColor?: string;
-  text?: string;
+  text: string;
   isFullWidth?: boolean;
   customSize?: "small" | "medium" | "large";
-  type?: "button" | "submit"; // 👈 اضافه شد
-  form?: string; // 👈 اضافه شد
-
-  startContent?: React.ReactNode; // ← added
-  endContent?: React.ReactNode; // ← optional, future-proof
+  type?: "button" | "submit";
+  form?: string;
+  isLoading?: boolean; // 👈 added here
+  disabled?: boolean; // 👈 optional override
 } & Omit<ButtonProps, "color" | "variant" | "children">;
 
 export default function RehashButton({
@@ -23,8 +22,8 @@ export default function RehashButton({
   customSize = "medium",
   type = "button",
   form,
-  startContent,
-  endContent,
+  isLoading = false,
+  disabled,
   ...rest
 }: RehashButtonProps) {
   const color: ButtonProps["color"] =
@@ -46,8 +45,8 @@ export default function RehashButton({
       fullWidth={isFullWidth}
       type={type}
       form={form}
-      startContent={startContent}
-      endContent={endContent}
+      isLoading={isLoading} // 👈 enables spinner
+      isDisabled={isLoading || disabled} // 👈 disables button
       {...rest}
     >
       {text}
