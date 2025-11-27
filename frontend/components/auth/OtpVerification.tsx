@@ -10,10 +10,8 @@ import RehashText from "@/components/ui/typography/RehashText";
 type OtpVerificationProps = {
   onSubmitOtp: (otp: string) => void | Promise<void>;
   onResend: () => void | Promise<void>;
-  /** Optional text overrides so you can reuse this later (e.g. in change-password flow) */
   title?: string;
   subtitle?: string;
-  /** Seconds for timer, default 60 */
   initialSeconds?: number;
 };
 
@@ -32,6 +30,7 @@ export default function OtpVerification({
 }: OtpVerificationProps) {
   const [secondsLeft, setSecondsLeft] = useState(initialSeconds);
   const [verifyValues, setVerifyValues] = useState<Record<string, string>>({});
+  const [isResending, setIsResending] = useState(false); // 👈 NEW
 
   const verifyFields = [
     {
@@ -63,14 +62,16 @@ export default function OtpVerification({
     return () => clearInterval(timer);
   }, [secondsLeft]);
 
-  // resend handler (calls parent + resets timer)
+  // resend handler
   const handleResendClick = async () => {
-    if (secondsLeft > 0) return;
+    if (secondsLeft > 0 || isResending) return;
 
-    // mock API call – replace with real resend
-    await onResend();  
+    setIsResending(true); // 👈 instant disable
+
+    await onResend(); // call parent handler
 
     setSecondsLeft(initialSeconds);
+    setIsResending(false); // allow next resend after timer finishes
   };
 
   return (
@@ -95,15 +96,16 @@ export default function OtpVerification({
         <button
           type="button"
           onClick={handleResendClick}
-          disabled={secondsLeft > 0}
+          disabled={secondsLeft > 0 || isResending} // 👈 full disable logic
           className={
-            secondsLeft > 0
+            secondsLeft > 0 || isResending
               ? "cursor-not-allowed text-gray-400"
               : "text-green-600 hover:text-green-700"
           }
         >
           ارسال مجدد
         </button>
+
         <span dir="ltr">{formatTime(secondsLeft)}</span>
       </div>
 
