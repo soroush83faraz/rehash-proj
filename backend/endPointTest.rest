@@ -1,7 +1,7 @@
 ############################################################
 # AUTH — Identifier Existence Check
 ############################################################
-POST http://localhost:3000/auth/check-exist
+POST http://localhost:3004/auth/check-exist
 Content-Type: application/json
 
 {
@@ -12,72 +12,83 @@ Content-Type: application/json
 ############################################################
 # AUTH — Begin Registration (Pending User)
 ############################################################
-POST http://localhost:3000/auth/pending-register
+POST http://localhost:3004/auth/pending-register
 Content-Type: application/json
 
 {
-  "identifier": "salehshafaghi@gmail.com",
+  "identifier": "salehshafaghi33@gmail.com",
   "password": "password"
+}
+
+
+############################################################
+# AUTH — Delete Pending User
+############################################################
+POST http://localhost:3004/auth/pending-delete
+Content-Type: application/json
+
+{
+  "pendingUserId": "41cbc7aa-f4b9-4310-a931-2b5816c9b074"
 }
 
 
 ############################################################
 # AUTH — Send Verification Code to Pending User
 ############################################################
-POST http://localhost:3000/auth/register/send-code
+POST http://localhost:3004/auth/register/send-code
 Content-Type: application/json
 
 {
-  "pendingUserId": "19d1afa2-431e-49f8-bbb4-06102cdfc970"
+  "pendingUserId": "48d5e077-0f3d-45de-868e-7ee35dab6b9d"
 }
 
 
 ############################################################
 # AUTH — Verify Pending User (Complete Registration)
 ############################################################
-POST http://localhost:3000/auth/register/verify-code
+POST http://localhost:3004/auth/register/verify-code
 Content-Type: application/json
 
 {
-  "pendingUserId": "19d1afa2-431e-49f8-bbb4-06102cdfc970",
-  "code": "2311"
+  "pendingUserId": "48d5e077-0f3d-45de-868e-7ee35dab6b9d",
+  "code": "2847"
 }
 
 
 ############################################################
 # AUTH — Password Login
 ############################################################
-POST http://localhost:3000/auth/login
+POST http://localhost:3004/auth/login
 Content-Type: application/json
 
 {
   "identifier": "salehshafaghi@gmail.com",
   "password": "password"
-}
+}rehas
 
 
 ############################################################
 # AUTH — Refresh Token
 # (Requires cookie refreshToken set by backend)
 ############################################################
-POST http://localhost:3000/auth/refresh
+POST http://localhost:3004/auth/refresh
 
 
 ############################################################
 # AUTH — Logout (Revokes Refresh Token)
 ############################################################
-POST http://localhost:3000/auth/logout
+POST http://localhost:3004/auth/logout
 
 
 
 ############################################################
 # OTP LOGIN — Request OTP
 ############################################################
-POST http://localhost:3000/auth/send-otp
+POST http://localhost:3004/auth/send-otp
 Content-Type: application/json
 
 {
-  "identifier": "salehshafaghi@gmail.com"
+  "identifier": "salehshafaghi44@gmail.com"
 }
 
 ############################################################
@@ -93,7 +104,7 @@ Content-Type: application/json
 ############################################################
 # OTP LOGIN — Verify OTP
 ############################################################
-POST http://localhost:3000/auth/verify-otp
+POST http://localhost:3004/auth/verify-otp
 Content-Type: application/json
 
 {

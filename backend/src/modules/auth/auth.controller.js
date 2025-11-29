@@ -3,7 +3,6 @@ const tokenService = require("./token.service");
 const prisma = require("../../config/prisma");
 const otpService = require("./otp.service.js");
 
-
 // helper to set cookie
 function saveRefreshToken(res, refreshToken) {
   res.cookie("refreshToken", refreshToken, {
@@ -40,6 +39,22 @@ module.exports.pendingRegister = async (req, res, next) => {
 
 };
 
+module.exports.pendingDelete = async (req, res, next) => {
+  try {
+    const { pendingUserId } = req.body;
+
+    const deleted = (await authService.pendingDelete(pendingUserId)).deleted;
+
+    return res.status(200).json({
+      message: "کاربری از حالت انتظار خارج شد",
+      deleted
+    });
+
+  } catch (err) {
+    next(err);
+  }
+};
+
 module.exports.sendCode = async (req, res, next) => {
   try {
     const { pendingUserId } = req.body;
@@ -60,7 +75,7 @@ module.exports.verifyCode = async (req, res, next) => {
     saveRefreshToken(res, refreshToken);
 
     return res.status(200).json({
-      message: "Registration successful",
+      message: "ثبت نام با موفقیت انجام شد",
       user,
       accessToken
     });

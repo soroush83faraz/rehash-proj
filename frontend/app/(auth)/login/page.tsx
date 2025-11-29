@@ -1,3 +1,5 @@
+"use client";
+
 import RehashForm from "@/components/ui/forms/rehashform";
 import RehashButton from "@/components/ui/buttons/RehashButton";
 import Link from "next/link";
@@ -5,8 +7,53 @@ import Link from "next/link";
 import RehashTitle from "@/components/ui/typography/RehashTitle";
 import RehashText from "@/components/ui/typography/RehashText";
 
+import { showRehashToast } from "@/components/ui/feedback/rehashToast";
+import { apiFetch } from "@/lib/api";
+import { useAuthStore } from "@/store/auth";
+import { useRouter } from "next/navigation";
+
 const Login = () => {
   const formId = "login-form";
+  const setAuth = useAuthStore((s) => s.setAuth);
+  const router = useRouter();
+  const handleLogin = async (values: Record<string, FormDataEntryValue>) => {
+    const identifier = values.email;
+    const password = values.password;
+    const res = await apiFetch("/auth/login", {
+      method: "POST",
+      body: JSON.stringify({
+        identifier,
+        password,
+      }),
+    });
+    // const res = await fetch("http://localhost:3004/auth/login", {
+    //   method: "POST",
+    //   headers: {
+    //     "Content-Type": "application/json",
+    //   },
+    //   body: JSON.stringify({
+    //     identifier,
+    //     password,
+    //   }),
+    // });
+
+    const json = await res.json();
+    console.log(json);
+
+    if (!res.ok) {
+      showRehashToast({
+        message: json?.error || "ورود ناموفق بود",
+        type: "error",
+      });
+      return;
+    }
+    setAuth(json.accessToken, json.user);
+    showRehashToast({
+      message: "ورود موفق",
+      type: "success",
+    });
+    router.push("/");
+  };
 
   return (
     <main>
@@ -16,6 +63,7 @@ const Login = () => {
         <RehashForm
           formId={formId}
           logOnSubmit
+          onSubmit={handleLogin}
           fields={[
             {
               name: "email",
@@ -23,6 +71,8 @@ const Login = () => {
               placeholder: "09123456789 یا example@gmail.com",
               type: "text",
               isRequired: true,
+              validationType: "emailOrIranPhone",
+              patternErrorMessage: "ایمیل یا شماره موبایل معتبر وارد کنید",
               errorMessage: "لطفا یک ایمیل معتبر وارد کنید",
               labelPlacement: "outside",
             },

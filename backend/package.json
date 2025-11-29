@@ -5,6 +5,7 @@
   "main": "index.js",
   "scripts": {
     "dev": "nodemon src/server.js",
+    "start": "node src/server.js",
     "test": "node src/testPrisma.js"
   },
   "keywords": [],
@@ -18,8 +19,10 @@
     "cors": "^2.8.5",
     "dotenv": "^17.2.3",
     "express": "^5.1.0",
+    "ioredis": "^5.8.2",
     "jalaali-js": "^1.2.8",
     "jsonwebtoken": "^9.0.2",
+    "nodemailer": "^7.0.11",
     "parser": "^0.1.4",
     "prisma": "^6.19.0",
     "resend": "^6.5.2"

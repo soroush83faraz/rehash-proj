@@ -1,29 +1,46 @@
 const express = require('express');
 const cors = require('cors');
 const errorMiddleware = require('./middleware/error.middleware');
-const authRoute = require('./modules/auth/auth.routes.js')
-const cookieParser = require('cookie-parser')
-const profileRoutes = require('./modules/profile/profile.routes.js')
-
-const userRoute = require('./modules/user/user.routes.js')
+const authRoute = require('./modules/auth/auth.routes.js');
+const cookieParser = require('cookie-parser');
+const profileRoutes = require('./modules/profile/profile.routes.js');
+const userRoute = require('./modules/user/user.routes.js');
 
 const app = express();
 
-app.use(cors());
+// -------------------------------------------------------
+// CORS CONFIGURATION
+// -------------------------------------------------------
+const corsOptions = {
+  origin: 'http://localhost:3000',      // your frontend origin
+  credentials: true,                    // allow cookies
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+};
+
+// Apply CORS globally (handles preflight automatically)
+app.use(cors(corsOptions));
+
+// For Express v5: DO NOT USE "*" — it breaks path-to-regexp
+// If you *really* need explicit OPTIONS handling, use a valid pattern:
+// app.options("/*", cors(corsOptions));    // optional, but safe
+
+// -------------------------------------------------------
 app.use(express.json());
 app.use(cookieParser());
 
-
+// -------------------------------------------------------
+// ROUTES
+// -------------------------------------------------------
 app.get('/', (req, res) => {
   res.status(200).send('Hello World');
 });
 
-app.use('/auth',authRoute);
-app.use('/profile',profileRoutes)
+app.use('/auth', authRoute);
+app.use('/profile', profileRoutes);
+app.use('/user', userRoute);
 
-app.use("/user", userRoute);
-
-
+// -------------------------------------------------------
 app.use(errorMiddleware);
 
 module.exports = app;

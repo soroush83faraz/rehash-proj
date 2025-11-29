@@ -12,7 +12,7 @@ import RehashText from "@/components/ui/typography/RehashText";
 import RehashBackButton from "@/components/ui/navigation/RehashBackButton";
 import RehashBackLink from "@/components/ui/navigation/RehashBackLink";
 
-type Step = "request" | "verify";
+type Step = "request" | "verify" | "reset";
 
 export default function ChangePasswordPage() {
   const [step, setStep] = useState<Step>("request");
@@ -22,25 +22,23 @@ export default function ChangePasswordPage() {
     {}
   );
 
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  const iranPhoneRegex = /^(?:\+98|0)?9\d{9}$/;
-  const identifierRegex = new RegExp(
-    `(${emailRegex.source})|(${iranPhoneRegex.source})`
-  );
-
+  // ------------------ Step 1 Fields ------------------
   const requestFields = [
     {
       name: "identifier",
       label: "ایمیل یا شماره",
       placeholder: "09123456789 یا example@email.com",
+      type: "text",
       isRequired: true,
       autoComplete: "email",
       labelPlacement: "outside" as const,
+      validationType: "emailOrIranPhone" as const,
       errorMessage: "لطفاً ایمیل یا شماره موبایل را وارد کنید",
-      pattern: identifierRegex,
       patternErrorMessage: "ایمیل یا شماره موبایل معتبر وارد کنید",
     },
   ];
+
+  const isRequestFilled = !!requestValues.identifier?.trim();
 
   const handleRequestSubmit = async (
     values: Record<string, FormDataEntryValue>
@@ -58,14 +56,60 @@ export default function ChangePasswordPage() {
     setStep("verify");
   };
 
+  // ------------------ Step 2 OTP ------------------
+
   const handleOtpSubmit = async (otp: string) => {
     showRehashToast({
       message: "کد تأیید شد",
       type: "success",
     });
+
+    // Move to the new password screen
+    setStep("reset");
   };
 
-  const isRequestFilled = !!requestValues.identifier?.trim();
+  const handleOtpResend = async () => {
+    await new Promise((res) => setTimeout(res, 500));
+
+    showRehashToast({
+      message: "کد دوباره ارسال شد",
+      type: "info",
+    });
+  };
+
+  // ------------------ Step 3 New Password Form ------------------
+
+  const resetFields = [
+    {
+      name: "password",
+      label: "رمز عبور جدید",
+      placeholder: "حداقل ۸ کاراکتر",
+      type: "password",
+      isRequired: true,
+      errorMessage: "رمز عبور باید حداقل ۸ کاراکتر باشد",
+    },
+    {
+      name: "confirmPassword",
+      label: "تکرار رمز عبور جدید",
+      placeholder: "رمز عبور را دوباره وارد کنید",
+      type: "password",
+      isRequired: true,
+      errorMessage: "تکرار رمز عبور مطابقت ندارد",
+    },
+  ];
+
+  const handleResetSubmit = async (
+    values: Record<string, FormDataEntryValue>
+  ) => {
+    await new Promise((res) => setTimeout(res, 500));
+
+    showRehashToast({
+      message: "رمز عبور با موفقیت تغییر کرد",
+      type: "success",
+    });
+  };
+
+  // ------------------ UI ------------------
 
   return (
     <div className="flex justify-center">
@@ -75,11 +119,13 @@ export default function ChangePasswordPage() {
           {step === "request" ? (
             <RehashBackLink href="/profile" />
           ) : (
-            <RehashBackButton onClick={() => setStep("request")} />
+            <RehashBackButton
+              onClick={() => setStep(step === "reset" ? "verify" : "request")}
+            />
           )}
         </div>
 
-        {/* STEP 1 */}
+        {/* STEP 1 — Request */}
         {step === "request" && (
           <>
             <div className="mb-4 text-center">
@@ -110,14 +156,44 @@ export default function ChangePasswordPage() {
           </>
         )}
 
-        {/* STEP 2 */}
+        {/* STEP 2 — OTP */}
         {step === "verify" && (
           <OtpVerification
             title="کد تأیید"
             subtitle={`کد برای ${identifier} ارسال شد`}
             initialSeconds={60}
             onSubmitOtp={handleOtpSubmit}
+            onResend={handleOtpResend}
           />
+        )}
+
+        {/* STEP 3 — New Password */}
+        {step === "reset" && (
+          <>
+            <div className="mb-4 text-center">
+              <RehashSubTitle className="mb-2">رمز عبور جدید</RehashSubTitle>
+              <RehashText className="text-gray-600">
+                رمز عبور جدیدت را وارد کن
+              </RehashText>
+            </div>
+
+            <RehashForm
+              fields={resetFields}
+              formId="reset-password-form"
+              className="w-full flex flex-col gap-4"
+              onSubmit={handleResetSubmit}
+            />
+
+            <div className="mt-4">
+              <RehashButton
+                text="ثبت رمز عبور جدید"
+                type="submit"
+                form="reset-password-form"
+                customColor="green"
+                customSize="medium"
+              />
+            </div>
+          </>
         )}
       </div>
     </div>

@@ -1,52 +1,39 @@
-const { Resend } = require("resend");
-require("dotenv").config();
+const nodemailer = require("nodemailer");
 
-const resend = new Resend(process.env.RESEND_API_KEY);
+const transporter = nodemailer.createTransport({
+  host: process.env.SMTP_HOST,
+  port: Number(process.env.SMTP_PORT),
+  secure: false,
+  auth: {
+    user: process.env.SMTP_USER,
+    pass: process.env.SMTP_PASS,
+  },
+});
 
-async function sendEmail({ to, code }) {
-  try {
-    await resend.emails.send({
-      to,
-      from: "Rehash <onboarding@resend.dev>", // sandbox mode
-      subject: "کد تایید شما",
-      html: `
-        <div style="font-family: sans-serif; text-align: center;">
-          <h2>کد تایید</h2>
-          <p style="font-size: 22px; font-weight: bold;">${code}</p>
-          <p>این کد به مدت ${process.env.VERIFICATION_CODE_EXPIRY_MINUTES} دقیقه معتبر است.</p>
-        </div>
-      `
-    });
-
-    return true;
-  } catch (err) {
-    console.error("Resend Email Error:", err);
-
-    // In your app this should bubble to error middleware
-    throw {
-      status: 500,
-      code: "EMAIL_SEND_FAILED",
-      message: "ارسال کد تایید با مشکل مواجه شد"
-    };
-  }
+async function sendEmail({ to, subject, text, html }) {
+  return transporter.sendMail({
+    from: process.env.EMAIL_FROM,
+    to,
+    subject,
+    text,
+    html,
+  });
 }
 
-// Export for use in the app
-module.exports = { sendEmail };
+async function sendOtpEmail(to, code) {
+  const subject = "Your Verification Code";
+  const text = `Your verification code is: ${code}`;
+  const html = `
+    <div style="font-family: Arial; font-size: 16px;">
+      <p>Your verification code is:</p>
+      <h2>${code}</h2>
+    </div>
+  `;
 
-// // Optional: allow this file to be run directly for testing
-// if (require.main === module) {
-//   (async () => {
-//     try {
-//       await sendEmail({
-//         to: "salehshafaghi@gmail.com",
-//         code: 1234
-//       });
-//       console.log("Email sent");
-//     } catch (err) {
-//       console.error("Test send failed:", err);
-//     } finally {
-//       process.exit(0);
-//     }
-//   })();
-// }
+  return sendEmail({ to, subject, text, html });
+}
+
+module.exports = {
+  sendEmail,
+  sendOtpEmail
+};

@@ -3,17 +3,15 @@
 import { useEffect, useState } from "react";
 import RehashForm from "@/components/ui/forms/rehashform";
 import RehashButton from "@/components/ui/buttons/RehashButton";
-import { showRehashToast } from "@/components/ui/feedback/rehashToast";
 
 import RehashSubTitle from "@/components/ui/typography/RehashSubTitle";
 import RehashText from "@/components/ui/typography/RehashText";
 
 type OtpVerificationProps = {
   onSubmitOtp: (otp: string) => void | Promise<void>;
-  /** Optional text overrides so you can reuse this later (e.g. in change-password flow) */
+  onResend: () => void | Promise<void>;
   title?: string;
   subtitle?: string;
-  /** Seconds for timer, default 60 */
   initialSeconds?: number;
 };
 
@@ -25,12 +23,14 @@ const formatTime = (totalSeconds: number) => {
 
 export default function OtpVerification({
   onSubmitOtp,
+  onResend,
   title = "کد تأیید",
   subtitle = "کد برایت ارسال شد",
   initialSeconds = 60,
 }: OtpVerificationProps) {
   const [secondsLeft, setSecondsLeft] = useState(initialSeconds);
   const [verifyValues, setVerifyValues] = useState<Record<string, string>>({});
+  const [isResending, setIsResending] = useState(false); // 👈 NEW
 
   const verifyFields = [
     {
@@ -63,18 +63,15 @@ export default function OtpVerification({
   }, [secondsLeft]);
 
   // resend handler
-  const handleResend = async () => {
-    if (secondsLeft > 0) return;
+  const handleResendClick = async () => {
+    if (secondsLeft > 0 || isResending) return;
 
-    // mock API call – replace with real resend
-    await new Promise((res) => setTimeout(res, 500));
+    setIsResending(true); // 👈 instant disable
+
+    await onResend(); // call parent handler
 
     setSecondsLeft(initialSeconds);
-
-    showRehashToast({
-      message: "کد دوباره ارسال شد",
-      type: "info",
-    });
+    setIsResending(false); // allow next resend after timer finishes
   };
 
   return (
@@ -98,16 +95,17 @@ export default function OtpVerification({
       <div className="mt-2 flex justify-between text-sm text-gray-500 px-1">
         <button
           type="button"
-          onClick={handleResend}
-          disabled={secondsLeft > 0}
+          onClick={handleResendClick}
+          disabled={secondsLeft > 0 || isResending} // 👈 full disable logic
           className={
-            secondsLeft > 0
+            secondsLeft > 0 || isResending
               ? "cursor-not-allowed text-gray-400"
               : "text-green-600 hover:text-green-700"
           }
         >
           ارسال مجدد
         </button>
+
         <span dir="ltr">{formatTime(secondsLeft)}</span>
       </div>
 

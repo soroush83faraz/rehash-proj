@@ -1,8 +1,9 @@
 const prisma = require("../../config/prisma");
 const { parseIdentifier } = require("../../utils/identifier");
 const { hashInput, compareInput } = require("../../utils/hashing");
-const { sendEmail } = require("../../utils/codeSend");
+const { sendOtpEmail } = require("../../utils/codeSend");
 const tokenService = require("./token.service");
+const {cooldown, slidingWindowLimit} = require("../../utils/rateLimiter.js")
 
 module.exports.sendOtp = async (identifier) => {
   const parsed = parseIdentifier(identifier);
@@ -33,6 +34,15 @@ module.exports.sendOtp = async (identifier) => {
   await prisma.otpVerification.deleteMany({
     where: { identifier }
   });
+  
+  const cooldownKey = `OTP:cooldown:${identifier}`;
+  const hourlyKey   = `OTP:hourly:${identifier}`;
+
+  // 3. Apply cooldown (no consecutive resends)
+  await cooldown(cooldownKey, 60); // 60 seconds
+
+  // 4. Apply hourly rate limit (max 5 per hour)
+  await slidingWindowLimit(hourlyKey, 5, 3600);
 
   // generate new OTP
   const rawCode = Math.floor(1000 + Math.random() * 9000).toString();
@@ -46,8 +56,9 @@ module.exports.sendOtp = async (identifier) => {
     data: { identifier, codeHash, expiresAt }
   });
 
+  console.log("Verification code:", rawCode);
   if (parsed.email) {
-    await sendEmail({ to: parsed.email, code: rawCode });
+    await sendOtpEmail( parsed.email,  rawCode);
   } else {
     console.log(`SMS OTP → ${parsed.phoneNumber}: ${rawCode}`);
   }
@@ -82,6 +93,15 @@ module.exports.resendOtp = async (verificationId) => {
     };
   }
 
+  const cooldownKey = `OTP:cooldown:${otp.identifier}`;
+  const hourlyKey   = `OTP:hourly:${otp.identifier}`;
+
+  // 3. Apply cooldown (no consecutive resends)
+  await cooldown(cooldownKey, 60); // 60 seconds
+
+  // 4. Apply hourly rate limit (max 5 per hour)
+  await slidingWindowLimit(hourlyKey, 5, 3600);
+
   const rawCode = Math.floor(1000 + Math.random() * 9000).toString();
   const codeHash = await hashInput(rawCode);
 
@@ -96,8 +116,10 @@ module.exports.resendOtp = async (verificationId) => {
     }
   });
 
+  console.log("Verification code:", rawCode);
+
   if (parsed.email) {
-    await sendEmail({ to: parsed.email, code: rawCode });
+    await sendOtpEmail( parsed.email, rawCode);
   } else {
     console.log(`Resent OTP for ${parsed.phoneNumber}: ${rawCode}`);
   }

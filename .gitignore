@@ -36,5 +36,7 @@ docker-compose.override.yml
 .vscode/
 .idea/
 
+.env
+
 # Backend uploads
 backend/uploads/

@@ -2,7 +2,8 @@ const prisma = require("../../config/prisma.js");
 const { hashInput, compareInput } = require("../../utils/hashing");
 const { parseIdentifier } = require("../../utils/identifier");
 const tokenService = require("./token.service");
-const {sendEmail} = require('./../../utils/codeSend.js')
+const {sendOtpEmail} = require('./../../utils/codeSend.js')
+const {cooldown, slidingWindowLimit} = require("../../utils/rateLimiter.js")
 // --------------------------
 // Helpers
 // --------------------------
@@ -19,6 +20,7 @@ async function createUser(email, phoneNumber, passwordHash) {
   await prisma.profile.create({
     data: {
       userId: user.id,
+      firstName: "placeHolder",
       avatarUrl: "https://i.ibb.co/pSJGX2H/person.png"
     }
   });
@@ -113,8 +115,8 @@ module.exports.createPendingUser = async (identifier, password) => {
   const passwordHash = await hashInput(password);
 
   // generate initial code
-  const rawCode = Math.floor(1000 + Math.random() * 9000).toString();
-  const hashedCode = await hashInput(rawCode);
+  // const rawCode = Math.floor(1000 + Math.random() * 9000).toString();
+  // const hashedCode = await hashInput(rawCode);
 
   const expiresAt = new Date(Date.now() + 2 * 60 * 1000); // 10 min
 
@@ -123,13 +125,18 @@ module.exports.createPendingUser = async (identifier, password) => {
       email,
       phoneNumber,
       passwordHash,
-      verificationCode: hashedCode,
+      verificationCode: null,
       expiresAt
     }
   });
 
-  console.log("Verification code:", rawCode);
-  if (email) await sendEmail({to: email,code:rawCode})
+  // console.log("Verification code:", rawCode);
+
+  // if (email){
+  //   console.log("123")
+  //   await sendOtpEmail(email, rawCode)
+  // }
+    
 
   return { pendingUserId: pendingUser.id };
 };
@@ -150,6 +157,15 @@ module.exports.sendVerificationCode = async (pendingUserId) => {
     };
   }
 
+  const cooldownKey = `register:cooldown:${pendingUserId}`;
+  const hourlyKey   = `register:hourly:${pendingUserId}`;
+
+  // 3. Apply cooldown (no consecutive resends)
+  await cooldown(cooldownKey, 60); // 30 seconds
+
+  // 4. Apply hourly rate limit (max 5 per hour)
+  await slidingWindowLimit(hourlyKey, 5, 3600);
+
   const rawCode = Math.floor(1000 + Math.random() * 9000).toString();
   console.log("Verification code:", rawCode);
 
@@ -164,7 +180,7 @@ module.exports.sendVerificationCode = async (pendingUserId) => {
     }
   });
 
-  if (pending.email) await sendEmail({to: pending.email,code:rawCode})
+  if (pending.email) await sendOtpEmail(pending.email, rawCode)
 
   return true;
 };
@@ -231,6 +247,33 @@ module.exports.verifyCode = async (pendingUserId, submittedCode) => {
 
   return { user: userSafe, accessToken, refreshToken };
 };
+
+
+
+// --------------------------
+// Delete Pending User
+// --------------------------
+module.exports.pendingDelete = async (pendingUserId) => {
+  const pending = await prisma.pendingUser.findUnique({
+    where: { id: pendingUserId }
+  });
+
+  if (!pending) {
+    throw {
+      status: 404,
+      code: "PENDING_NOT_FOUND",
+      message: "کاربر در انتظار یافت نشد"
+    };
+  }
+
+  await prisma.pendingUser.delete({
+    where: { id: pendingUserId }
+  });
+
+  return { deleted: true };
+};
+
+
 
 // --------------------------
 // Login
