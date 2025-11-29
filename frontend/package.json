@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@heroui/react": "^2.8.5",
+    "@mapbox/mapbox-gl-rtl-text": "^0.3.0",
     "@vis.gl/react-maplibre": "^8.1.0",
     "framer-motion": "^12.23.24",
     "maplibre-gl": "^5.13.0",
