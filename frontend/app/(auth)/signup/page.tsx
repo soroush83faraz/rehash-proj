@@ -7,13 +7,29 @@ import RehashTitle from "@/components/ui/typography/RehashTitle";
 import RehashText from "@/components/ui/typography/RehashText";
 import { showRehashToast } from "@/components/ui/feedback/rehashToast";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import OtpVerification from "@/components/auth/OtpVerification";
 import RehashBackLink from "@/components/ui/navigation/RehashBackLink";
 import RehashBackButton from "@/components/ui/navigation/RehashBackButton";
 import { apiFetch } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/store/auth";
+
+const deletePendingUser = async (pendingUserId: string) => {
+  try {
+    const res = await apiFetch("/auth/pending-delete", {
+      method: "POST",
+      body: JSON.stringify({ pendingUserId }),
+    });
+
+    const json = await res.json();
+    if (!res.ok) {
+      console.error("Failed to delete pending user:", json);
+    }
+  } catch (err) {
+    console.error("Error while deleting pending user:", err);
+  }
+};
 
 export default function Signup() {
   const [step, setStep] = useState<"form" | "verify">("form");
@@ -25,6 +41,14 @@ export default function Signup() {
   const formId = "signup-form";
   const router = useRouter();
   const setAuth = useAuthStore((s) => s.setAuth);
+
+  useEffect(() => {
+    return () => {
+      if (pendingUserId) {
+        void deletePendingUser(pendingUserId);
+      }
+    };
+  }, [pendingUserId]);
 
   const handleSubmit = async (values: Record<string, FormDataEntryValue>) => {
     // 1) Check availability
@@ -138,6 +162,8 @@ export default function Signup() {
       message: "ثبت نام با موفقیت انجام شد",
       type: "success",
     });
+
+    setPendingUserId("");
 
     router.push("/profile/first-login");
   };
