@@ -69,14 +69,13 @@ module.exports.verifyCode = async (req, res, next) => {
   try {
     const { pendingUserId, code } = req.body;
 
-    const { user, accessToken, refreshToken } =
+    const {accessToken, refreshToken } =
       await authService.verifyCode(pendingUserId, code);
 
     saveRefreshToken(res, refreshToken);
 
     return res.status(200).json({
       message: "ثبت نام با موفقیت انجام شد",
-      user,
       accessToken
     });
 
@@ -87,12 +86,11 @@ module.exports.verifyCode = async (req, res, next) => {
 
 module.exports.login = async (req, res, next) => {
   try {
-    const { user, accessToken, refreshToken } = await authService.login(req.body);
+    const {accessToken, refreshToken } = await authService.login(req.body);
     saveRefreshToken(res, refreshToken);
 
     return res.status(200).json({
       message: "Login successful",
-      user,
       accessToken
     });
 
@@ -182,14 +180,13 @@ module.exports.verifyOtp = async (req, res, next) => {
   try {
     const { verificationId, code } = req.body;
 
-    const { user, accessToken, refreshToken } =
+    const {accessToken, refreshToken } =
       await otpService.verifyOtp(verificationId, code);
 
     saveRefreshToken(res, refreshToken);
 
     return res.json({
       message: "ورود با کد تایید موفقیت‌آمیز بود",
-      user,
       accessToken
     });
 
