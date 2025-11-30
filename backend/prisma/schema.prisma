@@ -117,7 +117,7 @@ model Event {
   activityId      Int
   name            String
   description     String?
-  location        Unsupported("geometry(Point,4326)")
+  location        Unsupported("geometry(Point,4326)")?
   startTime       DateTime
   maxParticipants Int
   createdAt       DateTime  @default(now())

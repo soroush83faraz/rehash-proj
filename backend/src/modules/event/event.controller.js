@@ -1,11 +1,32 @@
-const {
-    addEvent
-} = require('./event.service.js')
+const eventService = require('./event.service.js');
 
-module.exports.addEvent = (req,res,next) => {
-    try{
+module.exports.addEvent = async (req, res, next) => {
+    try {
+        const userId = req.user.id;
 
-    }catch(err){
-        next(err)
+        const {
+            activityId,
+            name,
+            description,
+            latitude,
+            longitude,
+            startTime,
+            maxParticipants
+        } = req.body;
+
+        const event = await eventService.addEvent({
+            hostId: userId,
+            activityId,
+            name,
+            description,
+            latitude,
+            longitude,
+            startTime,
+            maxParticipants
+        });
+
+        res.status(201).json(event);
+    } catch (err) {
+        next(err);
     }
-}
+};

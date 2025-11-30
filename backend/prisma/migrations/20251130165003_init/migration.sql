@@ -2,6 +2,9 @@ CREATE SCHEMA IF NOT EXISTS "extensions";
 
 CREATE EXTENSION IF NOT EXISTS "postgis" WITH SCHEMA "extensions";
 
+CREATE EXTENSION IF NOT EXISTS postgis;
+CREATE EXTENSION IF NOT EXISTS postgis_topology;
+
 
 -- CreateEnum
 CREATE TYPE "Gender" AS ENUM ('MALE', 'FEMALE', 'OTHER');

@@ -39,7 +39,7 @@ POST http://localhost:3004/auth/register/send-code
 Content-Type: application/json
 
 {
-  "pendingUserId": "48d5e077-0f3d-45de-868e-7ee35dab6b9d"
+  "pendingUserId": "15023f8e-fc64-46e8-8d60-bbe6a1a2a390"
 }
 
 
@@ -50,8 +50,8 @@ POST http://localhost:3004/auth/register/verify-code
 Content-Type: application/json
 
 {
-  "pendingUserId": "48d5e077-0f3d-45de-868e-7ee35dab6b9d",
-  "code": "2847"
+  "pendingUserId": "15023f8e-fc64-46e8-8d60-bbe6a1a2a390",
+  "code": "8031"
 }
 
 
@@ -88,7 +88,7 @@ POST http://localhost:3004/auth/send-otp
 Content-Type: application/json
 
 {
-  "identifier": "salehshafaghi44@gmail.com"
+  "identifier": "salehshafaghi@gmail.com"
 }
 
 ############################################################
@@ -108,8 +108,8 @@ POST http://localhost:3004/auth/verify-otp
 Content-Type: application/json
 
 {
-  "verificationId": "4c59afda-f7e1-454b-88a5-26690839175f",
-  "code": "6433"
+  "verificationId": "6f31cc63-7c65-4f70-b697-78c926e54ab7",
+  "code": "7554"
 }
 
 
@@ -165,4 +165,21 @@ Content-Type: application/json
 {
   "newPassword": "newPassword123"
 }
+
+###
+
+POST http://localhost:3004/event
+Authorization: Bearer ***REMOVED-JWT***
+Content-Type: application/json
+
+{
+  "activityId": 1,
+  "name": "Test Event",
+  "description": "description for testing",
+  "latitude": 40.712776,
+  "longitude": -74.005974,
+  "startTime": "2026-03-10T15:30:00.000Z",
+  "maxParticipants": 12
+}
+
 

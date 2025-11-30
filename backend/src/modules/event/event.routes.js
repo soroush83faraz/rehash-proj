@@ -1,4 +1,7 @@
-const router = require("express").Router()
-const controller = require('./event.controller.js')
+const router = require('express').Router();
+const {requireAuth} = require('../../middleware/auth.middleware.js')
+const controller = require('./event.controller.js');
 
-router.post('/',controller.addEvent)
+router.post('/', requireAuth, controller.addEvent);
+
+module.exports = router;
