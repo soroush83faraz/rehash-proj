@@ -1,4 +1,7 @@
 "use client";
+
+import { useState, useEffect } from "react";
+
 import RehashForm from "@/components/ui/forms/rehashform";
 import RehashButton from "@/components/ui/buttons/RehashButton";
 import Link from "next/link";
@@ -7,7 +10,6 @@ import RehashTitle from "@/components/ui/typography/RehashTitle";
 import RehashText from "@/components/ui/typography/RehashText";
 import { showRehashToast } from "@/components/ui/feedback/rehashToast";
 
-import { useState, useEffect } from "react";
 import OtpVerification from "@/components/auth/OtpVerification";
 import RehashBackLink from "@/components/ui/navigation/RehashBackLink";
 import RehashBackButton from "@/components/ui/navigation/RehashBackButton";
@@ -15,7 +17,10 @@ import { apiFetch } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/store/auth";
 
-const deletePendingUser = async (pendingUserId: string) => {
+// 🔹 helper to delete a pending user
+async function deletePendingUser(pendingUserId: string) {
+  if (!pendingUserId) return;
+
   try {
     const res = await apiFetch("/auth/pending-delete", {
       method: "POST",
@@ -23,13 +28,16 @@ const deletePendingUser = async (pendingUserId: string) => {
     });
 
     const json = await res.json();
+
     if (!res.ok) {
       console.error("Failed to delete pending user:", json);
+    } else {
+      console.log("Pending user deleted:", json);
     }
   } catch (err) {
     console.error("Error while deleting pending user:", err);
   }
-};
+}
 
 export default function Signup() {
   const [step, setStep] = useState<"form" | "verify">("form");
@@ -42,6 +50,7 @@ export default function Signup() {
   const router = useRouter();
   const setAuth = useAuthStore((s) => s.setAuth);
 
+  // 🔒 when leaving the page (component unmount), delete pending user if still pending
   useEffect(() => {
     return () => {
       if (pendingUserId) {
@@ -49,6 +58,15 @@ export default function Signup() {
       }
     };
   }, [pendingUserId]);
+
+  // 🔙 back from verify → form: also delete pending user
+  const handleBackToForm = () => {
+    if (pendingUserId) {
+      void deletePendingUser(pendingUserId);
+      setPendingUserId(""); // clear local state so we don't try again on unmount
+    }
+    setStep("form");
+  };
 
   const handleSubmit = async (values: Record<string, FormDataEntryValue>) => {
     // 1) Check availability
@@ -91,6 +109,7 @@ export default function Signup() {
       return;
     }
 
+    // store pending user id so we can verify OR delete it later
     setPendingUserId(sendCodeJson.pendingUserId);
 
     // 3) Send OTP
@@ -157,13 +176,14 @@ export default function Signup() {
       return;
     }
 
+    // ✅ user is now verified → this is no longer a "pending" user
+    setPendingUserId("");
+
     setAuth(json.accessToken, json.user);
     showRehashToast({
       message: "ثبت نام با موفقیت انجام شد",
       type: "success",
     });
-
-    setPendingUserId("");
 
     router.push("/profile/first-login");
   };
@@ -173,9 +193,11 @@ export default function Signup() {
       {/* Back Button Row */}
       <div className="mb-4">
         {step === "form" ? (
+          // Back to home → pending-delete handled by unmount effect
           <RehashBackLink href="/" />
         ) : (
-          <RehashBackButton onClick={() => setStep("form")} />
+          // Back to step 1 inside the same page → delete pending user
+          <RehashBackButton onClick={handleBackToForm} />
         )}
       </div>
 
@@ -242,7 +264,7 @@ export default function Signup() {
         </div>
       )}
 
-      {/* STEP 2 — OTP (styled identically to forgotpassword) */}
+      {/* STEP 2 — OTP */}
       {step === "verify" && (
         <div dir="rtl">
           <OtpVerification
