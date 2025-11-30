@@ -30,3 +30,17 @@ module.exports.addEvent = async (req, res, next) => {
         next(err);
     }
 };
+
+module.exports.getEvent = async (req, res, next) => {
+    try {
+        const userId = req.user.id;
+        const eventId = req.params.id;
+
+        const event = await eventService.getEvent(eventId, userId);
+
+        res.status(200).json(event);
+    } catch (err) {
+        next(err);
+    }
+};
+

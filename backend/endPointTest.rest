@@ -182,4 +182,6 @@ Content-Type: application/json
   "maxParticipants": 12
 }
 
-
+### Fetch event details
+GET http://localhost:3004/event/4ee9940f-db0f-46fe-b25b-f4a4175d4f79
+Authorization: Bearer ***REMOVED-JWT***

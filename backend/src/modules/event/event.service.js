@@ -84,3 +84,86 @@ module.exports.addEvent = async (data) => {
         chatId: chat.id
     };
 };
+
+
+module.exports.getEvent = async (eventId, userId) => {
+    // 1) Fetch event + host + activity + chat
+    const event = await prisma.event.findFirst({
+        where: {
+            id: eventId,
+            deletedAt: null
+        },
+        include: {
+            activity: true,
+            host: {
+                include: { profile: true }
+            },
+            chat: true
+        }
+    });
+
+    if (!event) {
+        throw {
+            status: 404,
+            code: 'EVENT_NOT_FOUND',
+            message: 'Event does not exist.'
+        };
+    }
+
+    // 2) Extract lat/lng from PostGIS
+    const coords = await prisma.$queryRawUnsafe(
+        `
+        SELECT 
+            extensions.ST_Y(location) AS latitude,
+            extensions.ST_X(location) AS longitude
+        FROM "Event"
+        WHERE id = $1
+        `,
+        eventId
+    );
+
+    const { latitude, longitude } = coords[0];
+
+    // 3) Participant count
+    const participantCount = await prisma.eventMember.count({
+        where: { eventId }
+    });
+
+    // 4) Check membership
+    const membership = await prisma.eventMember.findUnique({
+        where: { eventId_userId: { eventId, userId } }
+    });
+
+    return {
+        id: event.id,
+        name: event.name,
+        description: event.description,
+        startTime: event.startTime,
+        maxParticipants: event.maxParticipants,
+        createdAt: event.createdAt,
+
+        activity: {
+            id: event.activity.id,
+            type: event.activity.type,
+            name: event.activity.name,
+            avatarUrl: event.activity.avatarUrl
+        },
+
+        host: {
+            id: event.host.id,
+            firstName: event.host.profile?.firstName || null,
+            lastName: event.host.profile?.lastName || null,
+            avatarUrl: event.host.profile?.avatarUrl || null
+        },
+
+        location: {
+            latitude,
+            longitude
+        },
+
+        chatId: event.chat?.id || null,
+        participantCount,
+        isMember: Boolean(membership)
+    };
+};
+

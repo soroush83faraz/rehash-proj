@@ -3,5 +3,6 @@ const {requireAuth} = require('../../middleware/auth.middleware.js')
 const controller = require('./event.controller.js');
 
 router.post('/', requireAuth, controller.addEvent);
+router.get('/:id', requireAuth, controller.getEvent);
 
 module.exports = router;
