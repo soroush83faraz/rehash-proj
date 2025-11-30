@@ -22,11 +22,12 @@ module.exports.getUserProfile = async (req, res, next) => {
 
 module.exports.updateUserProfile = async (req, res, next) => {
   try {
-    const { firstName, lastName, gender, birthdate } = req.body;
+    const { firstName, lastName, nickname , gender, birthdate } = req.body;
 
     const updated = await updateUserProfile(req.user.id, {
       firstName,
       lastName,
+      nickname,
       gender,
       birthdate
     });

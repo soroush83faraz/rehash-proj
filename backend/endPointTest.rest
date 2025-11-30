@@ -16,7 +16,7 @@ POST http://localhost:3004/auth/pending-register
 Content-Type: application/json
 
 {
-  "identifier": "salehshafaghi33@gmail.com",
+  "identifier": "salehshafaghi@gmail.com",
   "password": "password"
 }
 
@@ -63,8 +63,8 @@ Content-Type: application/json
 
 {
   "identifier": "salehshafaghi@gmail.com",
-  "password": "password"
-}rehas
+  "password": "123100123"
+}
 
 
 ############################################################
@@ -126,12 +126,13 @@ Authorization: Bearer REPLACE_ACCESS_TOKEN
 # PROFILE — Update Profile (Protected)
 ############################################################
 PUT http://localhost:3000/profile
-Authorization: Bearer REPLACE_ACCESS_TOKEN
+Authorization: Bearer ***REMOVED-JWT***
 Content-Type: application/json
 
 {
   "firstName": "Saleh",
   "lastName": "Shafaghi",
+  "nickname":"nigga",
   "gender": "MALE",
   "birthdate": "1993-11-10"
 }
@@ -142,7 +143,7 @@ Content-Type: application/json
 # USER — Get User Info (Protected)
 ############################################################
 GET http://localhost:3000/user
-Authorization: Bearer REPLACE_ACCESS_TOKEN
+Authorization: Bearer ***REMOVED-JWT***
 
 
 

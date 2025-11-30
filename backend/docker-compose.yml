@@ -1,16 +1,17 @@
 services:
   postgres:
-    image: postgis/postgis:16-3.4
+    image: postgis/postgis:17-3.5
     container_name: outdoor_postgres
     restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: outdoor_activities
+      # POSTGRES_DB: outdoor_activities
     ports:
       - "5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+      # - ./docker/init-postgis.sql:/docker-entrypoint-initdb.d/init-postgis.sql
     
   prisma-studio:
     image: node:20
