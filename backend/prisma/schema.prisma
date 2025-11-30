@@ -102,7 +102,7 @@ model FavoriteActivity {
 model Activity {
   id        Int          @id @default(autoincrement())
   type      ActivityType
-  name      String
+  name      String       @unique
   avatarUrl String?
 
   events    Event[]
