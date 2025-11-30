@@ -10,9 +10,12 @@ type RehashButtonProps = {
   customSize?: "small" | "medium" | "large";
   type?: "button" | "submit";
   form?: string;
-  isLoading?: boolean; // 👈 added here
-  disabled?: boolean; // 👈 optional override
-} & Omit<ButtonProps, "color" | "variant" | "children">;
+  isLoading?: boolean;
+  isDisabled?: boolean;
+} & Omit<
+  ButtonProps,
+  "color" | "variant" | "children" | "isLoading" | "isDisabled"
+>;
 
 export default function RehashButton({
   isBordered = false,
@@ -23,7 +26,7 @@ export default function RehashButton({
   type = "button",
   form,
   isLoading = false,
-  disabled,
+  isDisabled,
   ...rest
 }: RehashButtonProps) {
   const color: ButtonProps["color"] =
@@ -45,8 +48,8 @@ export default function RehashButton({
       fullWidth={isFullWidth}
       type={type}
       form={form}
-      isLoading={isLoading} // 👈 enables spinner
-      isDisabled={isLoading || disabled} // 👈 disables button
+      isLoading={isLoading}
+      isDisabled={isLoading || isDisabled}
       {...rest}
     >
       {text}
