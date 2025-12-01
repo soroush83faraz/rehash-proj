@@ -39,7 +39,7 @@ POST http://localhost:3004/auth/register/send-code
 Content-Type: application/json
 
 {
-  "pendingUserId": "15023f8e-fc64-46e8-8d60-bbe6a1a2a390"
+  "pendingUserId": "96433549-d526-4649-898b-24c1a1675900"
 }
 
 
@@ -50,8 +50,8 @@ POST http://localhost:3004/auth/register/verify-code
 Content-Type: application/json
 
 {
-  "pendingUserId": "15023f8e-fc64-46e8-8d60-bbe6a1a2a390",
-  "code": "8031"
+  "pendingUserId": "96433549-d526-4649-898b-24c1a1675900",
+  "code": "7378"
 }
 
 
@@ -173,7 +173,7 @@ Authorization: Bearer ***REMOVED-JWT***
 Content-Type: application/json
 
 {
-  "activityId": 1,
+  "activityId": "football",
   "name": "Test Event",
   "description": "description for testing",
   "latitude": 40.712776,

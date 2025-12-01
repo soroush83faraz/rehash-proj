@@ -5,7 +5,6 @@ CREATE EXTENSION IF NOT EXISTS "postgis" WITH SCHEMA "extensions";
 CREATE EXTENSION IF NOT EXISTS postgis;
 CREATE EXTENSION IF NOT EXISTS postgis_topology;
 
-
 -- CreateEnum
 CREATE TYPE "Gender" AS ENUM ('MALE', 'FEMALE', 'OTHER');
 
@@ -80,17 +79,17 @@ CREATE TABLE "Profile" (
 CREATE TABLE "FavoriteActivity" (
     "id" TEXT NOT NULL,
     "profileId" TEXT NOT NULL,
-    "activityId" INTEGER NOT NULL,
+    "activityId" TEXT NOT NULL,
 
     CONSTRAINT "FavoriteActivity_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
 CREATE TABLE "Activity" (
-    "id" SERIAL NOT NULL,
+    "id" TEXT NOT NULL,
     "type" "ActivityType" NOT NULL,
     "name" TEXT NOT NULL,
-    "avatarUrl" TEXT,
+    "showcaseImageUrl" TEXT,
 
     CONSTRAINT "Activity_pkey" PRIMARY KEY ("id")
 );
@@ -99,10 +98,10 @@ CREATE TABLE "Activity" (
 CREATE TABLE "Event" (
     "id" TEXT NOT NULL,
     "hostId" TEXT NOT NULL,
-    "activityId" INTEGER NOT NULL,
+    "activityId" TEXT NOT NULL,
     "name" TEXT NOT NULL,
     "description" TEXT,
-    "location" extensions.geometry(Point,4326) NOT NULL,
+    "location" extensions.geometry(Point,4326),
     "startTime" TIMESTAMP(3) NOT NULL,
     "maxParticipants" INTEGER NOT NULL,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
