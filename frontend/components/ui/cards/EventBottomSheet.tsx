@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Drawer, DrawerContent } from "@heroui/react";
+
 import RehashButton from "../buttons/RehashButton";
 import { showRehashToast } from "../feedback/rehashToast";
 import RehashText from "../typography/RehashText";
+import RehashBottomSheet from "../drawer/RehashBottomSheet";
 
 type EventBottomSheetProps = {
   isOpen: boolean;
@@ -75,7 +76,7 @@ export default function EventBottomSheet({
       }
 
       showRehashToast({
-        message: "خطایی رخ داد. لطفاً بعداً دوباره تلاش کنید.",
+        message: "خطایی رخ داد. لطفاً دوباره تلاش کنید.",
         type: "error",
       });
     } catch (err) {
@@ -89,56 +90,40 @@ export default function EventBottomSheet({
   }
 
   return (
-    <Drawer
-      isOpen={isOpen}
-      placement="bottom" // 👈 opens from bottom
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
-    >
-      <DrawerContent
-        className="
-          rounded-t-2xl
-          p-4
-          max-h-[75vh]
-          overflow-y-auto
-        "
-      >
-        {/* drag handle */}
-        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-gray-300" />
-
-        {/* --- the "card" content itself --- */}
-        <div className="w-full">
+    <RehashBottomSheet isOpen={isOpen} onClose={onClose}>
+      <div className="w-full">
+        {/* title – only text is clickable */}
+        <div className="mb-2">
           <Link
             href={`/activities/${id}`}
-            className="mb-2 block text-base font-semibold text-gray-900 hover:underline"
+            className="text-base font-semibold text-gray-900 hover:underline inline"
           >
             {title}
           </Link>
-
-          <div className="mb-3 text-xs text-gray-600 space-y-1">
-            {location && <RehashText>مکان: {location}</RehashText>}
-            {startTime && <RehashText>زمان: {startTime}</RehashText>}
-            {typeof capacity === "number" &&
-              typeof participantsCount === "number" && (
-                <RehashText>
-                  ظرفیت: {participantsCount} از {capacity}
-                </RehashText>
-              )}
-          </div>
-
-          <RehashButton
-            text={isJoined ? "شما عضو هستید" : "پیوستن"}
-            customColor={isJoined ? "white" : "green"}
-            isBordered={isJoined}
-            customSize="medium"
-            isFullWidth
-            isLoading={isLoading}
-            disabled={isJoined}
-            onClick={handleJoinClick}
-          />
         </div>
-      </DrawerContent>
-    </Drawer>
+
+        <div className="mb-3 space-y-1 text-xs text-gray-600">
+          {location && <RehashText>مکان: {location}</RehashText>}
+          {startTime && <RehashText>زمان: {startTime}</RehashText>}
+          {typeof capacity === "number" &&
+            typeof participantsCount === "number" && (
+              <RehashText>
+                ظرفیت: {participantsCount} از {capacity}
+              </RehashText>
+            )}
+        </div>
+
+        <RehashButton
+          text={isJoined ? "شما عضو هستید" : "پیوستن"}
+          customColor={isJoined ? "white" : "green"}
+          isBordered={isJoined}
+          customSize="medium"
+          isFullWidth
+          isLoading={isLoading}
+          disabled={isJoined}
+          onClick={handleJoinClick}
+        />
+      </div>
+    </RehashBottomSheet>
   );
 }
