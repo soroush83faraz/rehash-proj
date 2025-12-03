@@ -67,6 +67,8 @@ module.exports.updateUserProfile = async (userId, data) => {
 
   const birthdate = parseBirthdate(data.birthdate);
 
+  // console.log(data)
+
   return prisma.profile.update({
     where: { userId },
     data: {
@@ -79,6 +81,7 @@ module.exports.updateUserProfile = async (userId, data) => {
     select: {
       firstName: true,
       lastName: true,
+      nickname:true,
       birthdate: true,
       avatarUrl: true,
       gender: true

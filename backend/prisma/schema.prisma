@@ -89,7 +89,7 @@ model Profile {
 model FavoriteActivity {
   id         String @id @default(uuid())
   profileId  String
-  activityId Int
+  activityId String
 
   profile  Profile  @relation(fields: [profileId], references: [id])
   activity Activity @relation(fields: [activityId], references: [id])
@@ -100,10 +100,10 @@ model FavoriteActivity {
 /* -------------------- ACTIVITY (STATIC MASTER LIST) -------------------- */
 
 model Activity {
-  id        Int          @id @default(autoincrement())
+  id        String          @id
   type      ActivityType
-  name      String
-  avatarUrl String?
+  name      String       @unique
+  showcaseImageUrl  String?       
 
   events    Event[]
   favorites FavoriteActivity[]
@@ -114,10 +114,10 @@ model Activity {
 model Event {
   id              String    @id @default(uuid())
   hostId          String
-  activityId      Int
+  activityId      String
   name            String
   description     String?
-  location        Unsupported("geometry(Point,4326)")
+  location        Unsupported("geometry(Point,4326)")?
   startTime       DateTime
   maxParticipants Int
   createdAt       DateTime  @default(now())
