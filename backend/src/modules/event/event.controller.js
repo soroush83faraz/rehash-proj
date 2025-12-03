@@ -44,3 +44,23 @@ module.exports.getEvent = async (req, res, next) => {
     }
 };
 
+module.exports.searchEvents = async (req, res, next) => {
+  try {
+    const userId = req.user.id;
+
+    const { location, filter, pagination, fields } = req.body;
+
+    const events = await eventService.searchEvents({
+      userId,
+      location,
+      filter,
+      pagination,
+      fields,
+    });
+
+    res.json(events);
+  } catch (err) {
+    next(err);
+  }
+};
+

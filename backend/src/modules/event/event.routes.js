@@ -4,5 +4,7 @@ const controller = require('./event.controller.js');
 
 router.post('/', requireAuth, controller.addEvent);
 router.get('/:id', requireAuth, controller.getEvent);
+router.post('/search', requireAuth, controller.searchEvents);
+
 
 module.exports = router;

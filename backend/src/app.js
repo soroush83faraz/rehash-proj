@@ -40,7 +40,7 @@ app.get('/', (req, res) => {
 app.use('/auth', authRoute);
 app.use('/profile', profileRoute);
 app.use('/user', userRoute);
-app.use('/event', eventRoute);
+app.use('/events', eventRoute);
 
 
 // -------------------------------------------------------

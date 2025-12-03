@@ -89,18 +89,46 @@ module.exports.addEvent = async (data) => {
 module.exports.getEvent = async (eventId, userId) => {
     // 1) Fetch event + host + activity + chat
     const event = await prisma.event.findFirst({
-        where: {
-            id: eventId,
-            deletedAt: null
+      where: {
+        id: eventId,
+        deletedAt: null
+      },
+      include: {
+        activity: {
+          select: {
+            id: true
+          }
         },
-        include: {
-            activity: true,
-            host: {
-                include: { profile: true }
-            },
-            chat: true
-        }
+        host: {
+          select: {
+            id: true
+          }
+        },
+        chat: {
+          select: {
+            id: true
+          }
+        },
+        members: {
+            select: {
+                role: true,
+                user: {
+                    select: {
+                      id: true,
+                      profile: {
+                        select: {
+                          firstName: true,
+                          lastName: true,
+                          avatarUrl: true
+                        }
+                    }  
+                }
+            }
+        }     
+      }
+    }
     });
+
 
     if (!event) {
         throw {
@@ -114,8 +142,8 @@ module.exports.getEvent = async (eventId, userId) => {
     const coords = await prisma.$queryRawUnsafe(
         `
         SELECT 
-            extensions.ST_Y(location) AS latitude,
-            extensions.ST_X(location) AS longitude
+            extensions.ST_Y(location::extensions.geometry) AS latitude,
+            extensions.ST_X(location::extensions.geometry) AS longitude
         FROM "Event"
         WHERE id = $1
         `,
@@ -137,33 +165,201 @@ module.exports.getEvent = async (eventId, userId) => {
     return {
         id: event.id,
         name: event.name,
+        createdAt: event.createdAt,
         description: event.description,
         startTime: event.startTime,
         maxParticipants: event.maxParticipants,
-        createdAt: event.createdAt,
+        participantCount,
 
-        activity: {
-            id: event.activity.id,
-            type: event.activity.type,
-            name: event.activity.name,
-            avatarUrl: event.activity.avatarUrl
-        },
+        activity:event.activity.id,
 
-        host: {
-            id: event.host.id,
-            firstName: event.host.profile?.firstName || null,
-            lastName: event.host.profile?.lastName || null,
-            avatarUrl: event.host.profile?.avatarUrl || null
-        },
+        host: event.host.id,
 
         location: {
             latitude,
             longitude
         },
 
+        members: event.members,
+
         chatId: event.chat?.id || null,
-        participantCount,
         isMember: Boolean(membership)
     };
 };
 
+module.exports.searchEvents = async ({ userId, location, filter, pagination, fields }) => {
+    // --------------------------------------------
+    // Validate geo parameters
+    // --------------------------------------------
+    const { lat, long, dist } = location || {};
+
+    if (
+      typeof lat !== "number" ||
+      typeof long !== "number" ||
+      typeof dist !== "number"
+    ) {
+      throw {
+        status: 400,
+        code: "BAD_LOCATION",
+        message: "location.lat, location.long, and location.dist must all be numbers."
+      };
+    }
+
+    // Extract filters
+    const {
+      activity = [],
+      type = null,
+      dateFrom = null,
+      dateTo = null,
+      excludePast = true
+    } = filter || {};
+
+    const { cursor = 0, limit = 20 } = pagination || {};
+
+    // --------------------------------------------
+    // Build WHERE clauses
+    // --------------------------------------------
+    let whereClauses = [];
+
+    // GEO FILTER FIRST
+    whereClauses.push(`
+      extensions.ST_DWithin(
+        e.location,
+        extensions.ST_SetSRID(
+          extensions.ST_MakePoint(${long}::float, ${lat}::float),
+          4326
+        ),
+        ${dist}::float
+      )
+    `);
+
+    // Date filtering
+    if (excludePast) {
+      whereClauses.push(`e."startTime" >= NOW()`);
+    }
+
+    if (dateFrom) {
+      whereClauses.push(`e."startTime" >= '${dateFrom}'`);
+    }
+
+    if (dateTo) {
+      whereClauses.push(`e."startTime" <= '${dateTo}'`);
+    }
+
+    // Activity + Type OR logic
+    let activityOrType = [];
+
+    if (Array.isArray(activity) && activity.length > 0) {
+      const list = activity.map(a => `'${a}'`).join(",");
+      activityOrType.push(`e."activityId" IN (${list})`);
+    }
+
+    if (type) {
+      activityOrType.push(`a."type" = '${type}'`);
+    }
+
+    if (activityOrType.length > 0) {
+      whereClauses.push(`(${activityOrType.join(" OR ")})`);
+    }
+
+    const WHERE_SQL =
+      whereClauses.length > 0
+        ? "WHERE " + whereClauses.join(" AND ")
+        : "";
+
+    // --------------------------------------------
+    // ONE-PASS RAW SQL QUERY
+    // --------------------------------------------
+    let rows = await prisma.$queryRawUnsafe(`
+      SELECT
+        e.id,
+        e.name,
+        e.description,
+        e."startTime",
+        e."maxParticipants",
+
+        -- Geo
+        extensions.ST_Y(e.location) AS latitude,
+        extensions.ST_X(e.location) AS longitude,
+        extensions.ST_Distance(
+          e.location,
+          extensions.ST_SetSRID(
+            extensions.ST_MakePoint(${long}::float, ${lat}::float),
+            4326
+          )
+        ) AS distance,
+
+        -- Activity (just the id)
+        a.id AS "activityId",
+
+        -- Host (just the user id)
+        e."hostId" AS "hostId",
+
+        -- Chat not needed, removed
+
+        -- Participant count
+        (
+          SELECT COUNT(*)::int FROM "EventMember" em
+          WHERE em."eventId" = e.id
+        ) AS "participantCount",
+
+        -- Membership flag
+        EXISTS(
+          SELECT 1 FROM "EventMember" em2
+          WHERE em2."eventId" = e.id
+            AND em2."userId" = '${userId}'
+        ) AS "isMember"
+
+      FROM "Event" e
+      LEFT JOIN "Activity" a ON a.id = e."activityId"
+
+      ${WHERE_SQL}
+
+      ORDER BY distance ASC
+      LIMIT ${limit}
+      OFFSET ${cursor};
+    `);
+
+    rows = rows.map(r => ({
+        id: r.id,
+        name: r.name,
+        description: r.description,
+        startTime: r.startTime,
+        
+        participantCount: r.participantCount,
+        maxParticipants: r.maxParticipants,
+
+        location: {
+          lat: r.latitude,
+          long: r.longitude,
+          distance: r.distance
+        },
+
+        activity: r.activityId,
+
+        host: r.hostId,
+        isMember: r.isMember
+    }));
+
+
+
+    // --------------------------------------------
+    // Field projection (optional)
+    // --------------------------------------------
+    if (fields && Array.isArray(fields) && fields.length > 0) {
+        return rows.map(row => {
+          const filtered = {};
+          for (const f of fields) {
+          //   const key = FIELD_MAP[f];
+            const key = f;
+            if (key && row[key] !== undefined) {
+              filtered[f] = row[key];
+            }
+          }
+          return filtered;
+        });
+    }   
+
+
+    return rows;
+};  

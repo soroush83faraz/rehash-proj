@@ -28,7 +28,7 @@ POST http://localhost:3004/auth/pending-delete
 Content-Type: application/json
 
 {
-  "pendingUserId": "41cbc7aa-f4b9-4310-a931-2b5816c9b074"
+  "pendingUserId": "53336274-e862-4b0a-8c79-16e0a9d43644"
 }
 
 
@@ -39,7 +39,7 @@ POST http://localhost:3004/auth/register/send-code
 Content-Type: application/json
 
 {
-  "pendingUserId": "96433549-d526-4649-898b-24c1a1675900"
+  "pendingUserId": "88a2578c-0d8f-4b9a-b01a-54403de0bdd7"
 }
 
 
@@ -50,8 +50,8 @@ POST http://localhost:3004/auth/register/verify-code
 Content-Type: application/json
 
 {
-  "pendingUserId": "96433549-d526-4649-898b-24c1a1675900",
-  "code": "7378"
+  "pendingUserId": "88a2578c-0d8f-4b9a-b01a-54403de0bdd7",
+  "code": "5863"
 }
 
 
@@ -168,20 +168,36 @@ Content-Type: application/json
 
 ###
 
-POST http://localhost:3004/event
+POST http://localhost:3004/events
+Authorization: Bearer ***REMOVED-JWT***
+Content-Type: application/json
+
+
+{
+  "activityId": "restaurant",
+  "name": "Dinner Gathering",
+  "description": "Dinner at a Persian restaurant.",
+  "latitude": 35.7500,
+  "longitude": 51.3700,
+  "startTime": "2026-05-04T19:30:00.000Z",
+  "maxParticipants": 8
+}
+
+### Fetch event details
+GET http://localhost:3004/events/de5fe122-2d23-4d8c-95dc-4c9a2d2ce8e7
+Authorization: Bearer ***REMOVED-JWT***
+
+
+### Basic geo search (required)
+POST http://localhost:3004/events/search
 Authorization: Bearer ***REMOVED-JWT***
 Content-Type: application/json
 
 {
-  "activityId": "football",
-  "name": "Test Event",
-  "description": "description for testing",
-  "latitude": 40.712776,
-  "longitude": -74.005974,
-  "startTime": "2026-03-10T15:30:00.000Z",
-  "maxParticipants": 12
+  "location": {
+    "lat": 35.72,
+    "long": 51.40,
+    "dist": 20000
+  },
+  "fields": ["id","name","activityId","location"]
 }
-
-### Fetch event details
-GET http://localhost:3004/event/4ee9940f-db0f-46fe-b25b-f4a4175d4f79
-Authorization: Bearer ***REMOVED-JWT***
