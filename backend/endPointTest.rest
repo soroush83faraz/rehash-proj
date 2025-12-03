@@ -62,8 +62,8 @@ POST http://localhost:3004/auth/login
 Content-Type: application/json
 
 {
-  "identifier": "salehshafaghi@gmail.com",
-  "password": "123100123"
+  "identifier": "fcd1be8174b3@test.com",
+  "password": "password"
 }
 
 
@@ -88,7 +88,7 @@ POST http://localhost:3004/auth/send-otp
 Content-Type: application/json
 
 {
-  "identifier": "salehshafaghi@gmail.com"
+  "identifier": "fcd1be8174b3@test.com"
 }
 
 ############################################################
@@ -174,7 +174,7 @@ Content-Type: application/json
 
 
 {
-  "activityId": "restaurant",
+  "activityId": "football",
   "name": "Dinner Gathering",
   "description": "Dinner at a Persian restaurant.",
   "latitude": 35.7500,
@@ -203,5 +203,7 @@ Content-Type: application/json
     "long": 51.40,
     "dist": 20000
   },
-  "fields": ["id","name","activityId","location"]
+  "filter": {
+    "activity": ["pingpong"]
+  }
 }
