@@ -16,7 +16,7 @@ POST http://localhost:3004/auth/pending-register
 Content-Type: application/json
 
 {
-  "identifier": "salehshafaghi33@gmail.com",
+  "identifier": "09116594012",
   "password": "password"
 }
 
@@ -28,7 +28,7 @@ POST http://localhost:3004/auth/pending-delete
 Content-Type: application/json
 
 {
-  "pendingUserId": "41cbc7aa-f4b9-4310-a931-2b5816c9b074"
+  "pendingUserId": "53336274-e862-4b0a-8c79-16e0a9d43644"
 }
 
 
@@ -39,7 +39,7 @@ POST http://localhost:3004/auth/register/send-code
 Content-Type: application/json
 
 {
-  "pendingUserId": "48d5e077-0f3d-45de-868e-7ee35dab6b9d"
+  "pendingUserId": "14c20556-14a5-4adf-ac14-3453dc364625"
 }
 
 
@@ -50,8 +50,8 @@ POST http://localhost:3004/auth/register/verify-code
 Content-Type: application/json
 
 {
-  "pendingUserId": "48d5e077-0f3d-45de-868e-7ee35dab6b9d",
-  "code": "2847"
+  "pendingUserId": "14c20556-14a5-4adf-ac14-3453dc364625",
+  "code": "4068"
 }
 
 
@@ -62,9 +62,9 @@ POST http://localhost:3004/auth/login
 Content-Type: application/json
 
 {
-  "identifier": "salehshafaghi@gmail.com",
+  "identifier": "fcd1be8174b3@test.com",
   "password": "password"
-}rehas
+}
 
 
 ############################################################
@@ -88,7 +88,7 @@ POST http://localhost:3004/auth/send-otp
 Content-Type: application/json
 
 {
-  "identifier": "salehshafaghi44@gmail.com"
+  "identifier": "fcd1be8174b3@test.com"
 }
 
 ############################################################
@@ -108,8 +108,8 @@ POST http://localhost:3004/auth/verify-otp
 Content-Type: application/json
 
 {
-  "verificationId": "4c59afda-f7e1-454b-88a5-26690839175f",
-  "code": "6433"
+  "verificationId": "6f31cc63-7c65-4f70-b697-78c926e54ab7",
+  "code": "7554"
 }
 
 
@@ -126,12 +126,13 @@ Authorization: Bearer REPLACE_ACCESS_TOKEN
 # PROFILE — Update Profile (Protected)
 ############################################################
 PUT http://localhost:3000/profile
-Authorization: Bearer REPLACE_ACCESS_TOKEN
+Authorization: Bearer ***REMOVED-JWT***
 Content-Type: application/json
 
 {
   "firstName": "Saleh",
   "lastName": "Shafaghi",
+  "nickname":"nigga",
   "gender": "MALE",
   "birthdate": "1993-11-10"
 }
@@ -142,7 +143,7 @@ Content-Type: application/json
 # USER — Get User Info (Protected)
 ############################################################
 GET http://localhost:3000/user
-Authorization: Bearer REPLACE_ACCESS_TOKEN
+Authorization: Bearer ***REMOVED-JWT***
 
 
 
@@ -165,3 +166,44 @@ Content-Type: application/json
   "newPassword": "newPassword123"
 }
 
+###
+
+POST http://localhost:3004/events
+Authorization: Bearer ***REMOVED-JWT***
+Content-Type: application/json
+
+
+{
+  "activityId": "football",
+  "name": "Dinner Gathering",
+  "description": "Dinner at a Persian restaurant.",
+  "latitude": 35.7500,
+  "longitude": 51.3700,
+  "startTime": "2026-05-04T19:30:00.000Z",
+  "maxParticipants": 8
+}
+
+### Fetch event details
+GET http://localhost:3004/events/de5fe122-2d23-4d8c-95dc-4c9a2d2ce8e7
+Authorization: Bearer ***REMOVED-JWT***
+
+### join event
+POST http://localhost:3004/events/de5fe122-2d23-4d8c-95dc-4c9a2d2ce8e7/join
+Authorization: Bearer ***REMOVED-JWT***
+
+
+### Basic geo search (required)
+POST http://localhost:3004/events/search
+Authorization: Bearer ***REMOVED-JWT***
+Content-Type: application/json
+
+{
+  "location": {
+    "lat": 35.72,
+    "long": 51.40,
+    "dist": 20000
+  },
+  "filter": {
+    "activity": ["pingpong"]
+  }
+}

@@ -7,11 +7,21 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+/* -------------------- ENUMS -------------------- */
+
 enum Gender {
   MALE
   FEMALE
   OTHER
 }
+
+enum ActivityType {
+  SPORTS
+  FUN
+  INTELLECTUAL
+}
+
+/* -------------------- AUTH & USER -------------------- */
 
 model PendingUser {
   id               String    @id @default(uuid())
@@ -33,11 +43,10 @@ model User {
   updatedAt    DateTime  @updatedAt
   deletedAt    DateTime?
 
-  profile          Profile?
-  hostedActivities Activity[]
-  activityMembers  ActivityMember[]
-  messages         Message[]
-  refreshTokens    RefreshToken[]
+  profile        Profile?
+  hostedEvents   Event[]
+  eventMembers   EventMember[]
+  refreshTokens  RefreshToken[]
 }
 
 model RefreshToken {
@@ -55,12 +64,13 @@ model RefreshToken {
 
 model OtpVerification {
   id          String   @id @default(uuid())
-  identifier  String   // email or phone
+  identifier  String
   codeHash    String
   expiresAt   DateTime
   createdAt   DateTime @default(now())
 }
 
+/* -------------------- PROFILE -------------------- */
 
 model Profile {
   id        String    @id @default(uuid())
@@ -72,80 +82,92 @@ model Profile {
   gender    Gender?
   birthdate DateTime?
 
-  user      User                          @relation(fields: [userId], references: [id])
-  favorites ProfileFavoriteActivityType[]
+  user      User               @relation(fields: [userId], references: [id])
+  favorites FavoriteActivity[]
 }
 
-model ActivityType {
-  id        String  @id @default(uuid())
-  name      String
-  avatarUrl String?
+model FavoriteActivity {
+  id         String @id @default(uuid())
+  profileId  String
+  activityId String
 
-  activities Activity[]
-  favorites  ProfileFavoriteActivityType[]
+  profile  Profile  @relation(fields: [profileId], references: [id])
+  activity Activity @relation(fields: [activityId], references: [id])
+
+  @@unique([profileId, activityId])
 }
 
-model ProfileFavoriteActivityType {
-  id             String @id @default(uuid())
-  profileId      String
-  activityTypeId String
-
-  profile      Profile      @relation(fields: [profileId], references: [id])
-  activityType ActivityType @relation(fields: [activityTypeId], references: [id])
-}
+/* -------------------- ACTIVITY (STATIC MASTER LIST) -------------------- */
 
 model Activity {
+  id        String          @id
+  type      ActivityType
+  name      String       @unique
+  showcaseImageUrl  String?       
+
+  events    Event[]
+  favorites FavoriteActivity[]
+}
+
+/* -------------------- EVENTS (USER CREATED) -------------------- */
+
+model Event {
   id              String    @id @default(uuid())
   hostId          String
-  typeId          String
+  activityId      String
   name            String
   description     String?
-  latitude        Float
-  longitude       Float
+  location        Unsupported("geometry(Point,4326)")?
   startTime       DateTime
   maxParticipants Int
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
   deletedAt       DateTime?
 
-  host    User             @relation(fields: [hostId], references: [id])
-  type    ActivityType     @relation(fields: [typeId], references: [id])
-  members ActivityMember[]
-  chat    Chat?
+  host      User     @relation(fields: [hostId], references: [id])
+  activity  Activity @relation(fields: [activityId], references: [id])
+  members   EventMember[]
+  chat      Chat?
 }
 
-model ActivityMember {
-  id         String    @id @default(uuid())
-  activityId String
-  userId     String
-  joinedAt   DateTime?
-  role       String?
+/* -------------------- EVENT MEMBERSHIP -------------------- */
 
-  activity Activity @relation(fields: [activityId], references: [id])
-  user     User     @relation(fields: [userId], references: [id])
+model EventMember {
+  id       String   @id @default(uuid())
+  eventId  String
+  userId   String
+  joinedAt DateTime?
+  role     String?
 
-  @@unique([activityId, userId])
+  event Event @relation(fields: [eventId], references: [id])
+  user  User  @relation(fields: [userId], references: [id])
+
+  messages Message[]
+
+  @@unique([eventId, userId])  // user can't join the same event twice
   @@index([userId])
-  @@index([activityId])
+  @@index([eventId])
 }
+
+/* -------------------- CHAT -------------------- */
 
 model Chat {
-  id         String @id @default(uuid())
-  activityId String @unique
+  id      String @id @default(uuid())
+  eventId String @unique
 
-  activity Activity  @relation(fields: [activityId], references: [id])
+  event    Event     @relation(fields: [eventId], references: [id])
   messages Message[]
 }
 
 model Message {
-  id        String    @id @default(uuid())
-  chatId    String
-  senderId  String
-  content   String
-  sentAt    DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
-  deletedAt DateTime?
+  id            String       @id @default(uuid())
+  chatId        String
+  eventMemberId String
+  content       String
+  sentAt        DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  deletedAt     DateTime?
 
-  chat   Chat @relation(fields: [chatId], references: [id])
-  sender User @relation(fields: [senderId], references: [id])
+  chat        Chat        @relation(fields: [chatId], references: [id])
+  eventMember EventMember @relation(fields: [eventMemberId], references: [id])
 }
