@@ -207,3 +207,8 @@ Content-Type: application/json
     "activity": ["pingpong"]
   }
 }
+#####################################################
+### ACTIVITIES - Get all activities
+#####################################################
+GET http://localhost:3004/activities/get-all-activities
+Content-Type: application/json
