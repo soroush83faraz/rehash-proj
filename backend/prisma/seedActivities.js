@@ -1,4 +1,4 @@
-import { PrismaClient, ActivityType } from "@prisma/client";
+const { PrismaClient, ActivityType } = require("@prisma/client");
 const prisma = new PrismaClient();
 
 const IMG = "https://picsum.photos/500/500";
