@@ -399,3 +399,175 @@ Updates user password.
 -   `INVALID_PASSWORD`
 -   `USER_NOT_FOUND`
 -   `PASSWORD_REUSED`
+
+------------------------------------------------------------------------
+
+## 16) POST /events
+
+Creates a new event. Automatically sets PostGIS location, creates a chat, and adds the host as an event member with role `"HOST"`.
+
+### Body
+
+```json
+{
+  "activityId": "football",
+  "name": "بازی دوستانه",
+  "description": "توضیحات تستی",
+  "latitude": 35.72,
+  "longitude": 51.40,
+  "startTime": "2025-12-20T18:00:00.000Z",
+  "maxParticipants": 10
+}
+```
+
+### Success Response
+
+```json
+{
+  "id": "uuid",
+  "hostId": "uuid",
+  "activityId": "football",
+  "name": "بازی دوستانه",
+  "description": "توضیحات تستی",
+  "startTime": "2025-12-20T18:00:00.000Z",
+  "maxParticipants": 10,
+  "chatId": "uuid"
+}
+```
+
+### Possible Errors
+
+- NO_HOST
+- NO_ACTIVITY
+- NO_COORDS
+- BAD_CAPACITY
+- INVALID_START
+- HOST_NOT_FOUND
+- ACTIVITY_NOT_FOUND
+
+------------------------------------------------------------------------
+
+## 17) GET /events/:id
+
+Returns detailed event information including coordinates, activity, host, and member list.
+
+### Success Response
+
+```json
+{
+  "id": "uuid",
+  "name": "بازی دوستانه",
+  "createdAt": "2025-12-01T10:00:00.000Z",
+  "description": "توضیحات",
+  "startTime": "2025-12-20T18:00:00.000Z",
+  "maxParticipants": 10,
+  "participantCount": 5,
+  "activity": "football",
+  "host": "uuid",
+  "location": {
+    "latitude": 35.72,
+    "longitude": 51.40
+  },
+  "members": [
+    {
+      "role": "HOST",
+      "user": {
+        "id": "uuid",
+        "profile": {
+          "firstName": "علی",
+          "lastName": "رضایی",
+          "avatarUrl": "..."
+        }
+      }
+    }
+  ],
+  "chatId": "uuid",
+  "isMember": true
+}
+```
+
+### Possible Errors
+
+- EVENT_NOT_FOUND
+
+------------------------------------------------------------------------
+
+## 18) POST /events/:id/join
+
+Adds the authenticated user to an event as a `"PARTICIPANT"`.
+
+### Success Response
+
+```json
+{
+  "joined": true,
+  "eventId": "uuid",
+  "userId": "uuid",
+  "role": "PARTICIPANT",
+  "participantCount": 6
+}
+```
+
+### Possible Errors
+
+- EVENT_NOT_FOUND  
+- EVENT_STARTED  
+- EVENT_FULL  
+- ALREADY_JOINED  
+
+------------------------------------------------------------------------
+
+## 19) POST /events/search
+
+Performs a geospatial search using PostGIS, with optional activity and type filtering.
+
+### Body
+
+```json
+{
+  "location": {
+    "lat": 35.72,
+    "long": 51.40,
+    "dist": 20000
+  },
+  "filter": {
+    "activity": ["football"],
+    "type": "SPORTS",
+    "excludePast": true
+  },
+  "pagination": {
+    "cursor": 0,
+    "limit": 20
+  },
+  "fields": ["id", "name", "activity", "location"]
+}
+```
+
+### Success Response
+
+```json
+[
+  {
+    "id": "uuid",
+    "name": "بازی دوستانه",
+    "description": "توضیحات",
+    "startTime": "2025-12-10T16:00:00.000Z",
+    "participantCount": 8,
+    "maxParticipants": 12,
+    "location": {
+      "lat": 35.72,
+      "long": 51.39,
+      "distance": 123.45
+    },
+    "activity": "football",
+    "host": "uuid",
+    "isMember": false
+  }
+]
+```
+
+### Possible Errors
+
+- BAD_LOCATION
+
+------------------------------------------------------------------------
