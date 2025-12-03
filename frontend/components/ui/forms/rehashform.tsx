@@ -6,6 +6,9 @@ import type { DateValue } from "@internationalized/date";
 import { I18nProvider } from "@react-aria/i18n";
 import RehashLabel from "@/components/ui/typography/RehashLabel";
 
+// 🔒 minimum cooldown (ms) after any submit attempt
+const MIN_COOLDOWN_MS = 3000;
+
 // ------------------ Shared style types ------------------
 
 type FieldVariant = "flat" | "bordered" | "faded" | "underlined";
@@ -280,6 +283,8 @@ export default function RehashForm({
     setIsSubmitting(true);
     setSubmitButtonsDisabled(true);
 
+    const start = Date.now();
+
     try {
       const form = e.currentTarget as HTMLFormElement;
       const formData = new FormData(form);
@@ -342,8 +347,18 @@ export default function RehashForm({
         }
       }
     } finally {
-      setIsSubmitting(false);
-      setSubmitButtonsDisabled(false);
+      const elapsed = Date.now() - start;
+      const remaining = MIN_COOLDOWN_MS - elapsed;
+
+      if (remaining > 0) {
+        setTimeout(() => {
+          setIsSubmitting(false);
+          setSubmitButtonsDisabled(false);
+        }, remaining);
+      } else {
+        setIsSubmitting(false);
+        setSubmitButtonsDisabled(false);
+      }
     }
   };
 
