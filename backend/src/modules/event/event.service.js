@@ -188,181 +188,212 @@ module.exports.getEvent = async (eventId, userId) => {
 };
 
 module.exports.searchEvents = async ({ userId, location, filter, pagination, fields }) => {
-    // --------------------------------------------
-    // Validate geo parameters
-    // --------------------------------------------
-    const { lat, long, dist } = location || {};
+  // --------------------------------------------
+  // Validate geo parameters
+  // --------------------------------------------
+  const { lat, long, dist } = location || {};
 
-    if (
-      typeof lat !== "number" ||
-      typeof long !== "number" ||
-      typeof dist !== "number"
-    ) {
-      throw {
-        status: 400,
-        code: "BAD_LOCATION",
-        message: "location.lat, location.long, and location.dist must all be numbers."
-      };
-    }
+  if (
+    typeof lat !== "number" ||
+    typeof long !== "number" ||
+    typeof dist !== "number"
+  ) {
+    throw {
+      status: 400,
+      code: "BAD_LOCATION",
+      message: "location.lat, location.long و location.dist باید عدد باشند."
+    };
+  }
 
-    // Extract filters
-    const {
-      activity = [],
-      type = null,
-      dateFrom = null,
-      dateTo = null,
-      excludePast = true
-    } = filter || {};
+  // --------------------------------------------
+  // Extract filters
+  // --------------------------------------------
+  const {
+    activity = [],
+    type = null,
+    dateFrom = null,
+    dateTo = null,
+    excludePast = true,
+    is_member = undefined   
+  } = filter || {};
 
-    const { cursor = 0, limit = 20 } = pagination || {};
+  const { cursor = 0, limit = 20 } = pagination || {};
 
-    // --------------------------------------------
-    // Build WHERE clauses
-    // --------------------------------------------
-    let whereClauses = [];
+  // --------------------------------------------
+  // Build WHERE clauses
+  // --------------------------------------------
+  let whereClauses = [];
 
-    // GEO FILTER FIRST
+  // GEO FILTER
+  whereClauses.push(`
+    extensions.ST_DWithin(
+      e.location,
+      extensions.ST_SetSRID(
+        extensions.ST_MakePoint(${long}::float, ${lat}::float),
+        4326
+      ),
+      ${dist}::float
+    )
+  `);
+
+  // Date filtering
+  if (excludePast) {
+    whereClauses.push(`e."startTime" >= NOW()`);
+  }
+
+  if (dateFrom) {
+    whereClauses.push(`e."startTime" >= '${dateFrom}'`);
+  }
+
+  if (dateTo) {
+    whereClauses.push(`e."startTime" <= '${dateTo}'`);
+  }
+
+  // Activity + Type OR logic
+  let activityOrType = [];
+
+  if (Array.isArray(activity) && activity.length > 0) {
+    const list = activity.map(a => `'${a}'`).join(",");
+    activityOrType.push(`e."activityId" IN (${list})`);
+  }
+
+  if (type) {
+    activityOrType.push(`a."type" = '${type}'`);
+  }
+
+  if (activityOrType.length > 0) {
+    whereClauses.push(`(${activityOrType.join(" OR ")})`);
+  }
+
+  // --------------------------------------------
+  // NEW: Membership filter (true / false / undefined)
+  // --------------------------------------------
+
+  if (is_member === true) {
+    // user MUST be a member
     whereClauses.push(`
-      extensions.ST_DWithin(
+      EXISTS (
+        SELECT 1 
+        FROM "EventMember" m
+        WHERE m."eventId" = e.id
+        AND m."userId" = '${userId}'
+      )
+    `);
+  } 
+  
+  else if (is_member === false) {
+    // user MUST NOT be a member
+    whereClauses.push(`
+      NOT EXISTS (
+        SELECT 1 
+        FROM "EventMember" m
+        WHERE m."eventId" = e.id
+        AND m."userId" = '${userId}'
+      )
+    `);
+  }
+
+  const WHERE_SQL =
+    whereClauses.length > 0
+      ? "WHERE " + whereClauses.join(" AND ")
+      : "";
+
+
+  // --------------------------------------------
+  // SQL QUERY
+  // --------------------------------------------
+  let rows = await prisma.$queryRawUnsafe(`
+    SELECT
+      e.id,
+      e.name,
+      e.description,
+      e."startTime",
+      e."maxParticipants",
+
+      extensions.ST_Y(e.location) AS latitude,
+      extensions.ST_X(e.location) AS longitude,
+      extensions.ST_Distance(
         e.location,
         extensions.ST_SetSRID(
           extensions.ST_MakePoint(${long}::float, ${lat}::float),
           4326
-        ),
-        ${dist}::float
-      )
-    `);
+        )
+      ) AS distance,
 
-    // Date filtering
-    if (excludePast) {
-      whereClauses.push(`e."startTime" >= NOW()`);
-    }
+      -- Activity
+      a.id AS "activityId",
 
-    if (dateFrom) {
-      whereClauses.push(`e."startTime" >= '${dateFrom}'`);
-    }
+      -- Is this user the host?
+      (e."hostId" = '${userId}') AS "is_host",
 
-    if (dateTo) {
-      whereClauses.push(`e."startTime" <= '${dateTo}'`);
-    }
+      -- Count participants
+      (
+        SELECT COUNT(*)::int 
+        FROM "EventMember" em
+        WHERE em."eventId" = e.id
+      ) AS "participantCount",
 
-    // Activity + Type OR logic
-    let activityOrType = [];
+      -- Is user a member?
+      EXISTS(
+        SELECT 1 
+        FROM "EventMember" em2
+        WHERE em2."eventId" = e.id
+          AND em2."userId" = '${userId}'
+      ) AS "isMember"
 
-    if (Array.isArray(activity) && activity.length > 0) {
-      const list = activity.map(a => `'${a}'`).join(",");
-      activityOrType.push(`e."activityId" IN (${list})`);
-    }
+    FROM "Event" e
+    LEFT JOIN "Activity" a ON a.id = e."activityId"
 
-    if (type) {
-      activityOrType.push(`a."type" = '${type}'`);
-    }
+    ${WHERE_SQL}
 
-    if (activityOrType.length > 0) {
-      whereClauses.push(`(${activityOrType.join(" OR ")})`);
-    }
-
-    const WHERE_SQL =
-      whereClauses.length > 0
-        ? "WHERE " + whereClauses.join(" AND ")
-        : "";
-
-    // --------------------------------------------
-    // ONE-PASS RAW SQL QUERY
-    // --------------------------------------------
-    let rows = await prisma.$queryRawUnsafe(`
-      SELECT
-        e.id,
-        e.name,
-        e.description,
-        e."startTime",
-        e."maxParticipants",
-
-        -- Geo
-        extensions.ST_Y(e.location) AS latitude,
-        extensions.ST_X(e.location) AS longitude,
-        extensions.ST_Distance(
-          e.location,
-          extensions.ST_SetSRID(
-            extensions.ST_MakePoint(${long}::float, ${lat}::float),
-            4326
-          )
-        ) AS distance,
-
-        -- Activity (just the id)
-        a.id AS "activityId",
-
-        -- Host (just the user id)
-        e."hostId" AS "hostId",
-
-        -- Chat not needed, removed
-
-        -- Participant count
-        (
-          SELECT COUNT(*)::int FROM "EventMember" em
-          WHERE em."eventId" = e.id
-        ) AS "participantCount",
-
-        -- Membership flag
-        EXISTS(
-          SELECT 1 FROM "EventMember" em2
-          WHERE em2."eventId" = e.id
-            AND em2."userId" = '${userId}'
-        ) AS "isMember"
-
-      FROM "Event" e
-      LEFT JOIN "Activity" a ON a.id = e."activityId"
-
-      ${WHERE_SQL}
-
-      ORDER BY distance ASC
-      LIMIT ${limit}
-      OFFSET ${cursor};
-    `);
-
-    rows = rows.map(r => ({
-        id: r.id,
-        name: r.name,
-        description: r.description,
-        startTime: r.startTime,
-        
-        participantCount: r.participantCount,
-        maxParticipants: r.maxParticipants,
-
-        location: {
-          lat: r.latitude,
-          long: r.longitude,
-          distance: r.distance
-        },
-
-        activity: r.activityId,
-
-        host: r.hostId,
-        isMember: r.isMember
-    }));
+    ORDER BY distance ASC
+    LIMIT ${limit}
+    OFFSET ${cursor};
+  `);
 
 
+  // --------------------------------------------
+  // Shape output (remove host ID)
+  // --------------------------------------------
+  rows = rows.map(r => ({
+    id: r.id,
+    name: r.name,
+    description: r.description,
+    startTime: r.startTime,
 
-    // --------------------------------------------
-    // Field projection (optional)
-    // --------------------------------------------
-    if (fields && Array.isArray(fields) && fields.length > 0) {
-        return rows.map(row => {
-          const filtered = {};
-          for (const f of fields) {
-          //   const key = FIELD_MAP[f];
-            const key = f;
-            if (key && row[key] !== undefined) {
-              filtered[f] = row[key];
-            }
-          }
-          return filtered;
-        });
-    }   
+    participantCount: r.participantCount,
+    maxParticipants: r.maxParticipants,
+
+    location: {
+      lat: r.latitude,
+      long: r.longitude,
+      distance: r.distance
+    },
+
+    activity: r.activityId,
+
+    is_host: r.is_host,
+    isMember: r.isMember
+  }));
 
 
-    return rows;
-};  
+  // --------------------------------------------
+  // Field Projection
+  // --------------------------------------------
+  if (fields && Array.isArray(fields) && fields.length > 0) {
+    return rows.map(row => {
+      const filtered = {};
+      for (const f of fields) {
+        if (row[f] !== undefined) {
+          filtered[f] = row[f];
+        }
+      }
+      return filtered;
+    });
+  }
+
+  return rows;
+};
 
 
 module.exports.joinEvent = async (eventId, userId) => {
