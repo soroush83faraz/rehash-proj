@@ -134,7 +134,7 @@ module.exports.getEvent = async (eventId, userId) => {
         throw {
             status: 404,
             code: 'EVENT_NOT_FOUND',
-            message: 'Event does not exist.'
+            message: 'رویداد مورد نظر یافت نشد'
         };
     }
 
@@ -363,3 +363,74 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
 
     return rows;
 };  
+
+
+module.exports.joinEvent = async (eventId, userId) => {
+  // 1. Ensure event exists
+  const event = await prisma.event.findFirst({
+    where: { id: eventId, deletedAt: null },
+    include: {
+      members: true
+    }
+  });
+
+  if (!event) {
+    throw {
+      status: 404,
+      code: "EVENT_NOT_FOUND",
+      message: "رویداد موردنظر پیدا نشد"
+    };
+  }
+
+  // 2. Prevent joining after start
+  if (event.startTime <= new Date()) {
+    throw {
+      status: 400,
+      code: "EVENT_STARTED",
+      message: "زمان شروع رویداد گذشته"
+    };
+  }
+
+  // 3. Check capacity
+  const participantCount = event.members.length;
+  if (participantCount >= event.maxParticipants) {
+    throw {
+      status: 400,
+      code: "EVENT_FULL",
+      message: "ظرفیت رویداد تکمیل شده"
+    };
+  }
+
+  // 4. Ensure user not already joined
+  const existing = await prisma.eventMember.findUnique({
+    where: {
+      eventId_userId: { eventId, userId }
+    }
+  });
+
+  if (existing) {
+    throw {
+      status: 400,
+      code: "ALREADY_JOINED",
+      message: "You already joined this event."
+    };
+  }
+
+  // 5. Add user to event
+  const member = await prisma.eventMember.create({
+    data: {
+      eventId,
+      userId,
+      role: "PARTICIPANT",
+      joinedAt: new Date()
+    }
+  });
+
+  return {
+    joined: true,
+    eventId,
+    userId,
+    role: "PARTICIPANT",
+    participantCount: participantCount + 1
+  };
+};

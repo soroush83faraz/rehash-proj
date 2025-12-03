@@ -64,3 +64,16 @@ module.exports.searchEvents = async (req, res, next) => {
   }
 };
 
+module.exports.joinEvent = async (req, res, next) => {
+  try {
+    const eventId = req.params.id;
+    const userId = req.user.id;
+
+    const result = await eventService.joinEvent(eventId, userId);
+
+    res.status(200).json(result);
+  } catch (err) {
+    next(err);
+  }
+};
+

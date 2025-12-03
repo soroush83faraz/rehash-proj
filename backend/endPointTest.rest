@@ -16,7 +16,7 @@ POST http://localhost:3004/auth/pending-register
 Content-Type: application/json
 
 {
-  "identifier": "salehshafaghi@gmail.com",
+  "identifier": "09116594012",
   "password": "password"
 }
 
@@ -39,7 +39,7 @@ POST http://localhost:3004/auth/register/send-code
 Content-Type: application/json
 
 {
-  "pendingUserId": "88a2578c-0d8f-4b9a-b01a-54403de0bdd7"
+  "pendingUserId": "14c20556-14a5-4adf-ac14-3453dc364625"
 }
 
 
@@ -50,8 +50,8 @@ POST http://localhost:3004/auth/register/verify-code
 Content-Type: application/json
 
 {
-  "pendingUserId": "88a2578c-0d8f-4b9a-b01a-54403de0bdd7",
-  "code": "5863"
+  "pendingUserId": "14c20556-14a5-4adf-ac14-3453dc364625",
+  "code": "4068"
 }
 
 
@@ -185,6 +185,10 @@ Content-Type: application/json
 
 ### Fetch event details
 GET http://localhost:3004/events/de5fe122-2d23-4d8c-95dc-4c9a2d2ce8e7
+Authorization: Bearer ***REMOVED-JWT***
+
+### join event
+POST http://localhost:3004/events/de5fe122-2d23-4d8c-95dc-4c9a2d2ce8e7/join
 Authorization: Bearer ***REMOVED-JWT***
 
 
