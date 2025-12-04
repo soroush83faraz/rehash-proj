@@ -6,6 +6,9 @@ import { Map, Marker } from "@vis.gl/react-maplibre";
 import type { MapLayerMouseEvent } from "maplibre-gl";
 import type { MouseEvent as ReactMouseEvent, FormEvent } from "react";
 import maplibregl from "maplibre-gl";
+import { apiFetch } from "@/lib/api";
+import { useAuthStore } from "@/store/auth";
+
 type ActivityType = "football" | "basketball" | "other";
 
 type Activity = {
@@ -17,16 +20,33 @@ type Activity = {
   description?: string;
 };
 
+type EventFromApi = {
+  id: string;
+  name: string;
+  activity?: string;
+  location: {
+    lat: number;
+    long: number;
+    distance?: number;
+  };
+};
+
 const INITIAL_VIEW_STATE = {
   longitude: 51.4078,
   latitude: 35.7195,
   zoom: 12.2,
 };
 
+const mapActivityType = (activity?: string): ActivityType => {
+  if (!activity) return "other";
+  const a = activity.toLowerCase();
+  if (a.includes("football") || a.includes("soccer")) return "football";
+  if (a.includes("basket")) return "basketball";
+  return "other";
+};
+
 export default function MapClient() {
   useEffect(() => {
-    // اگر قبلاً لود نشده، پلاگین RTL رو ست کن
-    // (lazy = true یعنی فقط وقتی متن RTL دید، پلاگین رو لود کنه)
     if (
       maplibregl.getRTLTextPluginStatus &&
       maplibregl.getRTLTextPluginStatus() === "unavailable"
@@ -38,12 +58,16 @@ export default function MapClient() {
     }
   }, []);
 
-  const [activities, setActivities] = useState<Activity[]>([
+  // از backend می‌آد
+  const [remoteActivities, setRemoteActivities] = useState<Activity[]>([]);
+
+  // فقط local (فرمی که خودت ساختی)
+  const [localActivities, setLocalActivities] = useState<Activity[]>([
     {
-      id: "1",
+      id: "local-1",
       lat: 35.72,
       lng: 51.4,
-      title: "فوتبال عصر جمعه",
+      title: "فوتبال عصر جمعه (local)",
       type: "football",
       description: "یه بازی دوستانه برای عصر جمعه.",
     },
@@ -57,10 +81,73 @@ export default function MapClient() {
     lng: number;
   } | null>(null);
 
-  // state فرم
   const [formTitle, setFormTitle] = useState("");
   const [formType, setFormType] = useState<ActivityType>("football");
   const [formDescription, setFormDescription] = useState("");
+
+  const [isLoadingEvents, setIsLoadingEvents] = useState(false);
+  const [eventsError, setEventsError] = useState<string | null>(null);
+  const { accessToken } = useAuthStore.getState();
+  console.log("accessToken", accessToken);
+
+  // 🛰️ تابع fetch از backend
+  const fetchEvents = async (lat: number, lng: number, dist = 0.05) => {
+    try {
+      setIsLoadingEvents(true);
+      setEventsError(null);
+      const response = await apiFetch(`/events/search`, {
+        method: "POST",
+        body: JSON.stringify({
+          location: {
+            lat,
+            long: lng,
+            dist,
+          },
+          filter: {
+            excludePast: true,
+          },
+          pagination: {
+            cursor: 0,
+            limit: 50,
+          },
+          fields: ["id", "name", "activity", "location"],
+        }),
+      });
+      console.log("response", response);
+      if (!response.ok) {
+        const text = await response.text();
+        console.error("Events search failed:", response.status, text);
+        setEventsError("خطا در دریافت ایونت‌ها");
+        return;
+      }
+
+      const data: EventFromApi[] = await response.json();
+
+      const mapped: Activity[] = data
+        .filter((e) => e.location && typeof e.location.lat === "number")
+        .map((e) => ({
+          id: e.id,
+          lat: e.location.lat,
+          lng: e.location.long,
+          title: e.name,
+          type: mapActivityType(e.activity),
+          description: undefined,
+        }));
+
+      setRemoteActivities(mapped);
+    } catch (err) {
+      console.error("Error calling /events/search:", err);
+      setEventsError("مشکلی در ارتباط با سرور پیش آمد");
+    } finally {
+      setIsLoadingEvents(false);
+    }
+  };
+
+  // 🟢 fetch اولیه روی load
+  useEffect(() => {
+    fetchEvents(INITIAL_VIEW_STATE.latitude, INITIAL_VIEW_STATE.longitude);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleMapClick = (event: MapLayerMouseEvent) => {
     const { lng, lat } = event.lngLat;
@@ -73,11 +160,19 @@ export default function MapClient() {
     setCreateModalOpen(true);
   };
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const handleMapMoveEnd = (event: any) => {
+    const { longitude, latitude, zoom } = event.viewState;
+    console.log("MoveEnd:", latitude, longitude, zoom);
+
+    // می‌تونی dist رو بر اساس zoom داینامیک کنی، فعلاً ثابت:
+    fetchEvents(latitude, longitude, 0.05);
+  };
+
   const handleMarkerClick = (
     e: ReactMouseEvent<HTMLDivElement>,
     activity: Activity
   ) => {
-    // نذار کلیک به مپ برسد (که دوباره مودال ساخت باز بشه)
     e.stopPropagation();
     setDetailModalActivity(activity);
   };
@@ -87,7 +182,7 @@ export default function MapClient() {
     if (!pendingLocation) return;
 
     const newActivity: Activity = {
-      id: Date.now().toString(),
+      id: `local-${Date.now().toString()}`,
       lat: pendingLocation.lat,
       lng: pendingLocation.lng,
       title: formTitle || "Activity بدون نام",
@@ -95,7 +190,7 @@ export default function MapClient() {
       description: formDescription,
     };
 
-    setActivities((prev) => [...prev, newActivity]);
+    setLocalActivities((prev) => [...prev, newActivity]);
     setCreateModalOpen(false);
     setPendingLocation(null);
   };
@@ -105,6 +200,8 @@ export default function MapClient() {
     if (type === "basketball") return "orange";
     return "blue";
   };
+
+  const allActivities: Activity[] = [...remoteActivities, ...localActivities];
 
   return (
     <div
@@ -119,8 +216,9 @@ export default function MapClient() {
         mapStyle="/map-styles/persianv1.json"
         style={{ width: "100%", height: "100%", direction: "ltr" }}
         onClick={handleMapClick}
+        onMoveEnd={handleMapMoveEnd}
       >
-        {activities.map((a) => (
+        {allActivities.map((a) => (
           <Marker key={a.id} longitude={a.lng} latitude={a.lat} anchor="bottom">
             <div
               onClick={(e) => handleMarkerClick(e, a)}
@@ -161,6 +259,27 @@ export default function MapClient() {
           </Marker>
         ))}
       </Map>
+
+      {/* نوار کوچک وضعیت لودینگ/خطا */}
+      <div
+        style={{
+          position: "absolute",
+          top: 10,
+          left: 10,
+          background: "rgba(255,255,255,0.9)",
+          padding: "4px 8px",
+          borderRadius: 4,
+          fontSize: 11,
+          boxShadow: "0 0 4px rgba(0,0,0,0.2)",
+          direction: "rtl",
+        }}
+      >
+        {isLoadingEvents && <span>در حال دریافت ایونت‌ها...</span>}
+        {!isLoadingEvents && !eventsError && (
+          <span>تعداد ایونت‌ها: {remoteActivities.length}</span>
+        )}
+        {eventsError && <span style={{ color: "red" }}>{eventsError}</span>}
+      </div>
 
       {/* مودال ساخت activity جدید */}
       {createModalOpen && pendingLocation && (

@@ -5,6 +5,7 @@ import { useState } from "react";
 import EventBottomSheet from "@/components/ui/cards/EventBottomSheet";
 import RehashButton from "@/components/ui/buttons/RehashButton";
 import EventDetailsCard from "@/components/ui/cards/EventDetailsCard";
+import { useAuthStore } from "@/store/auth";
 
 const mockMembers = [
   {
@@ -30,7 +31,8 @@ const TestPage = () => {
   const toggleBottomSheet = () => {
     setIsBottomSheetOpen((prev) => !prev);
   };
-
+  const { accessToken } = useAuthStore.getState();
+  console.log("accessToken", accessToken);
   return (
     <div className="min-h-screen bg-gray-100 p-4 space-y-6">
       {/* Test trigger for EventBottomSheet */}
