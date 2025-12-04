@@ -1,11 +1,19 @@
+// src/components/ui/cards/EventBottomSheet.tsx
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
-import { Drawer, DrawerContent } from "@heroui/react";
+
 import RehashButton from "../buttons/RehashButton";
 import { showRehashToast } from "../feedback/rehashToast";
 import RehashText from "../typography/RehashText";
+import RehashBottomSheet from "../drawer/RehashBottomSheet";
+import { apiFetch } from "@/lib/api";
+
+import EventDetailsCard, {
+  type EventDetailsCardProps,
+} from "@/components/ui/cards/EventDetailsCard";
+import { mapEventApiToDetailsProps } from "@/lib/mappers/eventMappers";
+import type { EventDetailsApi } from "@/lib/api/events";
 
 type EventBottomSheetProps = {
   isOpen: boolean;
@@ -34,6 +42,12 @@ export default function EventBottomSheet({
   const [isJoined, setIsJoined] = useState(initialIsJoined);
   const [isLoading, setIsLoading] = useState(false);
 
+  // details-mode state
+  const [showDetails, setShowDetails] = useState(false);
+  const [details, setDetails] = useState<EventDetailsCardProps | null>(null);
+  const [detailsLoading, setDetailsLoading] = useState(false);
+  const [detailsError, setDetailsError] = useState<string | null>(null);
+
   const isFull =
     typeof capacity === "number" &&
     typeof participantsCount === "number" &&
@@ -53,8 +67,9 @@ export default function EventBottomSheet({
     setIsLoading(true);
 
     try {
-      const res = await fetch(`/api/activities/${id}/join`, {
+      const res = await apiFetch(`/events/${id}/join`, {
         method: "POST",
+        body: JSON.stringify({}), // or omit if not needed
       });
 
       if (res.ok) {
@@ -63,6 +78,15 @@ export default function EventBottomSheet({
           message: "با موفقیت به فعالیت پیوستید.",
           type: "success",
         });
+
+        // اگر جزئیات را قبلاً لود کرده‌ایم، state کارت را هم به‌روز کنیم
+        if (details) {
+          setDetails({
+            ...details,
+            initialIsMember: true,
+          });
+        }
+
         return;
       }
 
@@ -75,7 +99,7 @@ export default function EventBottomSheet({
       }
 
       showRehashToast({
-        message: "خطایی رخ داد. لطفاً بعداً دوباره تلاش کنید.",
+        message: "خطایی رخ داد. لطفاً دوباره تلاش کنید.",
         type: "error",
       });
     } catch (err) {
@@ -88,35 +112,86 @@ export default function EventBottomSheet({
     }
   }
 
-  return (
-    <Drawer
-      isOpen={isOpen}
-      placement="bottom" // 👈 opens from bottom
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
-    >
-      <DrawerContent
-        className="
-          rounded-t-2xl
-          p-4
-          max-h-[75vh]
-          overflow-y-auto
-        "
-      >
-        {/* drag handle */}
-        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-gray-300" />
+  async function handleTitleClick() {
+    if (detailsLoading) return;
 
-        {/* --- the "card" content itself --- */}
+    setDetailsError(null);
+    setDetailsLoading(true);
+
+    try {
+      const res = await apiFetch(`/events/${id}`);
+
+      if (!res.ok) {
+        if (res.status === 404) {
+          setDetailsError("این فعالیت یافت نشد.");
+        } else {
+          setDetailsError("خطایی در دریافت اطلاعات فعالیت رخ داد.");
+        }
+        return;
+      }
+
+      const data = (await res.json()) as EventDetailsApi;
+
+      let mapped = mapEventApiToDetailsProps(data);
+
+      // اگر از قبل joined شده‌ایم، مطمئن شویم کارت هم از همان ابتدا عضو بودن را بداند
+      mapped = {
+        ...mapped,
+        initialIsMember: isJoined || mapped.initialIsMember,
+      };
+
+      setDetails(mapped);
+      setShowDetails(true);
+    } catch (err) {
+      setDetailsError("ارتباط با سرور برقرار نشد.");
+    } finally {
+      setDetailsLoading(false);
+    }
+  }
+
+  const handleCloseSheet = () => {
+    // reset details state when closing
+    setShowDetails(false);
+    setDetails(null);
+    setDetailsError(null);
+    setDetailsLoading(false);
+    onClose();
+  };
+
+  return (
+    <RehashBottomSheet isOpen={isOpen} onClose={handleCloseSheet}>
+      {/* اگر کاربر وارد جزئیات شده باشد، همان را نشان بده */}
+      {showDetails ? (
         <div className="w-full">
-          <Link
-            href={`/activities/${id}`}
-            className="mb-2 block text-base font-semibold text-gray-900 hover:underline"
+          {detailsLoading && (
+            <RehashText className="text-center text-sm text-gray-500">
+              در حال بارگذاری جزئیات فعالیت...
+            </RehashText>
+          )}
+
+          {detailsError && (
+            <RehashText className="text-center text-sm text-red-600">
+              {detailsError}
+            </RehashText>
+          )}
+
+          {!detailsLoading && !detailsError && details && (
+            <EventDetailsCard {...details} />
+          )}
+        </div>
+      ) : (
+        // حالت خلاصه (کارت کوچک + دکمه پیوستن)
+        <div className="w-full">
+          {/* title – now a button that switches into details mode */}
+          <button
+            type="button"
+            onClick={handleTitleClick}
+            className="mb-2 text-base font-semibold text-gray-900 hover:underline text-right w-full"
           >
             {title}
-          </Link>
+          </button>
 
-          <div className="mb-3 text-xs text-gray-600 space-y-1">
+          <div className="mb-3 space-y-1 text-xs text-gray-600">
             {location && <RehashText>مکان: {location}</RehashText>}
             {startTime && <RehashText>زمان: {startTime}</RehashText>}
             {typeof capacity === "number" &&
@@ -138,7 +213,7 @@ export default function EventBottomSheet({
             onClick={handleJoinClick}
           />
         </div>
-      </DrawerContent>
-    </Drawer>
+      )}
+    </RehashBottomSheet>
   );
 }

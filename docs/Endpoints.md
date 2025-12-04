@@ -399,3 +399,217 @@ Updates user password.
 -   `INVALID_PASSWORD`
 -   `USER_NOT_FOUND`
 -   `PASSWORD_REUSED`
+
+------------------------------------------------------------------------
+
+## 16) POST /events
+
+Creates a new event. Automatically sets PostGIS location, creates a chat, and adds the host as an event member with role `"HOST"`.
+
+### Body
+
+```json
+{
+  "activityId": "football",
+  "name": "بازی دوستانه",
+  "description": "توضیحات تستی",
+  "latitude": 35.72,
+  "longitude": 51.40,
+  "startTime": "2025-12-20T18:00:00.000Z",
+  "maxParticipants": 10
+}
+```
+
+### Success Response
+
+```json
+{
+  "id": "uuid",
+  "hostId": "uuid",
+  "activityId": "football",
+  "name": "بازی دوستانه",
+  "description": "توضیحات تستی",
+  "startTime": "2025-12-20T18:00:00.000Z",
+  "maxParticipants": 10,
+  "chatId": "uuid"
+}
+```
+
+### Possible Errors
+
+- NO_HOST
+- NO_ACTIVITY
+- NO_COORDS
+- BAD_CAPACITY
+- INVALID_START
+- HOST_NOT_FOUND
+- ACTIVITY_NOT_FOUND
+
+------------------------------------------------------------------------
+
+## 17) GET /events/:id
+
+Returns detailed event information including coordinates, activity, host, and member list.
+
+### Success Response
+
+```json
+{
+  "id": "uuid",
+  "name": "بازی دوستانه",
+  "createdAt": "2025-12-01T10:00:00.000Z",
+  "description": "توضیحات",
+  "startTime": "2025-12-20T18:00:00.000Z",
+  "maxParticipants": 10,
+  "participantCount": 5,
+  "activity": "football",
+  "host": "uuid",
+  "location": {
+    "latitude": 35.72,
+    "longitude": 51.40
+  },
+  "members": [
+    {
+      "role": "HOST",
+      "user": {
+        "id": "uuid",
+        "profile": {
+          "firstName": "علی",
+          "lastName": "رضایی",
+          "avatarUrl": "..."
+        }
+      }
+    }
+  ],
+  "chatId": "uuid",
+  "isMember": true
+}
+```
+
+### Possible Errors
+
+- EVENT_NOT_FOUND
+
+------------------------------------------------------------------------
+
+## 18) POST /events/:id/join
+
+Adds the authenticated user to an event as a `"PARTICIPANT"`.
+
+### Success Response
+
+```json
+{
+  "joined": true,
+  "eventId": "uuid",
+  "userId": "uuid",
+  "role": "PARTICIPANT",
+  "participantCount": 6
+}
+```
+
+### Possible Errors
+
+- EVENT_NOT_FOUND  
+- EVENT_STARTED  
+- EVENT_FULL  
+- ALREADY_JOINED  
+
+------------------------------------------------------------------------
+
+## POST /events/search
+
+Performs an advanced geospatial event search using PostGIS.  
+Supports location-based filtering, activity/type filters, date filters, membership filters, field selection, and pagination.
+
+Authentication is required.
+
+### Body
+
+```json
+{
+  "location": {
+    "lat": 35.72,
+    "long": 51.40,
+    "dist": 5000
+  },
+  "filter": {
+    "activity": ["football", "tennis"],
+    "type": "SPORTS",
+    "dateFrom": "2025-12-01T00:00:00Z",
+    "dateTo": "2025-12-10T23:59:59Z",
+    "excludePast": true,
+    "is_member": true
+  },
+  "pagination": {
+    "cursor": 0,
+    "limit": 20
+  },
+  "fields": ["id", "name", "activity", "location"]
+}
+```
+
+**Notes:**
+*   Only the `location` object is **required**. All other sections (`filter`, `pagination`, `fields`) are optional.
+*   All three fields inside `location` (`lat`, `long`, `dist`) must be numbers.
+
+### Logic & Behavior
+
+**Location & Sorting:**
+*   Events are included in results only if they satisfy the PostGIS condition: `ST_DWithin(event.location, searchPoint, dist)`.
+*   Results are sorted by geometric distance: `ST_Distance(event.location, searchPoint)`.
+
+**Filter (`activity` + `type`):**
+If both `activity` (list of IDs) and `type` are provided in the filter, the condition is:  
+`(activityId IN activity[]) OR (activity.type = type)`.
+
+**Filter (`is_member`):**
+
+| Value     | Effect                                          |
+| :-------- | :---------------------------------------------- |
+| Omitted   | No membership filtering applied.                |
+| `true`    | Returns only events where the user is a member. |
+| `false`   | Returns only events where the user is **NOT** a member. |
+
+**Fields:**
+*   If the `fields` array is provided, the response will include **only** the listed fields for each event.
+*   If omitted, full event objects are returned.
+
+### Success Response (Full Schema)
+
+```json
+[
+  {
+    "id": "uuid",
+    "name": "string",
+    "description": "string or null",
+    "startTime": "ISO timestamp",
+    "participantCount": number,
+    "maxParticipants": number,
+    "location": {
+      "lat": float,
+      "long": float,
+      "distance": float
+    },
+    "activity": "activityId",
+    "is_host": boolean,
+    "isMember": boolean
+  }
+]
+```
+
+### Possible Errors
+
+*   **BAD_LOCATION** - Returned when `lat`, `long`, or `dist` are missing or not valid numbers.
+    ```json
+    {
+      "status": 400,
+      "code": "BAD_LOCATION",
+      "message": "location.lat, location.long و location.dist باید عدد باشند."
+    }
+    ```
+*   Invalid filter formats.
+*   SQL/PostGIS errors.
+*   Internal server errors (500).
+
+------------------------------------------------------------------------

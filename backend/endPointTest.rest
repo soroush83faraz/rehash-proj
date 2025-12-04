@@ -16,7 +16,7 @@ POST http://localhost:3004/auth/pending-register
 Content-Type: application/json
 
 {
-  "identifier": "salehshafaghi@gmail.com",
+  "identifier": "saeedgeshani2@gmail.com",
   "password": "password"
 }
 
@@ -28,7 +28,7 @@ POST http://localhost:3004/auth/pending-delete
 Content-Type: application/json
 
 {
-  "pendingUserId": "41cbc7aa-f4b9-4310-a931-2b5816c9b074"
+  "pendingUserId": "d710a159-09b7-4343-b377-712b102ba68f"
 }
 
 
@@ -39,7 +39,7 @@ POST http://localhost:3004/auth/register/send-code
 Content-Type: application/json
 
 {
-  "pendingUserId": "15023f8e-fc64-46e8-8d60-bbe6a1a2a390"
+  "pendingUserId": "d710a159-09b7-4343-b377-712b102ba68f"
 }
 
 
@@ -50,8 +50,8 @@ POST http://localhost:3004/auth/register/verify-code
 Content-Type: application/json
 
 {
-  "pendingUserId": "15023f8e-fc64-46e8-8d60-bbe6a1a2a390",
-  "code": "8031"
+  "pendingUserId": "d710a159-09b7-4343-b377-712b102ba68f",
+  "code": "4068"
 }
 
 
@@ -62,8 +62,8 @@ POST http://localhost:3004/auth/login
 Content-Type: application/json
 
 {
-  "identifier": "salehshafaghi@gmail.com",
-  "password": "123100123"
+  "identifier": "fcd1be8174b3@test.com",
+  "password": "password"
 }
 
 
@@ -88,7 +88,7 @@ POST http://localhost:3004/auth/send-otp
 Content-Type: application/json
 
 {
-  "identifier": "salehshafaghi@gmail.com"
+  "identifier": "fcd1be8174b3@test.com"
 }
 
 ############################################################
@@ -168,20 +168,73 @@ Content-Type: application/json
 
 ###
 
-POST http://localhost:3004/event
+POST http://localhost:3004/events
+Authorization: Bearer ***REMOVED-JWT***
+Content-Type: application/json
+
+
+{
+  "activityId": "football",
+  "name": "Dinner Gathering",
+  "description": "Dinner at a Persian restaurant.",
+  "latitude": 35.7500,
+  "longitude": 51.3700,
+  "startTime": "2026-05-04T19:30:00.000Z",
+  "maxParticipants": 8
+}
+
+### Fetch event details
+GET http://localhost:3004/events/de5fe122-2d23-4d8c-95dc-4c9a2d2ce8e7
+Authorization: Bearer ***REMOVED-JWT***
+
+### join event
+POST http://localhost:3004/events/de5fe122-2d23-4d8c-95dc-4c9a2d2ce8e7/join
+Authorization: Bearer ***REMOVED-JWT***
+
+
+### Basic geo search (required)
+POST http://localhost:3004/events/search
 Authorization: Bearer ***REMOVED-JWT***
 Content-Type: application/json
 
 {
-  "activityId": 1,
-  "name": "Test Event",
-  "description": "description for testing",
-  "latitude": 40.712776,
-  "longitude": -74.005974,
-  "startTime": "2026-03-10T15:30:00.000Z",
-  "maxParticipants": 12
+  "location": {
+    "lat": 35.72,
+    "long": 51.40,
+    "dist": 20000
+  }
 }
+#####################################################
+### ACTIVITIES - Get all activities
+#####################################################
+GET http://localhost:3004/activities/get-all-activities
+Content-Type: application/json
 
-### Fetch event details
-GET http://localhost:3004/event/4ee9940f-db0f-46fe-b25b-f4a4175d4f79
-Authorization: Bearer ***REMOVED-JWT***
+# ############################################################
+# # PROFILE — Get favorite activities
+# ############################################################
+# GET http://localhost:3004/profile/favorites
+# Authorization: Bearer {{access_token}}
+
+# ############################################################
+# # PROFILE — Set favorite activities (replace list)
+# ############################################################
+# POST http://localhost:3004/profile/favorites
+# Authorization: Bearer {{access_token}}
+# Content-Type: application/json
+
+# {
+#   "activityIds": ["running", "hiking", "football"]
+# }
+
+# ############################################################
+# # PROFILE — Clear favorites
+# ############################################################
+# POST http://localhost:3004/profile/favorites
+# Authorization: Bearer {{access_token}}
+# Content-Type: application/json
+
+# {
+#   "activityIds": []
+# }
+
