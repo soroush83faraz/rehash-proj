@@ -1,7 +1,10 @@
-// lib/mappers/eventMappers.ts
-import type { EventDetailsApi } from "../api/events";
+// src/lib/mappers/eventMappers.ts
+import type { EventDetailsApi } from "@/lib/api/events";
+import type { EventDetailsCardProps } from "@/components/ui/cards/EventDetailsCard";
 
-export function mapEventApiToDetailsProps(event: EventDetailsApi) {
+export function mapEventApiToDetailsProps(
+  event: EventDetailsApi,
+): EventDetailsCardProps {
   const members = event.members.map((m) => {
     const fullName = `${m.user.profile.firstName ?? ""} ${
       m.user.profile.lastName ?? ""
@@ -16,7 +19,7 @@ export function mapEventApiToDetailsProps(event: EventDetailsApi) {
 
   const locationName = event.location
     ? `(${event.location.latitude.toFixed(4)}, ${event.location.longitude.toFixed(
-        4
+        4,
       )})`
     : "مکان روی نقشه";
 
@@ -29,7 +32,7 @@ export function mapEventApiToDetailsProps(event: EventDetailsApi) {
     id: event.id,
     name: event.name,
     description: event.description,
-    activityType: event.activity, // you can later map "football" → "فوتبال"
+    activityType: event.activity, // later you can map "football" => "فوتبال"
     startDateTime: formattedStart,
     capacity: event.maxParticipants,
     membersCount: event.participantCount,
@@ -38,6 +41,6 @@ export function mapEventApiToDetailsProps(event: EventDetailsApi) {
     longitude: event.location?.longitude,
     members,
     initialIsMember: event.isMember,
-    chatId: event.chatId, // for linking to chat if you want to use it
+    // errorMessage is optional, we leave it undefined here
   };
 }

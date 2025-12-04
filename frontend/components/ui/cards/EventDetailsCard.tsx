@@ -1,3 +1,4 @@
+// src/components/ui/cards/EventDetailsCard.tsx
 "use client";
 
 import Link from "next/link";
@@ -16,7 +17,7 @@ type Member = {
   avatarUrl?: string;
 };
 
-type EventDetailsCardProps = {
+export type EventDetailsCardProps = {
   id: string;
   name: string;
   description: string;
@@ -84,7 +85,7 @@ export default function EventDetailsCard({
 
       const res = await apiFetch(`/events/${id}/join`, {
         method: "POST",
-        body: JSON.stringify({}), // if your API expects a body, otherwise you can omit body
+        body: JSON.stringify({}), // or omit if backend doesn't need body
       });
 
       if (res.ok) {
@@ -258,7 +259,7 @@ export default function EventDetailsCard({
         "
       >
         {isMember ? (
-          <Link href={`/activities/${id}/chat`} className="block">
+          <Link href={`/events/${id}/chat`} className="block">
             <RehashButton
               text="ورود به چت"
               customColor="green"

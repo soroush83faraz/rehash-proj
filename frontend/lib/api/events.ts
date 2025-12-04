@@ -1,16 +1,14 @@
 // lib/api/events.ts
-"use client";
-
-import { apiFetch } from "@/lib/api"; // adjust path to your api.ts
+import { apiFetch } from "@/lib/api";
 
 export type EventMemberApi = {
-  role: "HOST" | "MEMBER";
+  role: "HOST" | "PARTICIPANT";
   user: {
     id: string;
     profile: {
-      firstName: string;
-      lastName: string;
-      avatarUrl?: string | null;
+      firstName: string | null;
+      lastName: string | null;
+      avatarUrl: string | null;
     };
   };
 };
@@ -30,18 +28,22 @@ export type EventDetailsApi = {
     longitude: number;
   } | null;
   members: EventMemberApi[];
-  chatId: string | null;
+  chatId: string;
   isMember: boolean;
 };
 
+/**
+ * برمی‌گردونه خود JSON رویداد،
+ * و اگر درخواست ناموفق باشه، throw می‌کنه.
+ */
 export async function fetchEventById(id: string): Promise<EventDetailsApi> {
-  const res = await apiFetch(`/events/${id}`);
+  const res = await apiFetch(`/events/${id}`, {
+    method: "GET",
+  });
 
   if (!res.ok) {
-    // backend may return EVENT_NOT_FOUND here; you can inspect res.json() if needed
     throw new Error(`Failed to fetch event ${id} (status ${res.status})`);
   }
 
-  const data = (await res.json()) as EventDetailsApi;
-  return data;
+  return (await res.json()) as EventDetailsApi;
 }
