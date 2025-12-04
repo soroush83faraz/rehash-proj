@@ -7,6 +7,7 @@ import RehashButton from "../buttons/RehashButton";
 import { showRehashToast } from "../feedback/rehashToast";
 import RehashText from "../typography/RehashText";
 import RehashBottomSheet from "../drawer/RehashBottomSheet";
+import { apiFetch } from "@/lib/api";
 
 type EventBottomSheetProps = {
   isOpen: boolean;
@@ -54,8 +55,9 @@ export default function EventBottomSheet({
     setIsLoading(true);
 
     try {
-      const res = await fetch(`/api/activities/${id}/join`, {
+      const res = await apiFetch(`/events/${id}/join`, {
         method: "POST",
+        body: JSON.stringify({}), // if your API expects a body, otherwise you can omit body
       });
 
       if (res.ok) {
@@ -95,7 +97,7 @@ export default function EventBottomSheet({
         {/* title – only text is clickable */}
         <div className="mb-2">
           <Link
-            href={`/activities/${id}`}
+            href={`/events/${id}`}
             className="text-base font-semibold text-gray-900 hover:underline inline"
           >
             {title}

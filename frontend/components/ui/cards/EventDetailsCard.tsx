@@ -8,6 +8,7 @@ import RehashButton from "@/components/ui/buttons/RehashButton";
 import { showRehashToast } from "@/components/ui/feedback/rehashToast";
 import RehashText from "@/components/ui/typography/RehashText";
 import RehashTitle from "@/components/ui/typography/RehashTitle";
+import { apiFetch } from "@/lib/api";
 
 type Member = {
   id: string;
@@ -81,8 +82,9 @@ export default function EventDetailsCard({
     try {
       setIsJoining(true);
 
-      const res = await fetch(`/api/activities/${id}/join`, {
+      const res = await apiFetch(`/events/${id}/join`, {
         method: "POST",
+        body: JSON.stringify({}), // if your API expects a body, otherwise you can omit body
       });
 
       if (res.ok) {
