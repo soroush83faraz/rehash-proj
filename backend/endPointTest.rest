@@ -16,7 +16,7 @@ POST http://localhost:3004/auth/pending-register
 Content-Type: application/json
 
 {
-  "identifier": "09116594012",
+  "identifier": "saeedgeshani2@gmail.com",
   "password": "password"
 }
 
@@ -28,7 +28,7 @@ POST http://localhost:3004/auth/pending-delete
 Content-Type: application/json
 
 {
-  "pendingUserId": "53336274-e862-4b0a-8c79-16e0a9d43644"
+  "pendingUserId": "d710a159-09b7-4343-b377-712b102ba68f"
 }
 
 
@@ -39,7 +39,7 @@ POST http://localhost:3004/auth/register/send-code
 Content-Type: application/json
 
 {
-  "pendingUserId": "14c20556-14a5-4adf-ac14-3453dc364625"
+  "pendingUserId": "d710a159-09b7-4343-b377-712b102ba68f"
 }
 
 
@@ -50,7 +50,7 @@ POST http://localhost:3004/auth/register/verify-code
 Content-Type: application/json
 
 {
-  "pendingUserId": "14c20556-14a5-4adf-ac14-3453dc364625",
+  "pendingUserId": "d710a159-09b7-4343-b377-712b102ba68f",
   "code": "4068"
 }
 
@@ -212,3 +212,32 @@ Content-Type: application/json
 #####################################################
 GET http://localhost:3004/activities/get-all-activities
 Content-Type: application/json
+
+# ############################################################
+# # PROFILE — Get favorite activities
+# ############################################################
+# GET http://localhost:3004/profile/favorites
+# Authorization: Bearer {{access_token}}
+
+# ############################################################
+# # PROFILE — Set favorite activities (replace list)
+# ############################################################
+# POST http://localhost:3004/profile/favorites
+# Authorization: Bearer {{access_token}}
+# Content-Type: application/json
+
+# {
+#   "activityIds": ["running", "hiking", "football"]
+# }
+
+# ############################################################
+# # PROFILE — Clear favorites
+# ############################################################
+# POST http://localhost:3004/profile/favorites
+# Authorization: Bearer {{access_token}}
+# Content-Type: application/json
+
+# {
+#   "activityIds": []
+# }
+
