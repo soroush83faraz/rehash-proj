@@ -517,9 +517,12 @@ Adds the authenticated user to an event as a `"PARTICIPANT"`.
 
 ------------------------------------------------------------------------
 
-## 19) POST /events/search
+## POST /events/search
 
-Performs a geospatial search using PostGIS, with optional activity and type filtering.
+Performs an advanced geospatial event search using PostGIS.  
+Supports location-based filtering, activity/type filters, date filters, membership filters, field selection, and pagination.
+
+Authentication is required.
 
 ### Body
 
@@ -528,12 +531,15 @@ Performs a geospatial search using PostGIS, with optional activity and type filt
   "location": {
     "lat": 35.72,
     "long": 51.40,
-    "dist": 20000
+    "dist": 5000
   },
   "filter": {
-    "activity": ["football"],
+    "activity": ["football", "tennis"],
     "type": "SPORTS",
-    "excludePast": true
+    "dateFrom": "2025-12-01T00:00:00Z",
+    "dateTo": "2025-12-10T23:59:59Z",
+    "excludePast": true,
+    "is_member": true
   },
   "pagination": {
     "cursor": 0,
@@ -543,31 +549,67 @@ Performs a geospatial search using PostGIS, with optional activity and type filt
 }
 ```
 
-### Success Response
+**Notes:**
+*   Only the `location` object is **required**. All other sections (`filter`, `pagination`, `fields`) are optional.
+*   All three fields inside `location` (`lat`, `long`, `dist`) must be numbers.
+
+### Logic & Behavior
+
+**Location & Sorting:**
+*   Events are included in results only if they satisfy the PostGIS condition: `ST_DWithin(event.location, searchPoint, dist)`.
+*   Results are sorted by geometric distance: `ST_Distance(event.location, searchPoint)`.
+
+**Filter (`activity` + `type`):**
+If both `activity` (list of IDs) and `type` are provided in the filter, the condition is:  
+`(activityId IN activity[]) OR (activity.type = type)`.
+
+**Filter (`is_member`):**
+
+| Value     | Effect                                          |
+| :-------- | :---------------------------------------------- |
+| Omitted   | No membership filtering applied.                |
+| `true`    | Returns only events where the user is a member. |
+| `false`   | Returns only events where the user is **NOT** a member. |
+
+**Fields:**
+*   If the `fields` array is provided, the response will include **only** the listed fields for each event.
+*   If omitted, full event objects are returned.
+
+### Success Response (Full Schema)
 
 ```json
 [
   {
     "id": "uuid",
-    "name": "بازی دوستانه",
-    "description": "توضیحات",
-    "startTime": "2025-12-10T16:00:00.000Z",
-    "participantCount": 8,
-    "maxParticipants": 12,
+    "name": "string",
+    "description": "string or null",
+    "startTime": "ISO timestamp",
+    "participantCount": number,
+    "maxParticipants": number,
     "location": {
-      "lat": 35.72,
-      "long": 51.39,
-      "distance": 123.45
+      "lat": float,
+      "long": float,
+      "distance": float
     },
-    "activity": "football",
-    "host": "uuid",
-    "isMember": false
+    "activity": "activityId",
+    "is_host": boolean,
+    "isMember": boolean
   }
 ]
 ```
 
 ### Possible Errors
 
-- BAD_LOCATION
+*   **BAD_LOCATION** - Returned when `lat`, `long`, or `dist` are missing or not valid numbers.
+    ```json
+    {
+      "status": 400,
+      "code": "BAD_LOCATION",
+      "message": "location.lat, location.long و location.dist باید عدد باشند."
+    }
+    ```
+*   Invalid filter formats.
+*   SQL/PostGIS errors.
+*   Internal server errors (500).
 
 ------------------------------------------------------------------------
