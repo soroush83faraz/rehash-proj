@@ -1,82 +1,101 @@
-// app/test-activities/page.tsx (or wherever your test page is)
 "use client";
 
-import { useState } from "react";
-import EventBottomSheet from "@/components/ui/cards/EventBottomSheet";
+import { useEffect, useState } from "react";
 import RehashButton from "@/components/ui/buttons/RehashButton";
-import EventDetailsCard from "@/components/ui/cards/EventDetailsCard";
+import EventBottomSheet from "@/components/ui/cards/EventBottomSheet";
+import { fetchEventById, type EventDetailsApi } from "@/lib/api/events";
 
-const mockMembers = [
-  {
-    id: "u1",
-    name: "Ali Reza",
-    avatarUrl: "https://i.pravatar.cc/100?img=1",
-  },
-  {
-    id: "u2",
-    name: "Sara",
-    avatarUrl: "https://i.pravatar.cc/100?img=2",
-  },
-  {
-    id: "u3",
-    name: "Mehdi",
-    avatarUrl: "https://i.pravatar.cc/100?img=3",
-  },
-];
+// 👇 یک شناسه واقعی از دیتابیس اینجا بگذار
+const TEST_EVENT_ID = "3ac2e987-6993-4616-bc02-8e70d1102c22";
 
-const TestPage = () => {
-  const [isBottomSheetOpen, setIsBottomSheetOpen] = useState(false);
+export default function TestEventsPage() {
+  const [isSheetOpen, setIsSheetOpen] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const toggleBottomSheet = () => {
-    setIsBottomSheetOpen((prev) => !prev);
-  };
+  const [summary, setSummary] = useState<{
+    id: string;
+    title: string;
+    location?: string;
+    startTime?: string;
+    capacity?: number;
+    participantsCount?: number;
+    initialIsJoined?: boolean;
+  } | null>(null);
+
+  useEffect(() => {
+    async function load() {
+      try {
+        setLoading(true);
+        setErrorMessage(null);
+
+        const data: EventDetailsApi = await fetchEventById(TEST_EVENT_ID);
+
+        const formattedStart = new Intl.DateTimeFormat("fa-IR", {
+          dateStyle: "short",
+          timeStyle: "short",
+        }).format(new Date(data.startTime));
+
+        setSummary({
+          id: data.id,
+          title: data.name,
+          location: data.location
+            ? `(${data.location.latitude.toFixed(
+                4
+              )}, ${data.location.longitude.toFixed(4)})`
+            : "مکان روی نقشه",
+          startTime: formattedStart,
+          capacity: data.maxParticipants,
+          participantsCount: data.participantCount,
+          initialIsJoined: data.isMember,
+        });
+      } catch (err) {
+        console.error("Error loading test event:", err);
+        setErrorMessage("ارتباط با سرور برقرار نشد یا دسترسی مجاز نیست.");
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    load();
+  }, []);
+
+  const toggleSheet = () => setIsSheetOpen((prev) => !prev);
+
+  if (loading) {
+    return (
+      <div className="p-4 text-sm text-gray-500">
+        در حال دریافت رویداد تست...
+      </div>
+    );
+  }
+
+  if (errorMessage || !summary) {
+    return (
+      <div className="p-4 text-sm text-red-600">
+        {errorMessage ?? "امکان بارگذاری رویداد تست وجود ندارد."}
+      </div>
+    );
+  }
 
   return (
-    <div className="min-h-screen bg-gray-100 p-4 space-y-6">
-      {/* Test trigger for EventBottomSheet */}
-      <div className="space-y-2">
-        <h2 className="text-sm font-semibold">
-          تست کارت پیوستن به فعالیت (Bottom Sheet)
-        </h2>
-        <RehashButton
-          text="تست کارت پیوستن به فعالیت"
-          onClick={toggleBottomSheet}
-        />
-        <EventBottomSheet
-          isOpen={isBottomSheetOpen}
-          onClose={toggleBottomSheet}
-          id="12345"
-          title="دویدن در پارک"
-          location="پارک لاله"
-          startTime="امروز، ساعت ۱۸:۰۰"
-          capacity={11}
-          participantsCount={6}
-        />
-      </div>
+    <div className="min-h-screen bg-gray-100 p-4 space-y-4">
+      <RehashButton
+        text="باز کردن Bottom Sheet رویداد تست"
+        onClick={toggleSheet}
+      />
 
-      {/* Divider */}
-      <hr className="border-gray-300" />
-
-      {/* Test ActivityDetailsCard */}
-      <div className="space-y-2">
-        <h2 className="text-sm font-semibold">تست کارت جزئیات فعالیت</h2>
-        <EventDetailsCard
-          id="12345"
-          name="دویدن گروهی در پارک لاله"
-          description="هر هفته یک دورهمی ورزشی دوستانه برای دویدن و کشش. سطح فعالیت متوسط است و برای همه مناسب است."
-          activityType="ورزشی - دویدن"
-          startDateTime="دوشنبه ۱۲ آذر، ساعت ۱۸:۰۰"
-          capacity={15}
-          membersCount={mockMembers.length}
-          locationName="پارک لاله، تهران"
-          latitude={35.7175}
-          longitude={51.3936}
-          members={mockMembers}
-          initialIsMember={false}
-        />
-      </div>
+      <EventBottomSheet
+        isOpen={isSheetOpen}
+        onClose={toggleSheet}
+        id={summary.id}
+        title={summary.title}
+        location={summary.location}
+        startTime={summary.startTime}
+        capacity={summary.capacity}
+        participantsCount={summary.participantsCount}
+        initialIsJoined={summary.initialIsJoined}
+      />
     </div>
   );
-};
-
-export default TestPage;
+}
