@@ -1,4 +1,3 @@
-
 type ActivityCategory = "sports" | "fun" | "intellectual";
 
 type NewActivityState = {
@@ -76,20 +75,3 @@ const PERSIAN_MONTHS = [
 ];
 
 const PERSIAN_DIGITS = ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"];
-
-const toPersianNumber = (num: number | string): string =>
-  num
-    .toString()
-    .split("")
-    .map((d) => {
-      const n = parseInt(d, 10);
-      return Number.isNaN(n) ? d : PERSIAN_DIGITS[n];
-    })
-    .join("");
-
-const getDaysInJalaliMonth = (year: number, month: number): number => {
-  if (month <= 6) return 31;
-  if (month <= 11) return 30;
-  const isLeap = ((year % 33) * 8 + 13) % 33 < 8;
-  return isLeap ? 30 : 29;
-};
