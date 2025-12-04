@@ -62,7 +62,7 @@ POST http://localhost:3004/auth/login
 Content-Type: application/json
 
 {
-  "identifier": "fcd1be8174b3@test.com",
+  "identifier": "1adf6e88db2b@test.com",
   "password": "password"
 }
 
