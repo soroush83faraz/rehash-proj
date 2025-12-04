@@ -62,7 +62,7 @@ POST http://localhost:3004/auth/login
 Content-Type: application/json
 
 {
-  "identifier": "fcd1be8174b3@test.com",
+  "identifier": "87ef9738dc5a@test.com",
   "password": "password"
 }
 
@@ -207,37 +207,42 @@ Content-Type: application/json
     "activity": ["pingpong"]
   }
 }
+
+
+
 #####################################################
 ### ACTIVITIES - Get all activities
 #####################################################
 GET http://localhost:3004/activities/get-all-activities
 Content-Type: application/json
 
-# ############################################################
-# # PROFILE — Get favorite activities
-# ############################################################
-# GET http://localhost:3004/profile/favorites
-# Authorization: Bearer {{access_token}}
+############################################################
+# PROFILE — Get favorite activities
+############################################################
+GET http://localhost:3004/profile/favorites
+Authorization: Bearer ***REMOVED-JWT***
 
-# ############################################################
-# # PROFILE — Set favorite activities (replace list)
-# ############################################################
-# POST http://localhost:3004/profile/favorites
-# Authorization: Bearer {{access_token}}
-# Content-Type: application/json
+############################################################
+# PROFILE — Set favorite activities (replace list)
+############################################################
+POST http://localhost:3004/profile/favorites
+Content-Type: application/json
+Authorization: Bearer ***REMOVED-JWT***
 
-# {
-#   "activityIds": ["running", "hiking", "football"]
-# }
+{
+  "activityIds": [
+    "cycling",
+    "friendly_gathering"
+  ]
+}
 
-# ############################################################
-# # PROFILE — Clear favorites
-# ############################################################
-# POST http://localhost:3004/profile/favorites
-# Authorization: Bearer {{access_token}}
-# Content-Type: application/json
+############################################################
+# PROFILE — Clear favorites
+############################################################
+POST http://localhost:3004/profile/favorites
+Content-Type: application/json
+Authorization: Bearer ***REMOVED-JWT***
 
-# {
-#   "activityIds": []
-# }
-
+{
+  "activityIds": []
+}
