@@ -355,26 +355,34 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
   // --------------------------------------------
   // Shape output (remove host ID)
   // --------------------------------------------
-  rows = rows.map(r => ({
-    id: r.id,
-    name: r.name,
-    description: r.description,
-    startTime: r.startTime,
+  rows = rows.map(r => {
+   const date = r.startTime instanceof Date
+     ? r.startTime
+     : new Date(r.startTime);
 
-    participantCount: r.participantCount,
-    maxParticipants: r.maxParticipants,
+   // Format as "YYYY-MM-DD HH:mm:ss"
+   const iso = date.toISOString(); // 2027-01-01T12:00:00.000Z
+   const formatted = iso.slice(0, 19).replace("T", " "); // 2027-01-01 12:00:00
 
-    location: {
-      lat: r.latitude,
-      long: r.longitude,
-      distance: r.distance
-    },
+   return {
+     id: r.id,
+     name: r.name,
+     description: r.description,
+     startTime: formatted,                // <-- use formatted string
+     participantCount: r.participantCount,
+     maxParticipants: r.maxParticipants,
 
-    activity: r.activityId,
+     location: {
+       lat: r.latitude,
+       long: r.longitude,
+       distance: r.distance
+     },
 
-    is_host: r.is_host,
-    isMember: r.isMember
-  }));
+     activity: r.activityId,
+     is_host: r.is_host,
+     isMember: r.isMember
+   };
+  });
 
 
   // --------------------------------------------
@@ -477,13 +485,10 @@ module.exports.updateEvent = async (eventId, userId, data) => {
     maxParticipants
   } = data;
 
-  console.log(eventId)
   // 1. Fetch event
   const event = await prisma.event.findUnique({
     where: { id: eventId }
   });
-
-  console.log(event)
 
   if (!event) {
     throw { status: 404, code: "EVENT_NOT_FOUND", message: "رویداد یافت نشد" };

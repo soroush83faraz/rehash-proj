@@ -457,9 +457,8 @@ Returns detailed event information including coordinates, activity, host, and me
 {
   "id": "uuid",
   "name": "بازی دوستانه",
-  "createdAt": "2025-12-01T10:00:00.000Z",
   "description": "توضیحات",
-  "startTime": "2025-12-20T18:00:00.000Z",
+  "startTime": "2025-12-20 18:00:00",
   "maxParticipants": 10,
   "participantCount": 5,
   "activity": "football",
