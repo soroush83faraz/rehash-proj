@@ -23,7 +23,6 @@ export default function SubmitBar({ isLoading, onSubmit }: Props) {
           isLoading={isLoading}
           customColor="green"
           customSize="medium"
-          isFullWidth
           className="rounded-2xl font-semibold text-[1.05rem]"
         />
       </div>

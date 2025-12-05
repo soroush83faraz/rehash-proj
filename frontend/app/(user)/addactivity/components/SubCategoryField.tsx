@@ -2,34 +2,22 @@
 
 import { useEffect, useState } from "react";
 import { Chip, Input } from "@heroui/react";
-import { useAuthStore } from "@/store/auth";
 
 import { apiFetch } from "@/lib/api";
+import { useAuthStore } from "@/store/auth";
 
-// اگه جای دیگه اینو داری، از همونجا import کن
+// اگر جای دیگه تعریف شده، این type رو از همون‌جا import کن
 type ActivityCategory = "sports" | "fun" | "intellectual";
 
-const OPTIONS: Record<ActivityCategory, string[]> = {
-  sports: [
-    "فوتبال",
-    "بسکتبال",
-    "والیبال",
-    "دویدن",
-    "یوگا",
-    "شنا",
-    "بدنسازی",
-    "کوهنوردی",
-  ],
-  fun: ["کافه", "پیاده‌روی", "سینما", "موزه", "اتاق فرار", "بردگیم", "پیک‌نیک"],
-  intellectual: [
-    "کتاب‌خوانی",
-    "شطرنج",
-    "بحث علمی",
-    "زبان",
-    "برنامه‌نویسی",
-    "باشگاه مطالعه",
-  ],
+// شکل دیتای برگردونده شده از بک‌اند
+type ActivityTemplate = {
+  id: string;
+  type: "SPORTS" | "FUN" | "INTELLECTUAL";
+  name: string;
+  showcaseImageUrl: string;
 };
+
+type OptionsState = Record<ActivityCategory, string[]>;
 
 type Props = {
   category: ActivityCategory | "";
@@ -38,39 +26,68 @@ type Props = {
   onChange: (v: string) => void;
 };
 
+const TYPE_MAP: Record<ActivityTemplate["type"], ActivityCategory> = {
+  SPORTS: "sports",
+  FUN: "fun",
+  INTELLECTUAL: "intellectual",
+};
+
 export default function SubcategoryField({
   category,
   value,
   error,
   onChange,
 }: Props) {
-  const items = category ? OPTIONS[category] : [];
+  const [options, setOptions] = useState<OptionsState>({
+    sports: [],
+    fun: [],
+    intellectual: [],
+  });
 
-  const [sport, setSport] = useState<any>(null); // هر وقت خواستی از res پرش کن
   const [isLoading, setIsLoading] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
 
-  const {setAuth} = useAuthStore();
+  const { setAuth } = useAuthStore();
 
+  // فقط یک بار روی mount دیتا رو از بک‌اند بگیر
   useEffect(() => {
     let cancelled = false;
 
-    setAuth("***REMOVED-JWT***");
     async function run() {
       try {
         setIsLoading(true);
         setFetchError(null);
+
+        setAuth("***REMOVED-JWT***");
+
         const res = await apiFetch("/activities/get-all-activities");
-        const result = await res.json();
+        const json = await res.json();
+
         if (cancelled) return;
 
-        console.log(result);
-        // مثال:
-        // setSport(res.data ?? null);
+        const list: ActivityTemplate[] = json?.data ?? [];
+
+        const grouped: OptionsState = {
+          sports: [],
+          fun: [],
+          intellectual: [],
+        };
+
+        list.forEach((item) => {
+          const cat = TYPE_MAP[item.type];
+          if (!cat) return;
+
+          // اگر نمی‌خوای تکراری باشه:
+          if (!grouped[cat].includes(item.name)) {
+            grouped[cat].push(item.name);
+          }
+        });
+
+        setOptions(grouped);
       } catch (err) {
-        console.error("Error:", err);
+        console.error("Error fetching activities:", err);
         if (!cancelled) {
-          setFetchError("خطا در دریافت اطلاعات");
+          setFetchError("خطا در دریافت لیست فعالیت‌ها");
         }
       } finally {
         if (!cancelled) {
@@ -81,11 +98,12 @@ export default function SubcategoryField({
 
     run();
 
-    // cleanup برای جلوگیری از setState روی کامپوننت unmount شده
     return () => {
       cancelled = true;
     };
-  }, []); // فقط یک بار روی mount
+  }, [setAuth]);
+
+  const items = category ? options[category] : [];
 
   return (
     <section className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
@@ -94,15 +112,19 @@ export default function SubcategoryField({
       </label>
 
       {!category ? (
-        <p className="text-xs text-gray-500">ابتدا دسته کلی را انتخاب کن.</p>
+        <p className="text-xs text-gray-500">
+          ابتدا دسته کلی فعالیت را انتخاب کن تا پیشنهادها نمایش داده شوند.
+        </p>
       ) : (
         <>
           <p className="text-xs text-gray-500 mb-2">
-            یکی از گزینه‌ها را انتخاب کن یا خودت بنویس.
+            یکی از گزینه‌های پیشنهادی را انتخاب کن یا فعالیت دلخواهت را بنویس.
           </p>
 
           {isLoading && (
-            <p className="text-[11px] text-gray-400 mb-1">در حال گرفتن اطلاعات…</p>
+            <p className="text-[11px] text-gray-400 mb-1">
+              در حال گرفتن لیست فعالیت‌ها…
+            </p>
           )}
 
           {fetchError && (
@@ -128,7 +150,7 @@ export default function SubcategoryField({
 
           <Input
             value={value}
-            placeholder="یا بنویس..."
+            placeholder="یا فعالیت موردنظرت را اینجا بنویس"
             onChange={(e) => onChange(e.target.value)}
             radius="lg"
             classNames={{
