@@ -77,3 +77,15 @@ module.exports.joinEvent = async (req, res, next) => {
   }
 };
 
+module.exports.updateEvent = async (req, res, next) => {
+  try {
+    const eventId = req.params.id;
+    const userId = req.user.id;
+
+    const result = await eventService.updateEvent(eventId, userId, req.body);
+
+    res.status(200).json(result);
+  } catch (err) {
+    next(err);
+  }
+};

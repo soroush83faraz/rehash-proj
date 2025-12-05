@@ -465,3 +465,82 @@ module.exports.joinEvent = async (eventId, userId) => {
     participantCount: participantCount + 1
   };
 };
+
+module.exports.updateEvent = async (eventId, userId, data) => {
+  const {
+    activityId,
+    name,
+    description,
+    latitude,
+    longitude,
+    startTime,
+    maxParticipants
+  } = data;
+
+  console.log(eventId)
+  // 1. Fetch event
+  const event = await prisma.event.findUnique({
+    where: { id: eventId }
+  });
+
+  console.log(event)
+
+  if (!event) {
+    throw { status: 404, code: "EVENT_NOT_FOUND", message: "رویداد یافت نشد" };
+  }
+
+  // 2. Authorization — only host can edit
+  if (event.hostId !== userId) {
+    throw { status: 403, code: "NOT_HOST", message: "فقط میزبان قادر به ویرایش رویداد است" };
+  }
+
+  // 3. Validate fields ONLY if provided
+  if (maxParticipants !== undefined && maxParticipants <= 0) {
+    throw { status: 400, code: "BAD_CAPACITY", message: "maxParticipants must be > 0." };
+  }
+
+  let start = null;
+  if (startTime !== undefined) {
+    start = new Date(startTime);
+    if (isNaN(start.getTime()) || start < new Date()) {
+      throw { status: 400, code: "INVALID_START", message: "Start time must be in the future." };
+    }
+  }
+
+  // 4. Validate activity if changed
+  if (activityId) {
+    const activity = await prisma.activity.findUnique({ where: { id: activityId } });
+    if (!activity) {
+      throw { status: 404, code: "ACTIVITY_NOT_FOUND", message: "Activity does not exist." };
+    }
+  }
+
+  // 5. Build update data object
+  const updateData = {};
+
+  if (activityId !== undefined) updateData.activityId = activityId;
+  if (name !== undefined) updateData.name = name;
+  if (description !== undefined) updateData.description = description;
+  if (start !== null) updateData.startTime = start;
+  if (maxParticipants !== undefined) updateData.maxParticipants = maxParticipants;
+
+  // 6. Update event (excluding location)
+  await prisma.event.update({
+    where: { id: eventId },
+    data: updateData
+  });
+
+  // 7. Update location if provided
+  if (latitude !== undefined && longitude !== undefined) {
+    await prisma.$executeRawUnsafe(`
+      UPDATE "Event"
+      SET location = extensions.ST_SetSRID(
+        extensions.ST_MakePoint(${longitude}::float, ${latitude}::float),
+        4326
+      )
+      WHERE id = '${eventId}'
+    `);
+  }
+
+  return { message: "رویداد با موفقیت ویرایش شد" };
+};

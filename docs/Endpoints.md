@@ -415,7 +415,7 @@ Creates a new event. Automatically sets PostGIS location, creates a chat, and ad
   "description": "توضیحات تستی",
   "latitude": 35.72,
   "longitude": 51.40,
-  "startTime": "2025-12-20T18:00:00.000Z",
+  "startTime": "2025-12-20 18:00:00",
   "maxParticipants": 10
 }
 ```
@@ -429,7 +429,7 @@ Creates a new event. Automatically sets PostGIS location, creates a chat, and ad
   "activityId": "football",
   "name": "بازی دوستانه",
   "description": "توضیحات تستی",
-  "startTime": "2025-12-20T18:00:00.000Z",
+  "startTime": "2025-12-20 18:00:00",
   "maxParticipants": 10,
   "chatId": "uuid"
 }
@@ -536,8 +536,8 @@ Authentication is required.
   "filter": {
     "activity": ["football", "tennis"],
     "type": "SPORTS",
-    "dateFrom": "2025-12-01T00:00:00Z",
-    "dateTo": "2025-12-10T23:59:59Z",
+    "dateFrom": "2025-12-01 00:00:00",
+    "dateTo": "2025-12-10 23:59:59",
     "excludePast": true,
     "is_member": true
   },
@@ -611,5 +611,96 @@ If both `activity` (list of IDs) and `type` are provided in the filter, the cond
 *   Invalid filter formats.
 *   SQL/PostGIS errors.
 *   Internal server errors (500).
+
+------------------------------------------------------------------------
+## PUT /event/:id
+
+Updates an existing event.  
+Only the event **host** is authorized to perform updates.  
+All fields are optional; only provided values are modified.  
+If coordinates are updated, the event's PostGIS location is regenerated.
+
+Authentication is required.
+
+### Body
+
+```json
+{
+  "activityId": "football",
+  "name": "عنوان جدید",
+  "description": "متن جدید توضیحات",
+  "latitude": 35.72,
+  "longitude": 51.40,
+  "startTime": "2030-01-01 12:00:00",
+  "maxParticipants": 20
+}
+```
+
+**Notes:**
+*   None of the fields are required. You may update **any subset** of them.
+*   If `latitude` and `longitude` are both provided, the location will be updated via PostGIS.
+*   If `startTime` is provided, it must be a valid future date.
+*   If `maxParticipants` is provided, it must be greater than zero.
+*   `activityId` must reference a valid activity.
+
+### Logic & Behavior
+
+**Authorization:**
+*   The user must be the event host (`event.hostId === req.user.id`).
+*   Otherwise, the request fails with `NOT_HOST`.
+
+**Validation Rules (only for provided fields):**
+*   `activityId`: must exist in Activity table.
+*   `startTime`: must be a valid future ISO date.
+*   `maxParticipants`: must be > 0.
+*   `latitude` + `longitude`: must both be present to update location.
+
+**Partial Updates:**
+*   Missing fields are ignored.
+*   Only specified values are changed; others remain untouched.
+
+**Location Update:**
+*   If coordinates are sent, the service runs:
+    - `ST_SetSRID(ST_MakePoint(longitude, latitude), 4326)`
+*   Ensures consistent PostGIS behavior with event creation.
+
+### Success Response
+
+```json
+{
+  "message": "رویداد با موفقیت ویرایش شد"
+}
+```
+
+### Possible Errors
+
+* **EVENT_NOT_FOUND**  
+  Event does not exist or has been deleted.
+
+* **NOT_HOST**  
+  The authenticated user is not the event host.
+
+* **INVALID_START**  
+  `startTime` is invalid or not in the future.
+  
+  ```json
+  {
+    "status": 400,
+    "code": "INVALID_START",
+    "message": "Start time must be in the future."
+  }
+  ```
+
+* **BAD_CAPACITY**  
+  `maxParticipants` ≤ 0.
+
+* **ACTIVITY_NOT_FOUND**  
+  Provided `activityId` does not exist.
+
+* **NO_COORDS**  
+  Only one coordinate (`latitude` or `longitude`) was sent; both required together.
+
+* **Internal server errors (500)**  
+  Database or PostGIS update failures.
 
 ------------------------------------------------------------------------
