@@ -110,6 +110,10 @@ module.exports.getEvent = async (eventId, userId) => {
           }
         },
         members: {
+          where:{
+            role:{
+            not:"REMOVED"
+          }},
             select: {
                 role: true,
                 user: {
@@ -154,13 +158,24 @@ module.exports.getEvent = async (eventId, userId) => {
 
     // 3) Participant count
     const participantCount = await prisma.eventMember.count({
-        where: { eventId }
+        where: { 
+          eventId,
+          role : {not : "REMOVED"}
+         }
     });
 
-    // 4) Check membership
+    // 4) Check membership using findUnique + manual REMOVED filter
     const membership = await prisma.eventMember.findUnique({
-        where: { eventId_userId: { eventId, userId } }
+        where: {
+          eventId_userId: {
+          eventId,
+          userId,
+            },
+          },
     });
+
+    // If membership exists but is REMOVED, treat it as "no active membership"
+    const activeMembership = membership && membership.role !== 'REMOVED' ? membership : null;
 
     return {
         id: event.id,
@@ -183,7 +198,7 @@ module.exports.getEvent = async (eventId, userId) => {
         members: event.members,
 
         chatId: event.chat?.id || null,
-        isMember: Boolean(membership)
+        isMember: Boolean(activeMembership)
     };
 };
 
@@ -448,6 +463,15 @@ module.exports.joinEvent = async (eventId, userId) => {
   });
 
   if (existing) {
+
+    if (existing.role === "REMOVED") {
+      throw {
+        status: 403,
+        code: "REMOVED_FROM_EVENT",
+        message: "شما از این رویداد حذف شده‌اید و نمی‌توانید دوباره عضو شوید."
+      };
+    }
+
     throw {
       status: 400,
       code: "ALREADY_JOINED",

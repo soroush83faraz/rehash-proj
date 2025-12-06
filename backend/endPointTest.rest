@@ -62,7 +62,7 @@ POST http://localhost:3004/auth/login
 Content-Type: application/json
 
 {
-  "identifier": "b2c2d58f7141@test.com",
+  "identifier": "731b1b55d90e@test.com",
   "password": "password"
 }
 
@@ -184,12 +184,32 @@ Content-Type: application/json
 }
 
 ### Fetch event details
-GET http://localhost:3004/events/70aeb41c-bf17-422f-9a1e-97dd285819a2
+GET http://localhost:3004/events/9f5aa7ce-4eb9-4fa7-8bce-581bb91cd652
 Authorization: Bearer ***REMOVED-JWT***
 
 ### join event
-POST http://localhost:3004/events/de5fe122-2d23-4d8c-95dc-4c9a2d2ce8e7/join
+POST http://localhost:3004/events/9f5aa7ce-4eb9-4fa7-8bce-581bb91cd652/join
 Authorization: Bearer ***REMOVED-JWT***
+
+### Remove member
+PATCH http://localhost:3004/events/remove
+Authorization: Bearer ***REMOVED-JWT***
+Content-Type: application/json
+
+{
+  "eventId": "9f5aa7ce-4eb9-4fa7-8bce-581bb91cd652",
+  "memberId": "419910eb-4f3e-45dd-972c-ea3b23c3d233"
+}
+### Allow rejoin
+PATCH http://localhost:3004/events/allow
+Authorization: Bearer ***REMOVED-JWT***
+Content-Type: application/json
+
+{
+  "eventId": "9f5aa7ce-4eb9-4fa7-8bce-581bb91cd652",
+  "memberId": "419910eb-4f3e-45dd-972c-ea3b23c3d233"
+}
+
 
 
 ### Basic geo search (required)
@@ -231,21 +251,6 @@ GET http://localhost:3004/activities/get-all-activities
 Content-Type: application/json
 
 
-
-
-# ############################################################
-# # PROFILE — Get favorite activities
-# ############################################################
-# GET http://localhost:3004/profile/favorites
-# Authorization: Bearer {{access_token}}
-
-# ############################################################
-# # PROFILE — Set favorite activities (replace list)
-# ############################################################
-# POST http://localhost:3004/profile/favorites
-# Authorization: Bearer {{access_token}}
-# Content-Type: application/json
-
 ############################################################
 # PROFILE — Set favorite activities (replace list)
 ############################################################
@@ -259,6 +264,12 @@ Authorization: Bearer ***REMOVED-JWT***
     "friendly_gathering"
   ]
 }
+### Get favorite activities
+GET http://localhost:3004/profile/favorites
+Content-Type: application/json
+Authorization: Bearer ***REMOVED-JWT***
+
+
 
 ############################################################
 # PROFILE — Clear favorites
