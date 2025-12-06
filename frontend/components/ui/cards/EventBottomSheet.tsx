@@ -186,7 +186,7 @@ export default function EventBottomSheet({
           <button
             type="button"
             onClick={handleTitleClick}
-            className="mb-2 text-base font-semibold text-gray-900 hover:underline text-right w-full"
+            className="inline-block text-base font-semibold text-gray-900 hover:underline"
           >
             {title}
           </button>

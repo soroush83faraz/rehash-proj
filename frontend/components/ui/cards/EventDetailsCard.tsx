@@ -2,10 +2,11 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Avatar } from "@heroui/react";
 
 import RehashButton from "@/components/ui/buttons/RehashButton";
+import RehashBackButton from "@/components/ui/navigation/RehashBackButton";
 import { showRehashToast } from "@/components/ui/feedback/rehashToast";
 import RehashText from "@/components/ui/typography/RehashText";
 import RehashTitle from "@/components/ui/typography/RehashTitle";
@@ -30,7 +31,15 @@ export type EventDetailsCardProps = {
   longitude?: number;
   members: Member[];
   initialIsMember: boolean;
+
+  /** shown if fetch failed etc. */
   errorMessage?: string;
+
+  /** whether the current user is the host of this event */
+  isHost?: boolean;
+
+  /** optional close handler – e.g. from a bottom sheet or overlay */
+  onClose?: () => void;
 };
 
 export default function EventDetailsCard({
@@ -47,13 +56,27 @@ export default function EventDetailsCard({
   members,
   initialIsMember,
   errorMessage,
+  isHost = false,
+  onClose,
 }: EventDetailsCardProps) {
   const [isMember, setIsMember] = useState(initialIsMember);
   const [isJoining, setIsJoining] = useState(false);
 
+  // local state for members so we can update UI when we remove someone
+  const [localMembers, setLocalMembers] = useState<Member[]>(members);
+  const [localMembersCount, setLocalMembersCount] =
+    useState<number>(membersCount);
+  const [removingMemberId, setRemovingMemberId] = useState<string | null>(null);
+
+  // keep local state in sync if props change
+  useEffect(() => {
+    setLocalMembers(members);
+    setLocalMembersCount(membersCount);
+  }, [members, membersCount]);
+
   const isFull = useMemo(
-    () => capacity > 0 && membersCount >= capacity,
-    [capacity, membersCount]
+    () => capacity > 0 && localMembersCount >= capacity,
+    [capacity, localMembersCount]
   );
 
   const mapsUrl = useMemo(() => {
@@ -90,6 +113,9 @@ export default function EventDetailsCard({
 
       if (res.ok) {
         setIsMember(true);
+        // increase count in UI as well
+        setLocalMembersCount((prev) => prev + 1);
+
         showRehashToast({
           message: "با موفقیت به فعالیت پیوستید.",
           type: "success",
@@ -119,33 +145,74 @@ export default function EventDetailsCard({
     }
   }
 
+  async function handleRemoveMember(memberId: string) {
+    if (!isHost) return;
+
+    try {
+      setRemovingMemberId(memberId);
+
+      // ⚠️ Adjust this URL/method to match your actual backend spec
+      const res = await apiFetch(`/events/${id}/members/${memberId}`, {
+        method: "DELETE",
+      });
+
+      if (res.ok) {
+        setLocalMembers((prev) => prev.filter((m) => m.id !== memberId));
+        setLocalMembersCount((prev) => Math.max(0, prev - 1));
+
+        showRehashToast({
+          message: "کاربر از رویداد حذف شد.",
+          type: "success",
+        });
+      } else {
+        showRehashToast({
+          message: "حذف کاربر از رویداد با خطا مواجه شد.",
+          type: "error",
+        });
+      }
+    } catch (error) {
+      showRehashToast({
+        message: "ارتباط با سرور برقرار نشد.",
+        type: "error",
+      });
+    } finally {
+      setRemovingMemberId(null);
+    }
+  }
+
   // ---------- error state ----------
   if (errorMessage) {
     return (
-      <div className="mx-auto max-w-md rounded-2xl bg-white p-4 shadow-md">
-        <RehashText className="text-center text-sm font-medium text-red-600">
-          {errorMessage}
-        </RehashText>
+      <div className="flex h-full w-full items-center justify-center bg-white">
+        <div className="max-w-md rounded-2xl bg-white p-4 shadow-md">
+          <RehashText className="text-center text-sm font-medium text-red-600">
+            {errorMessage}
+          </RehashText>
+        </div>
       </div>
     );
   }
 
-  // ---------- main card ----------
+  // ---------- main full-screen card ----------
   return (
     <div
       className="
-        mx-auto
-        max-w-md
-        rounded-2xl
+        h-full
+        w-full
         bg-white
-        shadow-md
-        overflow-y-auto
-        max-h-[80vh]
-        relative
+        flex
+        flex-col
       "
     >
-      {/* Scrollable content (extra bottom padding so last items aren’t hidden behind the sticky button) */}
-      <div className="px-4 pt-4 pb-24">
+      {/* Scrollable content */}
+      <div className="flex-1 overflow-y-auto px-4 pt-4 pb-4">
+        {/* back button (optional) */}
+        {onClose && (
+          <div className="mb-2">
+            <RehashBackButton onClick={onClose} />
+          </div>
+        )}
+
         {/* نام فعالیت */}
         <RehashTitle className="mb-2 text-lg font-bold text-gray-900">
           {name}
@@ -163,7 +230,7 @@ export default function EventDetailsCard({
           </RehashText>
           <RehashText>
             <span className="font-semibold">ظرفیت: </span>
-            {membersCount} / {capacity}
+            {localMembersCount} / {capacity}
           </RehashText>
           <RehashText>
             <span className="font-semibold">مکان: </span>
@@ -210,52 +277,63 @@ export default function EventDetailsCard({
         <div className="mb-4">
           <div className="mb-2 flex items-center justify-between">
             <RehashText className="text-sm font-semibold text-gray-900">
-              اعضا ({membersCount})
+              اعضا ({localMembersCount})
             </RehashText>
           </div>
 
-          {members.length === 0 ? (
+          {localMembers.length === 0 ? (
             <RehashText className="text-xs text-gray-500">
               هنوز عضوی ثبت نشده است.
             </RehashText>
           ) : (
             <div className="flex gap-3 overflow-x-auto py-1">
-              {members.map((member) => (
-                <Link
+              {localMembers.map((member) => (
+                <div
                   key={member.id}
-                  href={`/users/${member.id}`}
-                  className="flex flex-col items-center text-center text-[10px] text-gray-700"
+                  className="flex flex-col items-center text-center text-[10px] text-gray-700 relative"
                 >
-                  <Avatar
-                    src={member.avatarUrl}
-                    name={member.name}
-                    className="mb-1 h-10 w-10 text-[10px]"
-                    radius="full"
-                  />
-                  <RehashText className="max-w-[64px] truncate">
-                    {member.name}
-                  </RehashText>
-                </Link>
+                  <Link
+                    href={`/users/${member.id}`}
+                    className="flex flex-col items-center"
+                  >
+                    <Avatar
+                      src={member.avatarUrl}
+                      name={member.name}
+                      className="mb-1 h-10 w-10 text-[10px]"
+                      radius="full"
+                    />
+                    <RehashText className="max-w-[64px] truncate">
+                      {member.name}
+                    </RehashText>
+                  </Link>
+
+                  {/* host-only remove button */}
+                  {isHost && (
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveMember(member.id)}
+                      disabled={removingMemberId === member.id}
+                      className="mt-1 text-[10px] text-red-500 hover:text-red-600 disabled:opacity-50"
+                    >
+                      حذف
+                    </button>
+                  )}
+                </div>
               ))}
             </div>
           )}
         </div>
       </div>
 
-      {/* sticky bottom button inside the card */}
+      {/* fixed bottom bar */}
       <div
         className="
-          sticky
-          bottom-0
-          left-0
-          right-0
           px-4
           pb-4
           pt-2
           bg-white
           border-t
           border-gray-100
-          z-10
         "
       >
         {isMember ? (
