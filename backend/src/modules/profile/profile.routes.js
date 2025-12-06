@@ -13,6 +13,6 @@ router.get('/',requireAuth,getUserProfile)
 router.put('/',requireAuth,updateUserProfile)
 
 router.post('/favorites', requireAuth, setFavoriteActivities)
-router.get('favorites', requireAuth, getFavoriteActivities)
+router.get('/favorites', requireAuth, getFavoriteActivities)
 
 module.exports = router

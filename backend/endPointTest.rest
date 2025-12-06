@@ -246,18 +246,27 @@ Content-Type: application/json
 # Authorization: Bearer {{access_token}}
 # Content-Type: application/json
 
-# {
-#   "activityIds": ["running", "hiking", "football"]
-# }
+############################################################
+# PROFILE — Set favorite activities (replace list)
+############################################################
+POST http://localhost:3004/profile/favorites
+Content-Type: application/json
+Authorization: Bearer ***REMOVED-JWT***
 
-# ############################################################
-# # PROFILE — Clear favorites
-# ############################################################
-# POST http://localhost:3004/profile/favorites
-# Authorization: Bearer {{access_token}}
-# Content-Type: application/json
+{
+  "activityIds": [
+    "cycling",
+    "friendly_gathering"
+  ]
+}
 
-# {
-#   "activityIds": []
-# }
+############################################################
+# PROFILE — Clear favorites
+############################################################
+POST http://localhost:3004/profile/favorites
+Content-Type: application/json
+Authorization: Bearer ***REMOVED-JWT***
 
+{
+  "activityIds": []
+}
