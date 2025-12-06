@@ -48,6 +48,8 @@ const Login = () => {
       return;
     }
     setAuth(json.accessToken, json.user);
+    // console.log("setAuth", json.accessToken, json.user);
+    // console.log("useAuthStore", useAuthStore.getState());
     showRehashToast({
       message: "ورود موفق",
       type: "success",

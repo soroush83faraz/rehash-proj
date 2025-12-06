@@ -35,7 +35,7 @@ export async function apiFetch(
   options: RequestInit = {},
 ): Promise<Response> {
   const token = useAuthStore.getState().accessToken;
-
+  console.log("api sent token", token)
   let res = await fetch(`${API_BASE_URL}${path}`, {
     ...options,
     credentials: "include", // برای کوکی‌ها
