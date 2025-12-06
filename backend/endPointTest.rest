@@ -16,7 +16,7 @@ POST http://localhost:3004/auth/pending-register
 Content-Type: application/json
 
 {
-  "identifier": "09116594012",
+  "identifier": "saeedgeshani2@gmail.com",
   "password": "password"
 }
 
@@ -28,7 +28,7 @@ POST http://localhost:3004/auth/pending-delete
 Content-Type: application/json
 
 {
-  "pendingUserId": "53336274-e862-4b0a-8c79-16e0a9d43644"
+  "pendingUserId": "d710a159-09b7-4343-b377-712b102ba68f"
 }
 
 
@@ -39,7 +39,7 @@ POST http://localhost:3004/auth/register/send-code
 Content-Type: application/json
 
 {
-  "pendingUserId": "14c20556-14a5-4adf-ac14-3453dc364625"
+  "pendingUserId": "d710a159-09b7-4343-b377-712b102ba68f"
 }
 
 
@@ -50,7 +50,7 @@ POST http://localhost:3004/auth/register/verify-code
 Content-Type: application/json
 
 {
-  "pendingUserId": "14c20556-14a5-4adf-ac14-3453dc364625",
+  "pendingUserId": "d710a159-09b7-4343-b377-712b102ba68f",
   "code": "4068"
 }
 
@@ -62,7 +62,7 @@ POST http://localhost:3004/auth/login
 Content-Type: application/json
 
 {
-  "identifier": "fcd1be8174b3@test.com",
+  "identifier": "b2c2d58f7141@test.com",
   "password": "password"
 }
 
@@ -184,7 +184,7 @@ Content-Type: application/json
 }
 
 ### Fetch event details
-GET http://localhost:3004/events/de5fe122-2d23-4d8c-95dc-4c9a2d2ce8e7
+GET http://localhost:3004/events/70aeb41c-bf17-422f-9a1e-97dd285819a2
 Authorization: Bearer ***REMOVED-JWT***
 
 ### join event
@@ -202,5 +202,62 @@ Content-Type: application/json
     "lat": 35.72,
     "long": 51.40,
     "dist": 20000
+  },
+  "filter": {
+    "dateFrom": "2027-01-01 00:00:00"
   }
 }
+
+###
+PUT http://localhost:3004/events/70aeb41c-bf17-422f-9a1e-97dd285819a2
+Authorization: Bearer ***REMOVED-JWT***
+Content-Type: application/json
+
+{
+  "name": "مسابقه پینگ پونگ",
+  "description": "توضیحات جدید تستی",
+  "activityId": "mafia",
+  "latitude": 35.715,
+  "longitude": 51.41,
+  "startTime": "2027-01-01 12:00:00",
+  "maxParticipants": 3
+}
+
+
+#####################################################
+### ACTIVITIES - Get all activities
+#####################################################
+GET http://localhost:3004/activities/get-all-activities
+Content-Type: application/json
+
+
+
+
+# ############################################################
+# # PROFILE — Get favorite activities
+# ############################################################
+# GET http://localhost:3004/profile/favorites
+# Authorization: Bearer {{access_token}}
+
+# ############################################################
+# # PROFILE — Set favorite activities (replace list)
+# ############################################################
+# POST http://localhost:3004/profile/favorites
+# Authorization: Bearer {{access_token}}
+# Content-Type: application/json
+
+# {
+#   "activityIds": ["running", "hiking", "football"]
+# }
+
+# ############################################################
+# # PROFILE — Clear favorites
+# ############################################################
+# POST http://localhost:3004/profile/favorites
+# Authorization: Bearer {{access_token}}
+# Content-Type: application/json
+
+# {
+#   "activityIds": []
+# }
+

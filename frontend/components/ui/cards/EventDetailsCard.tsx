@@ -1,3 +1,4 @@
+// src/components/ui/cards/EventDetailsCard.tsx
 "use client";
 
 import Link from "next/link";
@@ -8,6 +9,7 @@ import RehashButton from "@/components/ui/buttons/RehashButton";
 import { showRehashToast } from "@/components/ui/feedback/rehashToast";
 import RehashText from "@/components/ui/typography/RehashText";
 import RehashTitle from "@/components/ui/typography/RehashTitle";
+import { apiFetch } from "@/lib/api";
 
 type Member = {
   id: string;
@@ -15,7 +17,7 @@ type Member = {
   avatarUrl?: string;
 };
 
-type EventDetailsCardProps = {
+export type EventDetailsCardProps = {
   id: string;
   name: string;
   description: string;
@@ -81,8 +83,9 @@ export default function EventDetailsCard({
     try {
       setIsJoining(true);
 
-      const res = await fetch(`/api/activities/${id}/join`, {
+      const res = await apiFetch(`/events/${id}/join`, {
         method: "POST",
+        body: JSON.stringify({}), // or omit if backend doesn't need body
       });
 
       if (res.ok) {
@@ -256,7 +259,7 @@ export default function EventDetailsCard({
         "
       >
         {isMember ? (
-          <Link href={`/activities/${id}/chat`} className="block">
+          <Link href={`/events/${id}/chat`} className="block">
             <RehashButton
               text="ورود به چت"
               customColor="green"

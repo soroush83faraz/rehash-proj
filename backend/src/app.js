@@ -6,7 +6,7 @@ const cookieParser = require('cookie-parser');
 const profileRoute = require('./modules/profile/profile.routes.js');
 const userRoute = require('./modules/user/user.routes.js');
 const eventRoute = require('./modules/event/event.routes.js');
-
+const activityRoute = require('./modules/activity/activity.routes.js')
 const app = express();
 
 // -------------------------------------------------------
@@ -41,6 +41,7 @@ app.use('/auth', authRoute);
 app.use('/profile', profileRoute);
 app.use('/user', userRoute);
 app.use('/events', eventRoute);
+app.use('/activities', activityRoute);
 
 
 // -------------------------------------------------------
