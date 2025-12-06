@@ -173,8 +173,6 @@ module.exports.getEvent = async (eventId, userId) => {
 
         activity:event.activity.id,
 
-        host: event.host.id,
-
         location: {
             latitude,
             longitude
@@ -183,6 +181,7 @@ module.exports.getEvent = async (eventId, userId) => {
         members: event.members,
 
         chatId: event.chat?.id || null,
+        isHost: event.host.id == userId,
         isMember: Boolean(membership)
     };
 };
@@ -324,7 +323,7 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
       a.id AS "activityId",
 
       -- Is this user the host?
-      (e."hostId" = '${userId}') AS "is_host",
+      (e."hostId" = '${userId}') AS "isHost",
 
       -- Count participants
       (
@@ -379,7 +378,7 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
      },
 
      activity: r.activityId,
-     is_host: r.is_host,
+     isHost: r.isHost,
      isMember: r.isMember
    };
   });
