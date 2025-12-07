@@ -90,8 +90,7 @@ module.exports.getEvent = async (eventId, userId) => {
     // 1) Fetch event + host + activity + chat
     const event = await prisma.event.findFirst({
       where: {
-        id: eventId,
-        deletedAt: null
+        id: eventId
       },
       include: {
         activity: {
@@ -110,11 +109,15 @@ module.exports.getEvent = async (eventId, userId) => {
           }
         },
         members: {
+          where:{
+            role:{
+            not:"REMOVED"
+          }},
             select: {
+                id: true,
                 role: true,
                 user: {
                     select: {
-                      id: true,
                       profile: {
                         select: {
                           firstName: true,
@@ -129,6 +132,7 @@ module.exports.getEvent = async (eventId, userId) => {
     }
     });
 
+    console.log("DEBUG EVENT:", event);
 
     if (!event) {
         throw {
@@ -154,13 +158,31 @@ module.exports.getEvent = async (eventId, userId) => {
 
     // 3) Participant count
     const participantCount = await prisma.eventMember.count({
-        where: { eventId }
+        where: { 
+          eventId,
+          role : {not : "REMOVED"}
+         }
     });
 
-    // 4) Check membership
+    // 4) Check membership using findUnique + manual REMOVED filter
     const membership = await prisma.eventMember.findUnique({
-        where: { eventId_userId: { eventId, userId } }
+        where: {
+          eventId_userId: {
+          eventId,
+          userId,
+            },
+          },
     });
+
+    // 5) flatten the members
+    const members = event.members.map(m => ({
+      id: m.id,
+      role: m.role,
+      profile: m.user.profile   // <-- flatten user.profile
+    }));
+
+    // If membership exists but is REMOVED, treat it as "no active membership"
+    const activeMembership = membership && membership.role !== 'REMOVED' ? membership : null;
 
     return {
         id: event.id,
@@ -173,17 +195,16 @@ module.exports.getEvent = async (eventId, userId) => {
 
         activity:event.activity.id,
 
-        host: event.host.id,
-
         location: {
             latitude,
             longitude
         },
 
-        members: event.members,
+        members,
 
         chatId: event.chat?.id || null,
-        isMember: Boolean(membership)
+        isHost: event.host.id == userId,
+        isMember: Boolean(activeMembership)
     };
 };
 
@@ -324,7 +345,7 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
       a.id AS "activityId",
 
       -- Is this user the host?
-      (e."hostId" = '${userId}') AS "is_host",
+      (e."hostId" = '${userId}') AS "isHost",
 
       -- Count participants
       (
@@ -379,7 +400,7 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
      },
 
      activity: r.activityId,
-     is_host: r.is_host,
+     isHost: r.isHost,
      isMember: r.isMember
    };
   });
@@ -407,11 +428,14 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
 module.exports.joinEvent = async (eventId, userId) => {
   // 1. Ensure event exists
   const event = await prisma.event.findFirst({
-    where: { id: eventId, deletedAt: null },
+  where: { id: eventId, deletedAt: null },
     include: {
-      members: true
+      members: {
+        where: { role: { not: "REMOVED" } }
+      }
     }
   });
+
 
   if (!event) {
     throw {
@@ -447,7 +471,18 @@ module.exports.joinEvent = async (eventId, userId) => {
     }
   });
 
+  console.log(existing)
+
   if (existing) {
+
+    if (existing.role === "REMOVED") {
+      throw {
+        status: 403,
+        code: "REMOVED_FROM_EVENT",
+        message: "شما از این رویداد حذف شده‌اید و نمی‌توانید دوباره عضو شوید"
+      };
+    }
+
     throw {
       status: 400,
       code: "ALREADY_JOINED",
@@ -467,9 +502,7 @@ module.exports.joinEvent = async (eventId, userId) => {
 
   return {
     joined: true,
-    eventId,
-    userId,
-    role: "PARTICIPANT",
+    id: member.id,
     participantCount: participantCount + 1
   };
 };
