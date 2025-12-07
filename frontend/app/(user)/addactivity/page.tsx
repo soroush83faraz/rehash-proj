@@ -1,7 +1,8 @@
+// app/(whatever)/AddActivityPage.tsx
 "use client";
 
 import { useState } from "react";
-import { apiFetch } from "@/lib/api"; // 👈 اضافه شد
+import { apiFetch } from "@/lib/api";
 import { showRehashToast } from "@/components/ui/feedback/rehashToast";
 import AddActivityHeader from "./components/AddActivityHeader";
 import CategoryField from "./components/CategoryField";
@@ -63,7 +64,11 @@ export default function AddActivityPage() {
     if (!form.name.trim()) e.name = "نام فعالیت را وارد کن";
     if (!form.startTime) e.startTime = "زمان شروع الزامی است";
 
-    if (!form.capacity || Number.isNaN(Number(form.capacity)) || Number(form.capacity) <= 0) {
+    if (
+      !form.capacity ||
+      Number.isNaN(Number(form.capacity)) ||
+      Number(form.capacity) <= 0
+    ) {
       e.capacity = "ظرفیت عددی معتبر وارد کن";
     }
 
@@ -73,18 +78,6 @@ export default function AddActivityPage() {
 
     setErrors(e);
     return Object.keys(e).length === 0;
-  };
-
-  // -----------------------------
-  // Location Mapping (fake)
-  // -----------------------------
-  const handleMapClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const lat = 35.7 + Math.random() * 0.01;
-    const lng = 51.4 + Math.random() * 0.01;
-
-    setForm((prev) => ({ ...prev, lat, lng }));
-    setErrors((prev) => ({ ...prev, location: undefined }));
   };
 
   // -----------------------------
@@ -102,9 +95,8 @@ export default function AddActivityPage() {
     setIsSubmitting(true);
 
     try {
-      // اگر بک‌اندت ساختار خاصی می‌خواهد، اینجا مپ کن
       const payload = {
-        category: form.category,           // "sports" | "fun" | "intellectual"
+        category: form.category,
         subcategory: form.subcategory,
         name: form.name,
         description: form.description || undefined,
@@ -122,7 +114,6 @@ export default function AddActivityPage() {
       });
 
       if (!res.ok) {
-        // تلاش برای خوندن پیام خطای بک
         let errorMessage = "خطا در ثبت فعالیت. دوباره تلاش کن.";
 
         try {
@@ -131,7 +122,7 @@ export default function AddActivityPage() {
             errorMessage = data.message;
           }
         } catch {
-          // اگر json نبود، همون پیام پیش‌فرض
+          // ignore
         }
 
         showRehashToast({
@@ -141,16 +132,11 @@ export default function AddActivityPage() {
         return;
       }
 
-      // اگر خواستی response رو استفاده کنی:
-      // const data = await res.json();
-      // console.log("Created activity:", data);
-
       showRehashToast({
         type: "success",
         message: "فعالیت با موفقیت ثبت شد",
       });
 
-      // Reset form فقط بعد از موفقیت
       setForm({
         category: "",
         subcategory: "",
@@ -187,7 +173,7 @@ export default function AddActivityPage() {
             setForm((p) => ({
               ...p,
               category: v,
-              subcategory: "", // وقتی دسته عوض می‌شود، زیرنوع پاک می‌شود
+              subcategory: "",
             }))
           }
         />
@@ -225,7 +211,10 @@ export default function AddActivityPage() {
           lat={form.lat}
           lng={form.lng}
           error={errors.location}
-          onClick={handleMapClick}
+          onLocationChange={(lat, lng) => {
+            setForm((prev) => ({ ...prev, lat, lng }));
+            setErrors((prev) => ({ ...prev, location: undefined }));
+          }}
         />
       </div>
 
