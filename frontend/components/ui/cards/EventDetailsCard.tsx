@@ -12,7 +12,7 @@ import RehashText from "@/components/ui/typography/RehashText";
 import RehashTitle from "@/components/ui/typography/RehashTitle";
 import { apiFetch } from "@/lib/api";
 
-type Member = {
+export type Member = {
   id: string;
   name: string;
   avatarUrl?: string;
