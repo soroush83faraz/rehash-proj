@@ -500,10 +500,8 @@ Adds the authenticated user to an event as a `"PARTICIPANT"`.
 ```json
 {
   "joined": true,
-  "eventId": "uuid",
-  "userId": "uuid",
-  "role": "PARTICIPANT",
-  "participantCount": 6
+  "id": "uuid",
+  "participantCount": "int"
 }
 ```
 
@@ -612,7 +610,7 @@ If both `activity` (list of IDs) and `type` are provided in the filter, the cond
 *   Internal server errors (500).
 
 ------------------------------------------------------------------------
-## PUT /event/:id
+## PATCH /event/:id
 
 Updates an existing event.  
 Only the event **host** is authorized to perform updates.  
@@ -701,5 +699,162 @@ Authentication is required.
 
 * **Internal server errors (500)**  
   Database or PostGIS update failures.
+
+------------------------------------------------------------------------
+------------------------------------------------------------------------
+
+## POST /events/:id/join
+
+Adds the authenticated user as a participant of the event.
+
+The event must:
+
+- exist
+- not have started
+- have available capacity (ignoring removed members)
+- not already contain an active membership for the user
+
+Authentication is required.
+
+### Body
+
+```json
+{}
+```
+
+### Logic & Behavior
+
+**Event checks:**
+*   If event does not exist → **EVENT_NOT_FOUND**
+*   If start time has passed → **EVENT_STARTED**
+
+**Capacity check:**
+*   Only active members (`role != "REMOVED"`) count.
+*   If capacity is reached → **EVENT_FULL**
+
+**Membership check:**
+*   If a membership record exists with `role = "REMOVED"` → **REMOVED_FROM_EVENT**
+*   If a membership record exists with any other role → **ALREADY_JOINED**
+
+**Success:**
+Creates a new `EventMember` row with `role = "PARTICIPANT"`.
+
+### Success Response
+
+```json
+{
+  "joined": true,
+  "id": "event-member-id",
+  "participantCount": 5
+}
+```
+
+### Possible Errors
+
+*   **EVENT_NOT_FOUND**
+*   **EVENT_STARTED**
+*   **EVENT_FULL**
+*   **ALREADY_JOINED**
+*   **REMOVED_FROM_EVENT**
+*   **500** – Internal server errors
+
+------------------------------------------------------------------------
+
+## PATCH /events/:id/remove
+
+Removes a member from an event by membership row ID (`EventMember.id`).  
+Only the event host may perform this operation.
+
+Removal is soft: the membership row is updated with `role = "REMOVED"`.
+
+Authentication is required.
+
+### Body
+
+```json
+{
+  "memberId": "event-member-row-id"
+}
+```
+
+### Logic & Behavior
+
+**Host check:**
+*   If the authenticated user is not the host → **NOT_HOST**
+
+**Membership validation:**
+*   If the membership row is not found → **MEMBER_NOT_FOUND**
+*   If the membership does not belong to this event → **WRONG_EVENT**
+*   Host cannot remove themselves → **SELF_REMOVING**
+
+**Soft removal:**
+Sets the member's `role = "REMOVED"`.
+
+### Success Response
+
+```json
+{
+  "message": "کاربر با موفقیت حذف شد"
+}
+```
+
+### Possible Errors
+
+*   **EVENT_NOT_FOUND**
+*   **NOT_HOST**
+*   **MEMBER_NOT_FOUND**
+*   **WRONG_EVENT**
+*   **SELF_REMOVING**
+*   **500** – Internal server errors
+
+------------------------------------------------------------------------
+
+## PATCH /events/:id/allow
+
+Allows a previously removed member to rejoin the event.  
+This is a host-only action.
+
+This endpoint deletes the membership row if its role is `"REMOVED"`.  
+After deletion, the user may call `/events/:id/join` to join normally.
+
+Authentication is required.
+
+### Body
+
+```json
+{
+  "memberId": "event-member-row-id"
+}
+```
+
+### Logic & Behavior
+
+**Host check:**
+*   If not the host → **NOT_HOST**
+
+**Membership validation:**
+*   If the row is not found → **MEMBER_NOT_FOUND**
+*   If the membership belongs to a different event → **WRONG_EVENT**
+*   If the row is not in the `REMOVED` state → **MEMBER_NOT_REMOVED**
+
+**Allow rejoin:**
+Deletes the `EventMember` row, clearing the removed state.
+
+### Success Response
+
+```json
+{
+  "message": "کاربر از لیست حذف‌شده‌ها خارج شد و می‌تواند دوباره به رویداد بپیوندد"
+}
+```
+
+### Possible Errors
+
+*   **EVENT_NOT_FOUND**
+*   **NOT_HOST**
+*   **MEMBER_NOT_FOUND**
+*   **WRONG_EVENT**
+*   **MEMBER_NOT_REMOVED**
+*   **500** – Internal server errors
 
 ------------------------------------------------------------------------
