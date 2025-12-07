@@ -180,6 +180,7 @@ export default function Signup() {
     setPendingUserId("");
 
     setAuth(json.accessToken, json.user);
+    console.log("setAuth", json.accessToken, json.user);
     showRehashToast({
       message: "ثبت نام با موفقیت انجام شد",
       type: "success",

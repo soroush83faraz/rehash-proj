@@ -118,7 +118,7 @@ module.exports.getFavoriteActivities = async (userId) => {
     }
   }
 
-  const favoriteActivities = await prisma.favoriteActivities.findMany({
+  const favorites = await prisma.favoriteActivity.findMany({
     where: {profileId : profile.id},
     include:{
       activity:{

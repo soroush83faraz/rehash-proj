@@ -16,7 +16,7 @@ POST http://localhost:3004/auth/pending-register
 Content-Type: application/json
 
 {
-  "identifier": "saeedgeshani2@gmail.com",
+  "identifier": "saleh@gmail.com",
   "password": "password"
 }
 
@@ -28,7 +28,7 @@ POST http://localhost:3004/auth/pending-delete
 Content-Type: application/json
 
 {
-  "pendingUserId": "d710a159-09b7-4343-b377-712b102ba68f"
+  "pendingUserId": "536a6511-3617-46e5-ad75-de70b8be11f4"
 }
 
 
@@ -39,7 +39,7 @@ POST http://localhost:3004/auth/register/send-code
 Content-Type: application/json
 
 {
-  "pendingUserId": "d710a159-09b7-4343-b377-712b102ba68f"
+  "pendingUserId": "5b5051e0-0612-4008-9809-6f91d2fd0f6e"
 }
 
 
@@ -50,8 +50,8 @@ POST http://localhost:3004/auth/register/verify-code
 Content-Type: application/json
 
 {
-  "pendingUserId": "d710a159-09b7-4343-b377-712b102ba68f",
-  "code": "4068"
+  "pendingUserId": "5b5051e0-0612-4008-9809-6f91d2fd0f6e",
+  "code": "3480"
 }
 
 
@@ -184,12 +184,30 @@ Content-Type: application/json
 }
 
 ### Fetch event details
-GET http://localhost:3004/events/de5fe122-2d23-4d8c-95dc-4c9a2d2ce8e7
+GET http://localhost:3004/events/6d427b1c-9a3a-4e19-8cc9-4bbcb1008ab1
 Authorization: Bearer ***REMOVED-JWT***
 
 ### join event
-POST http://localhost:3004/events/de5fe122-2d23-4d8c-95dc-4c9a2d2ce8e7/join
+POST http://localhost:3004/events/6d427b1c-9a3a-4e19-8cc9-4bbcb1008ab1/join
 Authorization: Bearer ***REMOVED-JWT***
+
+### Remove member
+PATCH http://localhost:3004/events/6d427b1c-9a3a-4e19-8cc9-4bbcb1008ab1/remove
+Authorization: Bearer ***REMOVED-JWT***
+Content-Type: application/json
+
+{
+  "memberId": "295c59e2-17e5-421b-8894-97330b3227b3"
+}
+### Allow rejoin
+PATCH http://localhost:3004/events/6d427b1c-9a3a-4e19-8cc9-4bbcb1008ab1/allow
+Authorization: Bearer ***REMOVED-JWT***
+Content-Type: application/json
+
+{
+  "memberId": "295c59e2-17e5-421b-8894-97330b3227b3"
+}
+
 
 
 ### Basic geo search (required)
@@ -204,37 +222,57 @@ Content-Type: application/json
     "dist": 20000
   }
 }
+
+###
+PATCH  http://localhost:3004/events/70aeb41c-bf17-422f-9a1e-97dd285819a2
+Authorization: Bearer ***REMOVED-JWT***
+Content-Type: application/json
+
+{
+  "name": "مسابقه پینگ پونگ",
+  "description": "توضیحات جدید تستی",
+  "activityId": "mafia",
+  "latitude": 35.715,
+  "longitude": 51.41,
+  "startTime": "2027-01-01 12:00:00",
+  "maxParticipants": 3
+}
+
+
 #####################################################
 ### ACTIVITIES - Get all activities
 #####################################################
 GET http://localhost:3004/activities/get-all-activities
 Content-Type: application/json
 
-# ############################################################
-# # PROFILE — Get favorite activities
-# ############################################################
-# GET http://localhost:3004/profile/favorites
-# Authorization: Bearer {{access_token}}
 
-# ############################################################
-# # PROFILE — Set favorite activities (replace list)
-# ############################################################
-# POST http://localhost:3004/profile/favorites
-# Authorization: Bearer {{access_token}}
-# Content-Type: application/json
+############################################################
+# PROFILE — Set favorite activities (replace list)
+############################################################
+POST http://localhost:3004/profile/favorites
+Content-Type: application/json
+Authorization: Bearer ***REMOVED-JWT***
 
-# {
-#   "activityIds": ["running", "hiking", "football"]
-# }
+{
+  "activityIds": [
+    "cycling",
+    "friendly_gathering"
+  ]
+}
+### Get favorite activities
+GET http://localhost:3004/profile/favorites
+Content-Type: application/json
+Authorization: Bearer ***REMOVED-JWT***
 
-# ############################################################
-# # PROFILE — Clear favorites
-# ############################################################
-# POST http://localhost:3004/profile/favorites
-# Authorization: Bearer {{access_token}}
-# Content-Type: application/json
 
-# {
-#   "activityIds": []
-# }
 
+############################################################
+# PROFILE — Clear favorites
+############################################################
+POST http://localhost:3004/profile/favorites
+Content-Type: application/json
+Authorization: Bearer ***REMOVED-JWT***
+
+{
+  "activityIds": []
+}
