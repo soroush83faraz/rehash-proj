@@ -90,8 +90,7 @@ module.exports.getEvent = async (eventId, userId) => {
     // 1) Fetch event + host + activity + chat
     const event = await prisma.event.findFirst({
       where: {
-        id: eventId,
-        deletedAt: null
+        id: eventId
       },
       include: {
         activity: {
@@ -110,11 +109,15 @@ module.exports.getEvent = async (eventId, userId) => {
           }
         },
         members: {
+          where:{
+            role:{
+            not:"REMOVED"
+          }},
             select: {
+                id: true,
                 role: true,
                 user: {
                     select: {
-                      id: true,
                       profile: {
                         select: {
                           firstName: true,
@@ -129,6 +132,7 @@ module.exports.getEvent = async (eventId, userId) => {
     }
     });
 
+    console.log("DEBUG EVENT:", event);
 
     if (!event) {
         throw {
@@ -154,13 +158,31 @@ module.exports.getEvent = async (eventId, userId) => {
 
     // 3) Participant count
     const participantCount = await prisma.eventMember.count({
-        where: { eventId }
+        where: { 
+          eventId,
+          role : {not : "REMOVED"}
+         }
     });
 
-    // 4) Check membership
+    // 4) Check membership using findUnique + manual REMOVED filter
     const membership = await prisma.eventMember.findUnique({
-        where: { eventId_userId: { eventId, userId } }
+        where: {
+          eventId_userId: {
+          eventId,
+          userId,
+            },
+          },
     });
+
+    // 5) flatten the members
+    const members = event.members.map(m => ({
+      id: m.id,
+      role: m.role,
+      profile: m.user.profile   // <-- flatten user.profile
+    }));
+
+    // If membership exists but is REMOVED, treat it as "no active membership"
+    const activeMembership = membership && membership.role !== 'REMOVED' ? membership : null;
 
     return {
         id: event.id,
@@ -173,17 +195,16 @@ module.exports.getEvent = async (eventId, userId) => {
 
         activity:event.activity.id,
 
-        host: event.host.id,
-
         location: {
             latitude,
             longitude
         },
 
-        members: event.members,
+        members,
 
         chatId: event.chat?.id || null,
-        isMember: Boolean(membership)
+        isHost: event.host.id == userId,
+        isMember: Boolean(activeMembership)
     };
 };
 
@@ -324,7 +345,7 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
       a.id AS "activityId",
 
       -- Is this user the host?
-      (e."hostId" = '${userId}') AS "is_host",
+      (e."hostId" = '${userId}') AS "isHost",
 
       -- Count participants
       (
@@ -355,26 +376,34 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
   // --------------------------------------------
   // Shape output (remove host ID)
   // --------------------------------------------
-  rows = rows.map(r => ({
-    id: r.id,
-    name: r.name,
-    description: r.description,
-    startTime: r.startTime,
+  rows = rows.map(r => {
+   const date = r.startTime instanceof Date
+     ? r.startTime
+     : new Date(r.startTime);
 
-    participantCount: r.participantCount,
-    maxParticipants: r.maxParticipants,
+   // Format as "YYYY-MM-DD HH:mm:ss"
+   const iso = date.toISOString(); // 2027-01-01T12:00:00.000Z
+   const formatted = iso.slice(0, 19).replace("T", " "); // 2027-01-01 12:00:00
 
-    location: {
-      lat: r.latitude,
-      long: r.longitude,
-      distance: r.distance
-    },
+   return {
+     id: r.id,
+     name: r.name,
+     description: r.description,
+     startTime: formatted,                // <-- use formatted string
+     participantCount: r.participantCount,
+     maxParticipants: r.maxParticipants,
 
-    activity: r.activityId,
+     location: {
+       lat: r.latitude,
+       long: r.longitude,
+       distance: r.distance
+     },
 
-    is_host: r.is_host,
-    isMember: r.isMember
-  }));
+     activity: r.activityId,
+     isHost: r.isHost,
+     isMember: r.isMember
+   };
+  });
 
 
   // --------------------------------------------
@@ -399,11 +428,14 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
 module.exports.joinEvent = async (eventId, userId) => {
   // 1. Ensure event exists
   const event = await prisma.event.findFirst({
-    where: { id: eventId, deletedAt: null },
+  where: { id: eventId, deletedAt: null },
     include: {
-      members: true
+      members: {
+        where: { role: { not: "REMOVED" } }
+      }
     }
   });
+
 
   if (!event) {
     throw {
@@ -439,7 +471,18 @@ module.exports.joinEvent = async (eventId, userId) => {
     }
   });
 
+  console.log(existing)
+
   if (existing) {
+
+    if (existing.role === "REMOVED") {
+      throw {
+        status: 403,
+        code: "REMOVED_FROM_EVENT",
+        message: "شما از این رویداد حذف شده‌اید و نمی‌توانید دوباره عضو شوید"
+      };
+    }
+
     throw {
       status: 400,
       code: "ALREADY_JOINED",
@@ -459,9 +502,83 @@ module.exports.joinEvent = async (eventId, userId) => {
 
   return {
     joined: true,
-    eventId,
-    userId,
-    role: "PARTICIPANT",
+    id: member.id,
     participantCount: participantCount + 1
   };
+};
+
+module.exports.updateEvent = async (eventId, userId, data) => {
+  const {
+    activityId,
+    name,
+    description,
+    latitude,
+    longitude,
+    startTime,
+    maxParticipants
+  } = data;
+
+  // 1. Fetch event
+  const event = await prisma.event.findUnique({
+    where: { id: eventId }
+  });
+
+  if (!event) {
+    throw { status: 404, code: "EVENT_NOT_FOUND", message: "رویداد یافت نشد" };
+  }
+
+  // 2. Authorization — only host can edit
+  if (event.hostId !== userId) {
+    throw { status: 403, code: "NOT_HOST", message: "فقط میزبان قادر به ویرایش رویداد است" };
+  }
+
+  // 3. Validate fields ONLY if provided
+  if (maxParticipants !== undefined && maxParticipants <= 0) {
+    throw { status: 400, code: "BAD_CAPACITY", message: "maxParticipants must be > 0." };
+  }
+
+  let start = null;
+  if (startTime !== undefined) {
+    start = new Date(startTime);
+    if (isNaN(start.getTime()) || start < new Date()) {
+      throw { status: 400, code: "INVALID_START", message: "Start time must be in the future." };
+    }
+  }
+
+  // 4. Validate activity if changed
+  if (activityId) {
+    const activity = await prisma.activity.findUnique({ where: { id: activityId } });
+    if (!activity) {
+      throw { status: 404, code: "ACTIVITY_NOT_FOUND", message: "Activity does not exist." };
+    }
+  }
+
+  // 5. Build update data object
+  const updateData = {};
+
+  if (activityId !== undefined) updateData.activityId = activityId;
+  if (name !== undefined) updateData.name = name;
+  if (description !== undefined) updateData.description = description;
+  if (start !== null) updateData.startTime = start;
+  if (maxParticipants !== undefined) updateData.maxParticipants = maxParticipants;
+
+  // 6. Update event (excluding location)
+  await prisma.event.update({
+    where: { id: eventId },
+    data: updateData
+  });
+
+  // 7. Update location if provided
+  if (latitude !== undefined && longitude !== undefined) {
+    await prisma.$executeRawUnsafe(`
+      UPDATE "Event"
+      SET location = extensions.ST_SetSRID(
+        extensions.ST_MakePoint(${longitude}::float, ${latitude}::float),
+        4326
+      )
+      WHERE id = '${eventId}'
+    `);
+  }
+
+  return { message: "رویداد با موفقیت ویرایش شد" };
 };

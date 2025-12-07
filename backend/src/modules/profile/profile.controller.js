@@ -46,7 +46,7 @@ module.exports.setFavoriteActivities = async(req, res, next)=>{
 
   try{
     const userId = req.user.id;
-    const activityIds = req.body;
+    const {activityIds} = req.body;
 
     if (!Array.isArray(activityIds)) {
       return res.status(400).json({
