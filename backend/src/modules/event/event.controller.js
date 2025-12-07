@@ -111,7 +111,7 @@ module.exports.removeMember = async (req, res, next)=>{
 };
 
 
-module.exports.allowRejoinMember = async (req, res, next) => {
+module.exports.allowRejoin = async (req, res, next) => {
   try {
     const eventId = req.params.id;
     const { memberId } = req.body

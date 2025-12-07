@@ -13,6 +13,6 @@ router.post('/:id/join', requireAuth, controller.joinEvent);
 
 // Membership management (host only)
 router.patch('/:id/remove', requireAuth, controller.removeMember);
-router.patch('/:id/allow', requireAuth, controller.allowRejoinMember);
+router.patch('/:id/allow', requireAuth, controller.allowRejoin);
 
 module.exports = router;

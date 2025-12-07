@@ -428,11 +428,14 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
 module.exports.joinEvent = async (eventId, userId) => {
   // 1. Ensure event exists
   const event = await prisma.event.findFirst({
-    where: { id: eventId, deletedAt: null },
+  where: { id: eventId, deletedAt: null },
     include: {
-      members: true
+      members: {
+        where: { role: { not: "REMOVED" } }
+      }
     }
   });
+
 
   if (!event) {
     throw {
@@ -468,13 +471,15 @@ module.exports.joinEvent = async (eventId, userId) => {
     }
   });
 
+  console.log(existing)
+
   if (existing) {
 
     if (existing.role === "REMOVED") {
       throw {
         status: 403,
         code: "REMOVED_FROM_EVENT",
-        message: "شما از این رویداد حذف شده‌اید و نمی‌توانید دوباره عضو شوید."
+        message: "شما از این رویداد حذف شده‌اید و نمی‌توانید دوباره عضو شوید"
       };
     }
 
@@ -497,9 +502,7 @@ module.exports.joinEvent = async (eventId, userId) => {
 
   return {
     joined: true,
-    eventId,
-    userId,
-    role: "PARTICIPANT",
+    id: member.id,
     participantCount: participantCount + 1
   };
 };

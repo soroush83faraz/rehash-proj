@@ -16,7 +16,7 @@ POST http://localhost:3004/auth/pending-register
 Content-Type: application/json
 
 {
-  "identifier": "saeedgeshani2@gmail.com",
+  "identifier": "saleh@gmail.com",
   "password": "password"
 }
 
@@ -28,7 +28,7 @@ POST http://localhost:3004/auth/pending-delete
 Content-Type: application/json
 
 {
-  "pendingUserId": "d710a159-09b7-4343-b377-712b102ba68f"
+  "pendingUserId": "536a6511-3617-46e5-ad75-de70b8be11f4"
 }
 
 
@@ -39,7 +39,7 @@ POST http://localhost:3004/auth/register/send-code
 Content-Type: application/json
 
 {
-  "pendingUserId": "d710a159-09b7-4343-b377-712b102ba68f"
+  "pendingUserId": "5b5051e0-0612-4008-9809-6f91d2fd0f6e"
 }
 
 
@@ -50,8 +50,8 @@ POST http://localhost:3004/auth/register/verify-code
 Content-Type: application/json
 
 {
-  "pendingUserId": "d710a159-09b7-4343-b377-712b102ba68f",
-  "code": "4068"
+  "pendingUserId": "5b5051e0-0612-4008-9809-6f91d2fd0f6e",
+  "code": "3480"
 }
 
 
@@ -62,7 +62,7 @@ POST http://localhost:3004/auth/login
 Content-Type: application/json
 
 {
-  "identifier": "e957730e44ed@test.com",
+  "identifier": "2550627c490b@test.com",
   "password": "password"
 }
 
@@ -188,7 +188,7 @@ GET http://localhost:3004/events/6d427b1c-9a3a-4e19-8cc9-4bbcb1008ab1
 Authorization: Bearer ***REMOVED-JWT***
 
 ### join event
-POST http://localhost:3004/events/f9e1ff87-ad22-42d4-87e7-2d0face365b7/join
+POST http://localhost:3004/events/6d427b1c-9a3a-4e19-8cc9-4bbcb1008ab1/join
 Authorization: Bearer ***REMOVED-JWT***
 
 ### Remove member
@@ -197,15 +197,15 @@ Authorization: Bearer ***REMOVED-JWT***
 Content-Type: application/json
 
 {
-  "memberId": "0b0b3feb-74fa-4bd1-a1ee-3ed36abaf291"
+  "memberId": "295c59e2-17e5-421b-8894-97330b3227b3"
 }
 ### Allow rejoin
-PATCH http://localhost:3004/events/f9e1ff87-ad22-42d4-87e7-2d0face365b7/allow
+PATCH http://localhost:3004/events/6d427b1c-9a3a-4e19-8cc9-4bbcb1008ab1/allow
 Authorization: Bearer ***REMOVED-JWT***
 Content-Type: application/json
 
 {
-  "memberId": "d1290b74-2e7a-4e5a-b5f6-43156e3d30b9"
+  "memberId": "295c59e2-17e5-421b-8894-97330b3227b3"
 }
 
 

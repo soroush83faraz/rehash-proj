@@ -20,14 +20,15 @@ module.exports.removeMember = async (eventId, userId, memberId)=>{
         throw{status : 403, code : 'NOT_HOST', message: 'فقط میزبان قابلیت حذف شرکت کننده ها را دارد'}
     }
 
-    const member = await prisma.eventMember.findUnique({
+    const member = await prisma.eventMember.findFirst({
       where: {
-        id:memberId
+        id:memberId,
+        role : {not:"REMOVED"}
       }
     });
 
     if(!member){
-        throw{status : 404 , code:"MEMBER_NOT_FOUND" , message:"کاربر پیدا نشد"}
+        throw{status : 404 , code:"MEMBER_NOT_FOUND" , message:"کاربر پیدا نشد یا قبلا حذف شده"}
     }
 
     if (member.eventId !== eventId) {
