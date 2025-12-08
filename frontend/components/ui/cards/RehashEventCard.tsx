@@ -1,18 +1,19 @@
+// src/components/ui/cards/RehashEventCard.tsx
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Card, CardBody, CardHeader, Chip } from "@heroui/react";
 
 import RehashButton from "@/components/ui/buttons/RehashButton";
-import { showRehashToast } from "@/components/ui/feedback/rehashToast";
 import RehashText from "@/components/ui/typography/RehashText";
-
 import EventDetailsCard, {
   type EventDetailsCardProps,
 } from "@/components/ui/cards/EventDetailsCard";
 import { apiFetch } from "@/lib/api";
 import { mapEventApiToDetailsProps } from "@/lib/mappers/eventMappers";
 import type { EventDetailsApi } from "@/lib/api/events";
+import { useAuthStore } from "@/store/auth";
+import { showRehashToast } from "@/components/ui/feedback/rehashToast";
 
 // =======================
 // Types & helpers
@@ -25,13 +26,12 @@ export interface Activity {
   name: string;
   category: ActivityCategory;
   subcategory: string;
-  startTime: string; // expected like: "۱۴۰۳/۰۹/۱۵ - ۱۷:۰۰" (date - time)
+  startTime: string; // e.g. "۱۴۰۳/۰۹/۱۵ - ۱۷:۰۰"
   capacity: number;
   memberCount: number;
   lat?: number;
   lng?: number;
   isMember: boolean;
-  isHost?: boolean;
 }
 
 const getCategoryEmoji = (category: ActivityCategory) => {
@@ -58,46 +58,55 @@ const getCategoryLabel = (category: ActivityCategory) => {
   }
 };
 
-const getRoleLabel = (isMember: boolean, isHost?: boolean) => {
-  if (isHost) return "میزبان";
-  if (isMember) return "عضو";
-  return "مهمان";
-};
-
 // =======================
 // Component
 // =======================
 
 export interface RehashEventCardProps {
   activity: Activity;
-
-  /** Optional: if you want the details card to be able to close the sheet */
-  onCloseSheet?: () => void;
+  isActive?: boolean;
 }
 
 const RehashEventCard: React.FC<RehashEventCardProps> = ({
   activity,
-  onCloseSheet,
+  isActive = false,
 }) => {
-  // local state derived from activity
-  const [isJoined, setIsJoined] = useState<boolean>(activity.isMember);
-  const [memberCount, setMemberCount] = useState<number>(activity.memberCount);
+  const { accessToken } = useAuthStore();
+
+  // local activity state (for memberCount updates)
+  const [localActivity, setLocalActivity] = useState<Activity>(activity);
+  const [isMember, setIsMember] = useState<boolean>(activity.isMember);
   const [isJoining, setIsJoining] = useState(false);
 
-  // details-mode state
+  // details state
   const [showDetails, setShowDetails] = useState(false);
   const [details, setDetails] = useState<EventDetailsCardProps | null>(null);
   const [detailsLoading, setDetailsLoading] = useState(false);
   const [detailsError, setDetailsError] = useState<string | null>(null);
 
-  const isFull =
-    typeof activity.capacity === "number" &&
-    activity.capacity > 0 &&
-    memberCount >= activity.capacity;
+  // sync when activity changes (e.g. new event)
+  useEffect(() => {
+    setLocalActivity(activity);
+    setIsMember(activity.isMember);
+  }, [activity]);
 
-  // Handle joining the event
-  async function handleJoinClick() {
-    if (isJoined || isJoining) return;
+  const isFull =
+    localActivity.capacity > 0 &&
+    localActivity.memberCount >= localActivity.capacity;
+
+  const [date, time] = localActivity.startTime.split(" - ");
+
+  // 🔹 join logic
+  const handleJoinClick = async () => {
+    if (isMember || isJoining) return;
+
+    if (!accessToken) {
+      showRehashToast({
+        message: "برای پیوستن به فعالیت باید وارد شوید.",
+        type: "warning",
+      });
+      return;
+    }
 
     if (isFull) {
       showRehashToast({
@@ -110,62 +119,71 @@ const RehashEventCard: React.FC<RehashEventCardProps> = ({
     try {
       setIsJoining(true);
 
-      const res = await apiFetch(`/events/${activity.id}/join`, {
+      const res = await apiFetch(`/events/${localActivity.id}/join`, {
         method: "POST",
-        body: JSON.stringify({}), // omit if backend doesn't need body
+        body: JSON.stringify({}),
       });
 
+      if (res.status === 401) {
+        showRehashToast({
+          message: "جلسه شما منقضی شده است. لطفاً دوباره وارد شوید.",
+          type: "error",
+        });
+        return;
+      }
+
       if (res.ok) {
-        setIsJoined(true);
-        setMemberCount((prev) => prev + 1);
-
-        // اگر قبلاً جزئیات لود شده، کارت جزئیات هم بداند عضو شده‌ایم
-        if (details) {
-          setDetails({
-            ...details,
-            initialIsMember: true,
-          });
-        }
-
+        setIsMember(true);
+        setLocalActivity((prev) => ({
+          ...prev,
+          memberCount: prev.memberCount + 1,
+        }));
         showRehashToast({
           message: "با موفقیت به فعالیت پیوستید.",
           type: "success",
         });
-        return;
-      }
-
-      if (res.status === 409) {
+      } else if (res.status === 409) {
         showRehashToast({
           message: "ظرفیت این فعالیت تکمیل شده است.",
           type: "warning",
         });
-        return;
+      } else {
+        showRehashToast({
+          message: "خطایی در پیوستن به فعالیت رخ داد.",
+          type: "error",
+        });
       }
-
-      showRehashToast({
-        message: "خطایی رخ داد. لطفاً دوباره تلاش کنید.",
-        type: "error",
-      });
     } catch (err) {
       showRehashToast({
-        message: "اتصال به سرور برقرار نشد.",
+        message: "ارتباط با سرور برقرار نشد.",
         type: "error",
       });
     } finally {
       setIsJoining(false);
     }
-  }
+  };
 
-  // Fetch + open details card
-  async function handleOpenDetails() {
+  // 🔹 open details (fetch + show EventDetailsCard)
+  const handleOpenDetails = async () => {
     if (detailsLoading) return;
 
-    setShowDetails(true); // بلافاصله وارد مود جزئیات شو
+    if (!accessToken) {
+      setDetailsError("برای مشاهده جزئیات این فعالیت باید وارد شوید.");
+      setShowDetails(true);
+      return;
+    }
+
     setDetailsError(null);
     setDetailsLoading(true);
 
     try {
-      const res = await apiFetch(`/events/${activity.id}`);
+      const res = await apiFetch(`/events/${localActivity.id}`);
+
+      if (res.status === 401) {
+        setDetailsError("جلسه شما منقضی شده است. لطفاً دوباره وارد شوید.");
+        setShowDetails(true);
+        return;
+      }
 
       if (!res.ok) {
         if (res.status === 404) {
@@ -173,6 +191,7 @@ const RehashEventCard: React.FC<RehashEventCardProps> = ({
         } else {
           setDetailsError("خطایی در دریافت اطلاعات فعالیت رخ داد.");
         }
+        setShowDetails(true);
         return;
       }
 
@@ -180,95 +199,95 @@ const RehashEventCard: React.FC<RehashEventCardProps> = ({
 
       let mapped = mapEventApiToDetailsProps(data);
 
-      // از قبل عضو بوده‌ایم → کارت جزئیات هم این را بداند
+      // مطمئن شو کارت می‌داند کاربر عضو است اگر از قبل join کرده
       mapped = {
         ...mapped,
-        initialIsMember: isJoined || mapped.initialIsMember,
+        initialIsMember: isMember || mapped.initialIsMember,
+        isHost: (data as any).is_host ?? (data as any).isHost ?? mapped.isHost,
       };
 
       setDetails(mapped);
+      setShowDetails(true);
     } catch (err) {
+      console.error("Error loading event details", err);
       setDetailsError("ارتباط با سرور برقرار نشد.");
+      setShowDetails(true);
     } finally {
       setDetailsLoading(false);
     }
-  }
+  };
 
-  // When user taps back in the details card
   const handleCloseDetails = () => {
     setShowDetails(false);
   };
 
-  // Split date/time safely
-  const [datePartRaw, timePartRaw] = activity.startTime.split(" - ");
-  const datePart = datePartRaw || "";
-  const timePart = timePartRaw || "";
-
-  // ========================
-  // Render: details mode
-  // ========================
+  // =======================
+  // Render – details mode
+  // =======================
   if (showDetails) {
     return (
-      <div className="w-full">
+      <div className="w-full h-full">
         {detailsLoading && (
           <RehashText className="text-center text-sm text-gray-500">
             در حال بارگذاری جزئیات فعالیت...
           </RehashText>
         )}
 
-        {detailsError && (
+        {detailsError && !detailsLoading && (
           <RehashText className="text-center text-sm text-red-600">
             {detailsError}
           </RehashText>
         )}
 
         {!detailsLoading && !detailsError && details && (
-          <EventDetailsCard
-            {...details}
-            onClose={handleCloseDetails}
-            // اگر دوست داشتی، اینجا می‌توانی isHost را هم پاس بدهی وقتی mapper آن را برگرداند
-          />
+          <EventDetailsCard {...details} onClose={handleCloseDetails} />
         )}
       </div>
     );
   }
 
-  // ========================
-  // Render: summary card mode
-  // ========================
+  // =======================
+  // Render – summary card
+  // =======================
   return (
     <Card
       shadow="none"
       radius="lg"
-      isPressable
-      onPress={handleOpenDetails}
       className={[
-        "w-full rounded-[28px] m-0.5 border transition-all duration-300",
+        "w-100 rounded-[28px] m-0.5 border transition-all duration-300",
         "hover:shadow-lg hover:-translate-y-0.5 shadow-sm",
-        "border-transparent bg-white",
+        isActive ? "border-[#40CF11]" : "border-transparent",
+        "bg-white",
         "focus:outline-none focus-visible:outline-none focus:ring-0 focus-visible:ring-0",
       ].join(" ")}
     >
       <CardHeader className="pt-4 pb-1 px-4 flex items-center gap-4">
         {/* category icon */}
         <div className="w-[54px] h-[54px] rounded-full border-2 border-[#40CF11] flex items-center justify-center text-2xl bg-white shrink-0">
-          {getCategoryEmoji(activity.category)}
+          {getCategoryEmoji(localActivity.category)}
         </div>
 
-        {/* middle: activity details */}
+        {/* center: activity info */}
         <div className="flex-1 min-w-0 flex flex-col gap-1">
-          {/* title */}
+          {/* title – clickable span (not button) */}
           <div className="flex items-center justify-between gap-2">
-            <button
-              type="button"
+            <span
+              role="button"
+              tabIndex={0}
               onClick={(e) => {
                 e.stopPropagation();
                 handleOpenDetails();
               }}
-              className="font-semibold text-sm text-[#071D1D] truncate text-right w-full hover:underline"
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  handleOpenDetails();
+                }
+              }}
+              className="font-semibold text-sm text-[#071D1D] truncate text-right w-full hover:underline cursor-pointer"
             >
-              {activity.name}
-            </button>
+              {localActivity.name}
+            </span>
           </div>
 
           {/* category + date + time + members */}
@@ -279,51 +298,44 @@ const RehashEventCard: React.FC<RehashEventCardProps> = ({
               variant="bordered"
               className="border-[#40CF11] text-[#2F7021] bg-[#E8FAE2]"
             >
-              {getCategoryLabel(activity.category)}
+              {getCategoryLabel(localActivity.category)}
             </Chip>
 
-            {datePart && (
+            {date && (
               <span className="flex items-center gap-1">
                 <span>📅</span>
-                <span>{datePart}</span>
+                <span>{date}</span>
               </span>
             )}
 
-            {timePart && (
+            {time && (
               <span className="flex items-center gap-1">
                 <span>⏰</span>
-                <span>{timePart}</span>
+                <span>{time}</span>
               </span>
             )}
 
             <span className="flex items-center gap-1">
               <span>👥</span>
               <span>
-                {memberCount}/{activity.capacity} نفر
+                {localActivity.memberCount}/{localActivity.capacity} نفر
               </span>
             </span>
           </div>
         </div>
 
-        {/* right side: role badge + arrow */}
+        {/* right: chip + arrow */}
         <div className="flex flex-col items-center justify-between h-[68px] shrink-0">
           <Chip
             size="sm"
             radius="full"
             className="bg-[#F4F4F4] text-gray-700 text-[11px]"
           >
-            {getRoleLabel(isJoined, activity.isHost)}
+            {isMember ? "عضو" : "مهمان"}
           </Chip>
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              handleOpenDetails();
-            }}
-            className="w-7 h-7 rounded-full bg-white shadow-sm flex items-center justify-center text-gray-400 text-lg focus:outline-none focus-visible:outline-none"
-          >
+          <span className="w-7 h-7 rounded-full bg-white shadow-sm flex items-center justify-center text-gray-400 text-lg">
             ›
-          </button>
+          </span>
         </div>
       </CardHeader>
 
@@ -331,16 +343,19 @@ const RehashEventCard: React.FC<RehashEventCardProps> = ({
         {/* join button */}
         <RehashButton
           text={
-            isJoined ? "شما عضو هستید" : isFull ? "ظرفیت تکمیل شده" : "پیوستن"
+            isMember
+              ? "شما عضو این فعالیت هستید"
+              : isFull
+              ? "ظرفیت تکمیل شده"
+              : "پیوستن"
           }
-          customColor={isJoined ? "white" : "green"}
-          isBordered={isJoined}
+          customColor={isMember ? "white" : "green"}
+          isBordered={isMember}
           customSize="medium"
           isFullWidth
           isLoading={isJoining}
-          disabled={isJoined || isFull}
+          disabled={isMember || isFull}
           onClick={(e) => {
-            // avoid triggering card onPress
             e.stopPropagation();
             handleJoinClick();
           }}

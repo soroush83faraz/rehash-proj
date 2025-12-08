@@ -13,18 +13,21 @@ type EventBottomSheetProps = {
 
   id: string;
   title: string;
-  location?: string;
+
+  location?: string; // فقط برای نمایش یا ساب‌کتگوری در صورت نیاز
   startTime?: string;
+
   capacity?: number;
   participantsCount?: number;
-  initialIsJoined?: boolean;
 
-  /** optional – if you have the category from your events list */
+  // اگر از مپ دسته‌بندی داری:
   category?: ActivityCategory;
   subcategory?: string;
+
   lat?: number;
   lng?: number;
-  isHost?: boolean;
+
+  initialIsJoined?: boolean;
 };
 
 export default function EventBottomSheet({
@@ -36,33 +39,28 @@ export default function EventBottomSheet({
   startTime,
   capacity,
   participantsCount,
-  initialIsJoined = false,
   category,
   subcategory,
   lat,
   lng,
-  isHost,
+  initialIsJoined = false,
 }: EventBottomSheetProps) {
-  // Build the Activity object expected by RehashEventCard
   const activity: Activity = {
     id,
     name: title,
-    category: category ?? "fun", // default if not provided
-    subcategory: subcategory ?? location ?? "",
+    category: category ?? "fun",
+    subcategory: subcategory ?? (location ?? ""),
     startTime: startTime ?? "",
     capacity: capacity ?? 0,
     memberCount: participantsCount ?? 0,
     lat,
     lng,
     isMember: initialIsJoined,
-    isHost,
   };
 
   return (
     <RehashBottomSheet isOpen={isOpen} onClose={onClose}>
-      <div className="w-full">
-        <RehashEventCard activity={activity} />
-      </div>
+      <RehashEventCard activity={activity} />
     </RehashBottomSheet>
   );
 }
