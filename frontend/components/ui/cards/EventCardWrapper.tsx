@@ -1,118 +1,124 @@
+// src/components/ui/cards/EventWrapper.tsx
 "use client";
 
 import { useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
-import EventDetailsCard from "./EventDetailsCard";
-
-type Member = {
-  id: string;
-  name: string;
-  avatarUrl?: string;
-};
-
-type EventDetailsCardProps = {
-  id: string;
-  name: string;
-  description: string;
-  activityType: string;
-  startDateTime: string;
-  capacity: number;
-  membersCount: number;
-  locationName: string;
-  latitude?: number;
-  longitude?: number;
-  members: Member[];
-  initialIsMember: boolean;
-  errorMessage?: string;
-};
+import EventBottomSheet from "@/components/ui/cards/EventBottomSheet";
+import type { EventDetailsApi } from "@/lib/api/events";
 
 type EventWrapperProps = {
   eventId: string;
   onClose: () => void;
 };
 
+type SheetData = {
+  id: string;
+  title: string;
+  location?: string;
+  startTime?: string;
+  capacity?: number;
+  participantsCount?: number;
+  initialIsJoined?: boolean;
+};
+
 export default function EventWrapper({ eventId, onClose }: EventWrapperProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [eventData, setEventData] = useState<EventDetailsCardProps | null>(null);
-
-  const fetchEvent = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-
-      const res = await apiFetch(`/events/${eventId}`, { method: "GET" });
-
-      if (!res.ok) {
-        const text = await res.text();
-        console.error("Failed event details:", text);
-        setError("خطا در دریافت جزئیات ایونت");
-        return;
-      }
-
-      const e = await res.json();
-
-      setEventData({
-        id: e.id,
-        name: e.name,
-        description: e.description ?? "",
-        activityType: e.activityType ?? e.activity ?? "",
-        startDateTime: e.startTime ?? "",
-        capacity: e.maxParticipants ?? 0,
-        membersCount: e.participantCount ?? 0,
-        locationName: e.location?.name ?? "",
-        latitude: e.location?.lat,
-        longitude: e.location?.long,
-        members: e.members ?? [],
-        initialIsMember: !!e.isMember,
-      });
-    } catch (err) {
-      console.error(err);
-      setError("خطا در ارتباط با سرور");
-    } finally {
-      setLoading(false);
-    }
-  };
+  const [sheetData, setSheetData] = useState<SheetData | null>(null);
 
   useEffect(() => {
+    let cancelled = false;
+
+    async function fetchEvent() {
+      try {
+        setLoading(true);
+        setError(null);
+        setSheetData(null);
+
+        const res = await apiFetch(`/events/${eventId}`, { method: "GET" });
+
+        if (!res.ok) {
+          if (res.status === 404) {
+            setError("این فعالیت پیدا نشد.");
+          } else {
+            setError("خطا در دریافت جزئیات فعالیت.");
+          }
+          return;
+        }
+
+        const e = (await res.json()) as EventDetailsApi;
+
+        // map backend → bottom sheet props
+        const formattedStart = e.startTime
+          ? new Intl.DateTimeFormat("fa-IR", {
+              dateStyle: "full",
+              timeStyle: "short",
+            }).format(new Date(e.startTime))
+          : undefined;
+
+        const locationLabel = e.location
+          ? `(${e.location.latitude.toFixed(4)}, ${e.location.longitude.toFixed(
+              4
+            )})`
+          : undefined;
+
+        if (!cancelled) {
+          setSheetData({
+            id: e.id,
+            title: e.name,
+            location: locationLabel,
+            startTime: formattedStart,
+            capacity: e.maxParticipants,
+            participantsCount: e.participantCount,
+            initialIsJoined: e.isMember,
+          });
+        }
+      } catch (err) {
+        if (!cancelled) {
+          console.error(err);
+          setError("خطا در ارتباط با سرور.");
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+
     fetchEvent();
+
+    return () => {
+      cancelled = true;
+    };
   }, [eventId]);
 
-  return (
-    <div
-      style={{
-        position: "absolute",
-        top: 0,
-        right: 0,
-        width: 360,
-        height: "100%",
-        background: "white",
-        boxShadow: "-4px 0 12px rgba(0,0,0,0.2)",
-        zIndex: 2000,
-        overflowY: "auto",
-        padding: 12,
-        direction: "rtl",
-      }}
-    >
-      <button
-        onClick={onClose}
-        style={{
-          border: "none",
-          background: "#ef4444",
-          color: "white",
-          padding: "4px 8px",
-          borderRadius: 6,
-          cursor: "pointer",
-          marginBottom: 12,
-        }}
-      >
-        بستن
-      </button>
+  const handleClose = () => {
+    onClose();
+  };
 
-      {loading && <p>در حال دریافت...</p>}
-      {error && <p style={{ color: "red" }}>{error}</p>}
-      {eventData && <EventDetailsCard {...eventData} />}
-    </div>
+  // اگر خطا رخ داد، می‌تونی تصمیم بگیری شییت رو نبینی
+  if (error) {
+    console.error(error);
+    return null;
+  }
+
+  // تا وقتی دیتا لود نشده، شییت رو نشون نمی‌دیم
+  if (loading || !sheetData) {
+    return null;
+  }
+
+  // همه‌چی اوکِی → شییت رو با پراپ‌های درست نشون بده
+  return (
+    <EventBottomSheet
+      isOpen={true} // خود وجود EventWrapper یعنی "باز" بودن شییت
+      onClose={handleClose}
+      id={sheetData.id}
+      title={sheetData.title}
+      location={sheetData.location}
+      startTime={sheetData.startTime}
+      capacity={sheetData.capacity}
+      participantsCount={sheetData.participantsCount}
+      initialIsJoined={sheetData.initialIsJoined}
+    />
   );
 }
-

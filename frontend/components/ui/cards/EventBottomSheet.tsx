@@ -115,6 +115,7 @@ export default function EventBottomSheet({
   async function handleTitleClick() {
     if (detailsLoading) return;
 
+    setShowDetails(true);
     setDetailsError(null);
     setDetailsLoading(true);
 

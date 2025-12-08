@@ -352,6 +352,7 @@ export default function MapClient() {
       }}
     >
       <MapView
+        mapLib={maplibregl}
         initialViewState={INITIAL_VIEW_STATE}
         mapStyle="/map-styles/persianv1.json"
         style={{ width: "100%", height: "100%", direction: "ltr" }}
