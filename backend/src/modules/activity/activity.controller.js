@@ -2,13 +2,13 @@ const { message } = require('../../config/prisma.js');
 const activityService = require('./activity.service.js')
 
 
-module.exports.getAllActivities = async (req, res, next) => {
+module.exports.getActivities = async (req, res, next) => {
 
     try{
-        activities = await activityService.getAllActivities()
+        activities = await activityService.getActivities()
 
         if(!activities){
-            throw{status: 410, code : "NO_ACTIVITIES_IN_DATABASE" ,message : 'No activities found in Data Base'}
+            throw{status: 410, code : "NO_ACTIVITIES" ,message : 'No activities found in Data Base'}
         }
         
         return res.status(200).json({
