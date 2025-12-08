@@ -120,7 +120,7 @@ export default function AddActivityPage() {
         },
       };
 
-      const res = await apiFetch("/activities/create-activity", {
+      const res = await apiFetch("/events", {
         method: "POST",
         body: JSON.stringify(payload),
       });
