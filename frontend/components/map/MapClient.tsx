@@ -1,32 +1,35 @@
 // app/components/MapClient.tsx
 "use client";
 
-import { useEffect, useState, FormEvent } from "react";
+import { useEffect, useState } from "react";
 import { Map as MapView, Marker } from "@vis.gl/react-maplibre";
+import type { MouseEvent as ReactMouseEvent, FormEvent } from "react";
 import maplibregl from "maplibre-gl";
 import { apiFetch } from "@/lib/api";
 import { useAuthStore } from "@/store/auth";
-// 👇 مسیر رو با چیزی که خودت داری هماهنگ کن
-import EventDetailsWrapper from "@/components/ui/cards/EventDetailWrapper";
+import EventWrapper from "../ui/cards/EventCardWrapper";
 
+// دسته‌بندی اصلی فعالیت‌ها
 type ActivityCategory = "SPORTS" | "FUN" | "INTELLECTUAL" | "OTHER";
 
-type EventSummary = {
+// مدل واحد Event در فرانت
+type Event = {
   id: string;
   name: string;
   description?: string | null;
-  startTime?: string;
-  participantCount?: number;
-  maxParticipants?: number;
+  activity?: string; // activityId مثل "football" یا "cafe_hangout"
   location: {
     lat: number;
     long: number;
     distance?: number;
   };
-  activity?: string;
-  is_host?: boolean;
+  startTime?: string;
+  category: ActivityCategory; // بر اساس activityId
   isMember?: boolean;
+  is_host?: boolean;
 };
+
+type MembershipFilter = "all" | "member" | "not_member";
 
 const INITIAL_VIEW_STATE = {
   longitude: 51.4078,
@@ -77,8 +80,16 @@ const getCategoryForActivityId = (id?: string): ActivityCategory => {
   return ACTIVITY_ID_TO_CATEGORY[id] ?? "OTHER";
 };
 
+// لیست فعالیت‌ها برای UI فیلتر (بر اساس همان map)
+const ACTIVITY_FILTER_OPTIONS = Object.keys(ACTIVITY_ID_TO_CATEGORY).map(
+  (id) => ({
+    id,
+    label: id, // بعداً اگر خواستی می‌تونی اینجا label فارسی بذاری
+  })
+);
+
 // 🔹 داینامیک کردن dist بر اساس zoom
-// (اگر بک‌اند متر می‌خواهد و این‌ها درجه است، بعداً تبدیل کن)
+// اینجا فرض می‌کنیم backend با همین واحد کار می‌کند. اگر متر می‌خواهد باید تبدیل بشود.
 const getDistForZoom = (zoom: number): number => {
   if (zoom >= 16) return 0.09;
   if (zoom >= 14) return 0.12;
@@ -86,8 +97,6 @@ const getDistForZoom = (zoom: number): number => {
   if (zoom >= 10) return 0.4;
   return 5;
 };
-
-type IsMemberFilter = "all" | "member" | "not_member";
 
 export default function MapClient() {
   useEffect(() => {
@@ -102,61 +111,44 @@ export default function MapClient() {
     }
   }, []);
 
-  const [events, setEvents] = useState<EventSummary[]>([]);
+  const [events, setEvents] = useState<Event[]>([]);
+
+  const [activeEventId, setActiveEventId] = useState<string | null>(null);
+
   const [isLoadingEvents, setIsLoadingEvents] = useState(false);
   const [eventsError, setEventsError] = useState<string | null>(null);
 
-  // 📍 مرکز فعلی مپ
+  // فیلتر زمانی
+  const [timeFilterOpen, setTimeFilterOpen] = useState(false);
+  const [timeFilterFrom, setTimeFilterFrom] = useState("");
+  const [timeFilterTo, setTimeFilterTo] = useState("");
+  const [activeDateFilter, setActiveDateFilter] = useState<{
+    from?: string;
+    to?: string;
+  } | null>(null);
+
+  // فیلترهای activity / type / is_member
+  const [selectedActivities, setSelectedActivities] = useState<string[]>([]);
+  const [selectedType, setSelectedType] = useState<ActivityCategory | "">("");
+  const [membershipFilter, setMembershipFilter] =
+    useState<MembershipFilter>("all");
+
+  // آخرین مرکز مپ
   const [currentCenter, setCurrentCenter] = useState({
     lat: INITIAL_VIEW_STATE.latitude,
     lng: INITIAL_VIEW_STATE.longitude,
     zoom: INITIAL_VIEW_STATE.zoom,
   });
 
-  // 🔎 فیلترها (بر اساس API)
-  const [isMemberFilter, setIsMemberFilter] = useState<IsMemberFilter>("all");
-  const [activityFilter, setActivityFilter] = useState<string[]>([]);
-  const [typeFilter, setTypeFilter] = useState<ActivityCategory | "">("");
-  const [excludePast, setExcludePast] = useState(true);
-
-  // برای ورودی‌های datetime-local
-  const [timeFilterModalOpen, setTimeFilterModalOpen] = useState(false);
-  const [timeFilterFromInput, setTimeFilterFromInput] = useState("");
-  const [timeFilterToInput, setTimeFilterToInput] = useState("");
-  const [dateFromIso, setDateFromIso] = useState<string | undefined>(undefined);
-  const [dateToIso, setDateToIso] = useState<string | undefined>(undefined);
-
-  // ایونت انتخاب شده برای نمایش جزئیات
-  const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
-
   // فقط برای debug
   const { accessToken } = useAuthStore.getState();
   console.log("accessToken", accessToken);
 
-  // 🛰️ تابع مشترک fetch از backend
-  const fetchEvents = async (
-    lat: number,
-    lng: number,
-    dist: number,
-    options?: {
-      dateFromOverride?: string;
-      dateToOverride?: string;
-      isMemberOverride?: IsMemberFilter;
-      activityOverride?: string[];
-      typeOverride?: ActivityCategory | "";
-      excludePastOverride?: boolean;
-    }
-  ) => {
+  // 🛰️ تابع fetch از backend
+  const fetchEvents = async (lat: number, lng: number, dist: number) => {
     try {
       setIsLoadingEvents(true);
       setEventsError(null);
-
-      const effectiveIsMember = options?.isMemberOverride ?? isMemberFilter;
-      const effectiveActivities = options?.activityOverride ?? activityFilter;
-      const effectiveType = options?.typeOverride ?? typeFilter;
-      const effectiveExcludePast = options?.excludePastOverride ?? excludePast;
-      const effectiveDateFrom = options?.dateFromOverride ?? dateFromIso;
-      const effectiveDateTo = options?.dateToOverride ?? dateToIso;
 
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const body: any = {
@@ -165,43 +157,49 @@ export default function MapClient() {
           long: lng,
           dist,
         },
-        filter: {},
+        filter: {
+          excludePast: true,
+        },
         pagination: {
           cursor: 0,
           limit: 100,
         },
-        // فقط فیلدهای لازم برای مپ
-        fields: ["id", "name", "activity", "location", "startTime", "isMember"],
+        fields: [
+          "id",
+          "name",
+          "description",
+          "activity",
+          "location",
+          "startTime",
+          "isMember",
+          "is_host",
+        ],
       };
 
-      // is_member
-      if (effectiveIsMember === "member") {
+      // 🔹 فیلتر activity[]
+      if (selectedActivities.length > 0) {
+        body.filter.activity = selectedActivities;
+      }
+
+      // 🔹 فیلتر type
+      if (selectedType) {
+        body.filter.type = selectedType; // "SPORTS" | "FUN" | ...
+      }
+
+      // 🔹 فیلتر is_member
+      if (membershipFilter === "member") {
         body.filter.is_member = true;
-      } else if (effectiveIsMember === "not_member") {
+      } else if (membershipFilter === "not_member") {
         body.filter.is_member = false;
       }
+      // اگر "all" است → اصلاً is_member را نمی‌فرستیم
 
-      // activity[]
-      if (effectiveActivities.length > 0) {
-        body.filter.activity = effectiveActivities;
+      // 🔹 فیلتر زمانی که BACKEND روی startTime اعمال می‌کند
+      if (activeDateFilter?.from) {
+        body.filter.dateFrom = activeDateFilter.from;
       }
-
-      // type (SPORTS / FUN / INTELLECTUAL / OTHER)
-      if (effectiveType) {
-        body.filter.type = effectiveType;
-      }
-
-      // excludePast
-      if (typeof effectiveExcludePast === "boolean") {
-        body.filter.excludePast = effectiveExcludePast;
-      }
-
-      // dateFrom / dateTo
-      if (effectiveDateFrom) {
-        body.filter.dateFrom = effectiveDateFrom;
-      }
-      if (effectiveDateTo) {
-        body.filter.dateTo = effectiveDateTo;
+      if (activeDateFilter?.to) {
+        body.filter.dateTo = activeDateFilter.to;
       }
 
       const response = await apiFetch(`/events/search`, {
@@ -209,9 +207,7 @@ export default function MapClient() {
         body: JSON.stringify(body),
       });
 
-      console.log("search body:", body);
       console.log("response", response);
-
       if (!response.ok) {
         const text = await response.text();
         console.error("Events search failed:", response.status, text);
@@ -219,12 +215,50 @@ export default function MapClient() {
         return;
       }
 
-      const data: EventSummary[] = await response.json();
-      console.log("data", data);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      let data: any[] = await response.json();
+      console.log("raw data", data);
 
-      const mapped = data.filter(
-        (e) => e.location && typeof e.location.lat === "number"
-      );
+      // 🔹 اطمینان دوبل: فیلتر startTime در خود فرانت هم
+      if (activeDateFilter?.from || activeDateFilter?.to) {
+        const fromTime = activeDateFilter.from
+          ? new Date(activeDateFilter.from).getTime()
+          : undefined;
+        const toTime = activeDateFilter.to
+          ? new Date(activeDateFilter.to).getTime()
+          : undefined;
+
+        data = data.filter((e) => {
+          if (!e.startTime) return false;
+          const t = new Date(e.startTime).getTime();
+          if (fromTime !== undefined && t < fromTime) return false;
+          if (toTime !== undefined && t > toTime) return false;
+          return true;
+        });
+      }
+
+      const mapped: Event[] = data
+        .filter(
+          (e) =>
+            e.location &&
+            typeof e.location.lat === "number" &&
+            typeof e.location.long === "number"
+        )
+        .map((e) => ({
+          id: e.id,
+          name: e.name,
+          description: e.description ?? undefined,
+          activity: e.activity,
+          location: {
+            lat: e.location.lat,
+            long: e.location.long,
+            distance: e.location.distance,
+          },
+          startTime: e.startTime,
+          isMember: e.isMember,
+          is_host: e.is_host,
+          category: getCategoryForActivityId(e.activity),
+        }));
 
       setEvents(mapped);
     } catch (err) {
@@ -235,33 +269,34 @@ export default function MapClient() {
     }
   };
 
-  // 🟢 fetch اولیه روی load
+  // 🟢 هر وقت مرکز مپ یا فیلترها عوض شدند → fetch جدید
   useEffect(() => {
-    const initialDist = getDistForZoom(INITIAL_VIEW_STATE.zoom);
-    fetchEvents(
-      INITIAL_VIEW_STATE.latitude,
-      INITIAL_VIEW_STATE.longitude,
-      initialDist
-    );
+    const dist = getDistForZoom(currentCenter.zoom);
+    fetchEvents(currentCenter.lat, currentCenter.lng, dist);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [
+    currentCenter,
+    selectedActivities,
+    selectedType,
+    membershipFilter,
+    activeDateFilter,
+  ]);
 
-  // وقتی مپ حرکتش تموم شد، دوباره سرچ کن با فیلترهای فعلی
+  // فقط مرکز مپ را آپدیت کن، fetch از طریق useEffect انجام می‌شود
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const handleMapMoveEnd = (event: any) => {
     const { longitude, latitude, zoom } = event.viewState;
     console.log("MoveEnd:", latitude, longitude, zoom);
 
-    const dist = getDistForZoom(zoom);
-
     setCurrentCenter({ lat: latitude, lng: longitude, zoom });
-
-    fetchEvents(latitude, longitude, dist);
   };
 
-  // کلیک روی مارکر → باز کردن EventDetailsWrapper
-  const handleMarkerClick = (eventId: string) => {
-    setSelectedEventId(eventId);
+  const handleMarkerClick = (
+    e: ReactMouseEvent<HTMLDivElement>,
+    event: Event
+  ) => {
+    e.stopPropagation();
+    setActiveEventId(event.id); // باز کردن eventWrapper
   };
 
   const getMarkerColor = (category: ActivityCategory) => {
@@ -278,93 +313,41 @@ export default function MapClient() {
     }
   };
 
-  // سابمیت مودال فیلترها
-  const handleSubmitFilters = (e: FormEvent) => {
+  const handleSubmitTimeFilter = (e: FormEvent) => {
     e.preventDefault();
 
-    const fromIso = timeFilterFromInput
-      ? new Date(timeFilterFromInput).toISOString()
+    const fromIso = timeFilterFrom
+      ? new Date(timeFilterFrom).toISOString()
       : undefined;
-    const toIso = timeFilterToInput
-      ? new Date(timeFilterToInput).toISOString()
+    const toIso = timeFilterTo
+      ? new Date(timeFilterTo).toISOString()
       : undefined;
 
-    setDateFromIso(fromIso);
-    setDateToIso(toIso);
+    setActiveDateFilter(fromIso || toIso ? { from: fromIso, to: toIso } : null);
 
-    setTimeFilterModalOpen(false);
-
-    const dist = getDistForZoom(currentCenter.zoom);
-
-    // با فیلترهای جدید سرچ کن (به جای reliance روی state async)
-    fetchEvents(currentCenter.lat, currentCenter.lng, dist, {
-      dateFromOverride: fromIso,
-      dateToOverride: toIso,
-    });
+    setTimeFilterOpen(false);
+    // fetch از طریق useEffect انجام می‌شود
   };
 
-  const handleClearFilters = () => {
-    setIsMemberFilter("all");
-    setActivityFilter([]);
-    setTypeFilter("");
-    setExcludePast(true);
-
-    setTimeFilterFromInput("");
-    setTimeFilterToInput("");
-    setDateFromIso(undefined);
-    setDateToIso(undefined);
-
-    setTimeFilterModalOpen(false);
-
-    const dist = getDistForZoom(currentCenter.zoom);
-    fetchEvents(currentCenter.lat, currentCenter.lng, dist, {
-      isMemberOverride: "all",
-      activityOverride: [],
-      typeOverride: "",
-      excludePastOverride: true,
-      dateFromOverride: undefined,
-      dateToOverride: undefined,
-    });
+  const handleClearTimeFilter = () => {
+    setTimeFilterFrom("");
+    setTimeFilterTo("");
+    setActiveDateFilter(null);
+    setTimeFilterOpen(false);
+    // fetch از طریق useEffect انجام می‌شود
   };
 
-  // لیست ساده از activity id‌ها برای فیلتر (می‌تونی کامل‌ترش کنی)
-  const AVAILABLE_ACTIVITIES = [
-    "football",
-    "futsal",
-    "volleyball",
-    "basketball",
-    "badminton",
-    "tennis",
-    "pingpong",
-    "running",
-    "hiking",
-    "cycling",
-    "swimming",
-    "coffee",
-    "cafe_hangout",
-    "friendly_gathering",
-    "park_walk",
-    "cinema",
-    "restaurant",
-    "mafia",
-    "picnic",
-    "group_meal",
-    "reading",
-    "group_study",
-    "chess",
-    "puzzles",
-    "discussion",
-  ];
-
-  const handleActivityFilterChange = (value: string) => {
-    setActivityFilter((prev) =>
-      prev.includes(value) ? prev.filter((v) => v !== value) : [...prev, value]
+  const handleToggleActivity = (id: string) => {
+    setSelectedActivities((prev) =>
+      prev.includes(id) ? prev.filter((a) => a !== id) : [...prev, id]
     );
   };
 
   return (
     <div
       style={{
+        width: "100%",
+        height: "100%",
         position: "relative",
       }}
     >
@@ -372,60 +355,53 @@ export default function MapClient() {
         initialViewState={INITIAL_VIEW_STATE}
         mapStyle="/map-styles/persianv1.json"
         style={{ width: "100%", height: "100%", direction: "ltr" }}
-        // ❌ دیگه روی مپ کلیک برای ساخت activity نداریم
         onMoveEnd={handleMapMoveEnd}
       >
-        {events.map((e) => {
-          const category = getCategoryForActivityId(e.activity);
-          return (
-            <Marker
-              key={e.id}
-              longitude={e.location.long}
-              latitude={e.location.lat}
-              anchor="bottom"
+        {events.map((ev) => (
+          <Marker
+            key={ev.id}
+            longitude={ev.location.long}
+            latitude={ev.location.lat}
+            anchor="bottom"
+          >
+            <div
+              onClick={(e) => handleMarkerClick(e, ev)}
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                gap: 4,
+                cursor: "pointer",
+              }}
             >
               <div
-                onClick={(ev) => {
-                  ev.stopPropagation();
-                  handleMarkerClick(e.id);
-                }}
+                dir="rtl"
                 style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  gap: 4,
-                  cursor: "pointer",
+                  background: "white",
+                  padding: "2px 6px",
+                  borderRadius: 4,
+                  fontSize: 10,
+                  boxShadow: "0 0 4px rgba(0,0,0,0.3)",
+                  whiteSpace: "nowrap",
+                  textAlign: "right",
                 }}
               >
-                <div
-                  dir="rtl"
-                  style={{
-                    background: "white",
-                    padding: "2px 6px",
-                    borderRadius: 4,
-                    fontSize: 10,
-                    boxShadow: "0 0 4px rgba(0,0,0,0.3)",
-                    whiteSpace: "nowrap",
-                    textAlign: "right",
-                  }}
-                >
-                  {e.name}
-                </div>
-                <div
-                  style={{
-                    background: getMarkerColor(category),
-                    width: 16,
-                    height: 16,
-                    borderRadius: "50%",
-                    border: "2px solid white",
-                    boxShadow: "0 0 4px rgba(0,0,0,0.4)",
-                  }}
-                  title={e.name}
-                />
+                {ev.name}
               </div>
-            </Marker>
-          );
-        })}
+              <div
+                style={{
+                  background: getMarkerColor(ev.category),
+                  width: 16,
+                  height: 16,
+                  borderRadius: "50%",
+                  border: "2px solid white",
+                  boxShadow: "0 0 4px rgba(0,0,0,0.4)",
+                }}
+                title={ev.name}
+              />
+            </div>
+          </Marker>
+        ))}
       </MapView>
 
       {/* نوار وضعیت لودینگ/خطا */}
@@ -449,9 +425,9 @@ export default function MapClient() {
         {eventsError && <span style={{ color: "red" }}>{eventsError}</span>}
       </div>
 
-      {/* دکمهٔ فیلترها */}
+      {/* دکمهٔ فیلتر زمانی */}
       <button
-        onClick={() => setTimeFilterModalOpen(true)}
+        onClick={() => setTimeFilterOpen(true)}
         style={{
           position: "absolute",
           top: 10,
@@ -466,13 +442,138 @@ export default function MapClient() {
           boxShadow: "0 0 4px rgba(0,0,0,0.3)",
         }}
       >
-        فیلترها
+        فیلتر زمانی
       </button>
 
-      {/* مودال فیلترها (زمان + isMember + type + activity + excludePast) */}
-      {timeFilterModalOpen && (
+      {/* پنل فیلترهای activity / type / is_member */}
+      <div
+        style={{
+          position: "absolute",
+          top: 50,
+          right: 10,
+          background: "rgba(255,255,255,0.95)",
+          padding: 10,
+          borderRadius: 8,
+          boxShadow: "0 0 6px rgba(0,0,0,0.25)",
+          width: 260,
+          maxHeight: "70%",
+          overflowY: "auto",
+          direction: "rtl",
+          fontSize: 12,
+        }}
+      >
+        <h4 style={{ margin: "0 0 8px 0", fontSize: 13 }}>فیلترها</h4>
+
+        {/* type */}
+        <div style={{ marginBottom: 8 }}>
+          <label style={{ display: "block", marginBottom: 4, fontSize: 12 }}>
+            نوع کلی (type)
+          </label>
+          <select
+            value={selectedType}
+            onChange={(e) =>
+              setSelectedType(e.target.value as ActivityCategory | "")
+            }
+            style={{
+              width: "100%",
+              padding: "4px 6px",
+              borderRadius: 4,
+              border: "1px solid #ccc",
+              fontSize: 12,
+            }}
+          >
+            <option value="">همه</option>
+            <option value="SPORTS">ورزشی</option>
+            <option value="FUN">تفریحی</option>
+            <option value="INTELLECTUAL">فکری</option>
+            <option value="OTHER">سایر</option>
+          </select>
+        </div>
+
+        {/* is_member */}
+        <div style={{ marginBottom: 8 }}>
+          <label style={{ display: "block", marginBottom: 4, fontSize: 12 }}>
+            عضویت در ایونت (is_member)
+          </label>
+          <div
+            style={{
+              display: "flex",
+              gap: 6,
+              flexWrap: "wrap",
+              fontSize: 11,
+            }}
+          >
+            <label style={{ display: "flex", alignItems: "center", gap: 3 }}>
+              <input
+                type="radio"
+                name="membership"
+                value="all"
+                checked={membershipFilter === "all"}
+                onChange={() => setMembershipFilter("all")}
+              />
+              همه
+            </label>
+            <label style={{ display: "flex", alignItems: "center", gap: 3 }}>
+              <input
+                type="radio"
+                name="membership"
+                value="member"
+                checked={membershipFilter === "member"}
+                onChange={() => setMembershipFilter("member")}
+              />
+              فقط عضو هستم
+            </label>
+            <label style={{ display: "flex", alignItems: "center", gap: 3 }}>
+              <input
+                type="radio"
+                name="membership"
+                value="not_member"
+                checked={membershipFilter === "not_member"}
+                onChange={() => setMembershipFilter("not_member")}
+              />
+              فقط عضو نیستم
+            </label>
+          </div>
+        </div>
+
+        {/* activity[] */}
+        <div style={{ marginTop: 8 }}>
+          <label style={{ display: "block", marginBottom: 4, fontSize: 12 }}>
+            فعالیت‌ها (activity[])
+          </label>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "1fr 1fr",
+              gap: 4,
+            }}
+          >
+            {ACTIVITY_FILTER_OPTIONS.map((opt) => (
+              <label
+                key={opt.id}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 4,
+                  fontSize: 11,
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={selectedActivities.includes(opt.id)}
+                  onChange={() => handleToggleActivity(opt.id)}
+                />
+                <span>{opt.label}</span>
+              </label>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* مودال فیلتر زمانی */}
+      {timeFilterOpen && (
         <div
-          onClick={() => setTimeFilterModalOpen(false)}
+          onClick={() => setTimeFilterOpen(false)}
           style={{
             position: "fixed",
             inset: 0,
@@ -491,146 +592,26 @@ export default function MapClient() {
               padding: 20,
               borderRadius: 8,
               width: "90%",
-              maxWidth: 480,
+              maxWidth: 420,
               boxShadow: "0 10px 30px rgba(0,0,0,0.3)",
               textAlign: "right",
-              maxHeight: "80vh",
-              overflowY: "auto",
             }}
           >
-            <h2 style={{ marginTop: 0, marginBottom: 12 }}>فیلتر ایونت‌ها</h2>
+            <h2 style={{ marginTop: 0, marginBottom: 12 }}>
+              فیلتر بر اساس بازهٔ زمانی (startTime)
+            </h2>
 
-            <form onSubmit={handleSubmitFilters}>
-              {/* is_member */}
+            <form onSubmit={handleSubmitTimeFilter}>
               <div style={{ marginBottom: 12 }}>
                 <label
                   style={{ display: "block", marginBottom: 4, fontSize: 13 }}
                 >
-                  عضویت
-                </label>
-                <select
-                  value={isMemberFilter}
-                  onChange={(e) =>
-                    setIsMemberFilter(e.target.value as IsMemberFilter)
-                  }
-                  style={{
-                    width: "100%",
-                    padding: "6px 8px",
-                    borderRadius: 4,
-                    border: "1px solid #ccc",
-                    fontSize: 13,
-                    direction: "rtl",
-                  }}
-                >
-                  <option value="all">همهٔ ایونت‌ها</option>
-                  <option value="member">
-                    فقط ایونت‌هایی که عضو آن‌ها هستم
-                  </option>
-                  <option value="not_member">
-                    فقط ایونت‌هایی که عضو آن‌ها نیستم
-                  </option>
-                </select>
-              </div>
-
-              {/* type (category) */}
-              <div style={{ marginBottom: 12 }}>
-                <label
-                  style={{ display: "block", marginBottom: 4, fontSize: 13 }}
-                >
-                  نوع کلی (type)
-                </label>
-                <select
-                  value={typeFilter}
-                  onChange={(e) =>
-                    setTypeFilter(e.target.value as ActivityCategory | "")
-                  }
-                  style={{
-                    width: "100%",
-                    padding: "6px 8px",
-                    borderRadius: 4,
-                    border: "1px solid #ccc",
-                    fontSize: 13,
-                    direction: "rtl",
-                  }}
-                >
-                  <option value="">همه</option>
-                  <option value="SPORTS">ورزشی (SPORTS)</option>
-                  <option value="FUN">تفریحی (FUN)</option>
-                  <option value="INTELLECTUAL">فکری (INTELLECTUAL)</option>
-                  <option value="OTHER">سایر (OTHER)</option>
-                </select>
-              </div>
-
-              {/* activity[] */}
-              <div style={{ marginBottom: 12 }}>
-                <label
-                  style={{ display: "block", marginBottom: 4, fontSize: 13 }}
-                >
-                  فعالیت‌ها (activity)
-                </label>
-                <div
-                  style={{
-                    display: "flex",
-                    flexWrap: "wrap",
-                    gap: 6,
-                    fontSize: 12,
-                  }}
-                >
-                  {AVAILABLE_ACTIVITIES.map((act) => {
-                    const active = activityFilter.includes(act);
-                    return (
-                      <button
-                        key={act}
-                        type="button"
-                        onClick={() => handleActivityFilterChange(act)}
-                        style={{
-                          padding: "4px 8px",
-                          borderRadius: 999,
-                          border: active
-                            ? "1px solid #2563eb"
-                            : "1px solid #d1d5db",
-                          background: active ? "#dbeafe" : "#f9fafb",
-                          cursor: "pointer",
-                        }}
-                      >
-                        {act}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* excludePast */}
-              <div style={{ marginBottom: 12 }}>
-                <label
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 6,
-                    fontSize: 13,
-                    cursor: "pointer",
-                  }}
-                >
-                  <input
-                    type="checkbox"
-                    checked={excludePast}
-                    onChange={(e) => setExcludePast(e.target.checked)}
-                  />
-                  فقط ایونت‌های آینده (excludePast)
-                </label>
-              </div>
-
-              {/* dateFrom / dateTo */}
-              <div style={{ marginBottom: 12 }}>
-                <label
-                  style={{ display: "block", marginBottom: 4, fontSize: 13 }}
-                >
-                  تاریخ و زمان شروع (dateFrom)
+                  تاریخ و زمان شروع
                 </label>
                 <input
                   type="datetime-local"
-                  value={timeFilterFromInput}
-                  onChange={(e) => setTimeFilterFromInput(e.target.value)}
+                  value={timeFilterFrom}
+                  onChange={(e) => setTimeFilterFrom(e.target.value)}
                   style={{
                     width: "100%",
                     padding: "6px 8px",
@@ -646,12 +627,12 @@ export default function MapClient() {
                 <label
                   style={{ display: "block", marginBottom: 4, fontSize: 13 }}
                 >
-                  تاریخ و زمان پایان (dateTo)
+                  تاریخ و زمان پایان
                 </label>
                 <input
                   type="datetime-local"
-                  value={timeFilterToInput}
-                  onChange={(e) => setTimeFilterToInput(e.target.value)}
+                  value={timeFilterTo}
+                  onChange={(e) => setTimeFilterTo(e.target.value)}
                   style={{
                     width: "100%",
                     padding: "6px 8px",
@@ -673,7 +654,7 @@ export default function MapClient() {
               >
                 <button
                   type="button"
-                  onClick={handleClearFilters}
+                  onClick={handleClearTimeFilter}
                   style={{
                     flex: 1,
                     padding: "6px 12px",
@@ -684,7 +665,7 @@ export default function MapClient() {
                     cursor: "pointer",
                   }}
                 >
-                  حذف همهٔ فیلترها
+                  حذف فیلتر
                 </button>
                 <button
                   type="submit"
@@ -699,7 +680,7 @@ export default function MapClient() {
                     cursor: "pointer",
                   }}
                 >
-                  اعمال فیلترها
+                  اعمال فیلتر
                 </button>
               </div>
             </form>
@@ -707,46 +688,12 @@ export default function MapClient() {
         </div>
       )}
 
-      {/* نمایش جزئیات ایونت انتخاب‌شده */}
-      {selectedEventId && (
-        <div
-          style={{
-            position: "fixed",
-            inset: 0,
-            background: "rgba(0,0,0,0.35)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            zIndex: 1200,
-          }}
-          onClick={() => setSelectedEventId(null)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              maxWidth: 520,
-              width: "95%",
-              maxHeight: "90vh",
-              overflowY: "auto",
-              background: "white",
-              borderRadius: 12,
-              padding: 16,
-            }}
-          >
-            {/* این کامپوننت طبق توضیح خودت، خودش apiFetch می‌زند و
-                داده را به EventDetailsCard با props زیر پاس می‌دهد:
-                {
-                  id, name, description, activityType, startDateTime,
-                  capacity, membersCount, locationName, latitude, longitude,
-                  members, initialIsMember, errorMessage?
-                }
-             */}
-            <EventDetailsWrapper
-              eventId={selectedEventId}
-              onClose={() => setSelectedEventId(null)}
-            />
-          </div>
-        </div>
+      {/* مودال نمایش جزئیات Event */}
+      {activeEventId && (
+        <EventWrapper
+          eventId={activeEventId}
+          onClose={() => setActiveEventId(null)}
+        />
       )}
     </div>
   );
