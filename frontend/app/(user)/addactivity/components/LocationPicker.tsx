@@ -1,32 +1,20 @@
 "use client";
 
-import { useEffect } from "react";
+import Link from "next/link";
 import { Map as MapView, Marker } from "@vis.gl/react-maplibre";
-import type { MapLayerMouseEvent } from "maplibre-gl";
 import maplibregl from "maplibre-gl";
+import { useEffect } from "react";
+import Image from "next/image";
 
 type Props = {
   lat: number | null;
   lng: number | null;
   error?: string;
-  onLocationChange: (lat: number, lng: number) => void;
 };
 
-const DEFAULT_VIEW_STATE = {
-  longitude: 51.4078,
-  latitude: 35.7195,
-  zoom: 12.2,
-};
-
-export default function LocationPicker({
-  lat,
-  lng,
-  error,
-  onLocationChange,
-}: Props) {
+export default function LocationPicker({ lat, lng, error }: Props) {
   const hasLocation = lat !== null && lng !== null;
 
-  // RTL plugin برای فارسی
   useEffect(() => {
     if (
       maplibregl.getRTLTextPluginStatus &&
@@ -39,63 +27,52 @@ export default function LocationPicker({
     }
   }, []);
 
-  const handleMapClick = (e: MapLayerMouseEvent) => {
-    const { lat: clickLat, lng: clickLng } = e.lngLat;
-    onLocationChange(clickLat, clickLng);
-  };
-
-  const initialViewState = hasLocation
-    ? {
-        longitude: lng as number,
-        latitude: lat as number,
-        zoom: DEFAULT_VIEW_STATE.zoom,
-      }
-    : DEFAULT_VIEW_STATE;
-
   return (
     <section className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
       <label className="block text-sm font-medium mb-2">
         موقعیت روی نقشه <span className="text-red-500">*</span>
       </label>
 
-      <div className="w-full h-48 rounded-2xl border border-gray-200 overflow-hidden relative">
-        <MapView
-          style={{ width: "100%", height: "100%", direction: "ltr" }}
-          mapStyle="/map-styles/persianv1.json"
-          initialViewState={initialViewState}
-          onClick={handleMapClick}
-        >
-          {hasLocation && (
-            <Marker
-              latitude={lat as number}
-              longitude={lng as number}
-              anchor="bottom"
-            >
-              <div className="flex flex-col items-center gap-1">
-                <div className="bg-white px-2 py-0.5 rounded text-[10px] shadow text-gray-800">
-                  لوکیشن انتخاب‌شده
-                </div>
-                <div
-                  className="w-4 h-4 rounded-full border-2 border-white shadow"
-                  style={{ backgroundColor: "#2563eb" }}
-                />
-              </div>
+      {/* Mini Map Preview */}
+      <div className="w-full h-40 rounded-xl overflow-hidden border border-gray-200 relative">
+        {hasLocation ? (
+          <MapView
+            mapStyle="/map-styles/persianv1.json"
+            style={{ width: "100%", height: "100%", direction: "ltr" }}
+            initialViewState={{
+              latitude: lat!,
+              longitude: lng!,
+              zoom: 15,
+            }}
+            interactive={false} // فقط نمایش
+          >
+            <Marker latitude={lat!} longitude={lng!} anchor="bottom">
+              <Image
+                width={100}
+                height={100}
+                alt="marker"
+                src="/assets/marker-blue.svg"
+                className="w-6 h-6 drop-shadow"
+              />
             </Marker>
-          )}
-        </MapView>
-
-        {!hasLocation && (
-          <div className="absolute inset-0 flex items-center justify-center text-gray-600 text-xs pointer-events-none">
-            روی نقشه کلیک کن تا موقعیت را انتخاب کنی
+          </MapView>
+        ) : (
+          <div className="w-full h-full flex items-center justify-center text-gray-400 text-sm">
+            موقعیتی انتخاب نشده
           </div>
         )}
       </div>
 
-      {hasLocation && (
-        <p className="text-xs text-gray-500 mt-1">
-          lat: {lat?.toFixed(5)} – lng: {lng?.toFixed(5)}
-        </p>
-      )}
+      {/* Select Button */}
+      <Link
+        href="/addactivity/location-picker"
+        className="
+          mt-3 w-full block text-center bg-blue-600 text-white py-2 rounded-xl
+          text-sm font-medium
+        "
+      >
+        انتخاب موقعیت روی نقشه
+      </Link>
 
       {error && <p className="text-red-500 text-xs mt-1">{error}</p>}
     </section>

@@ -1,7 +1,7 @@
 // app/(whatever)/AddActivityPage.tsx
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import { showRehashToast } from "@/components/ui/feedback/rehashToast";
 import AddActivityHeader from "./components/AddActivityHeader";
@@ -13,7 +13,7 @@ import CapacityField from "./components/CapacityField";
 import LocationPicker from "./components/LocationPicker";
 import SubmitBar from "./components/SubmitBar";
 import JalaliDateTimeSheet from "./components/JalaliDateTimeSheet";
-
+import { useSearchParams } from "next/navigation";
 // -----------------------------
 // Types
 // -----------------------------
@@ -48,10 +48,22 @@ export default function AddActivityPage() {
     lat: null,
     lng: null,
   });
-
+  const params = useSearchParams();
+  const fromPicker = params.get("fromPicker");
+  const latQuery = params.get("lat");
+  const lngQuery = params.get("lng");
   const [errors, setErrors] = useState<FormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDateModalOpen, setIsDateModalOpen] = useState(false);
+  useEffect(() => {
+    if (fromPicker && latQuery && lngQuery) {
+      setForm((p) => ({
+        ...p,
+        lat: Number(latQuery),
+        lng: Number(lngQuery),
+      }));
+    }
+  }, [fromPicker, latQuery, lngQuery]);
 
   // -----------------------------
   // Validation
@@ -211,10 +223,7 @@ export default function AddActivityPage() {
           lat={form.lat}
           lng={form.lng}
           error={errors.location}
-          onLocationChange={(lat, lng) => {
-            setForm((prev) => ({ ...prev, lat, lng }));
-            setErrors((prev) => ({ ...prev, location: undefined }));
-          }}
+
         />
       </div>
 
