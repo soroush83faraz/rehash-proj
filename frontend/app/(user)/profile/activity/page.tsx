@@ -175,7 +175,7 @@ export default function ActivitiesPage() {
             customColor="green"
             customSize="medium"
             isFullWidth
-            className="rounded-2xl font-[600] text-[1.125rem] shadow-[0_4px_14px_rgba(64,207,17,0.25)]"
+            className="rounded-2xl font-semibold text-[1.125rem] shadow-[0_4px_14px_rgba(64,207,17,0.25)]"
           />
         </div>
       </div>

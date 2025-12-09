@@ -1,103 +1,69 @@
-// ui/activityIcons.tsx
+// components/ui/icons/Icons.tsx
 import { ActivityId } from "@/data/activities";
-import { ActivityType } from "@/types/activity";
 import { JSX } from "react";
-
-// ---------- جایی برای آیکون‌های واقعی ----------
-// اینا رو بعداً می‌تونی از Lucide یا Material یا SVG خام جایگزین کنی
-const FootballIcon = (props: React.SVGProps<SVGSVGElement>) => (
-  <svg {...props}></svg>
-);
-// -------------------------------------------------
 
 type IconComponent = (props: React.SVGProps<SVGSVGElement>) => JSX.Element;
 
+// یک آیکون ساده تر و تمیز برای همه‌ی اکتیویتی‌ها (فعلاً)
+const GenericActivityIcon: IconComponent = (props) => (
+  <svg
+    viewBox="0 0 24 24"
+    aria-hidden="true"
+    {...props}
+  >
+    <circle cx="12" cy="12" r="10" fill="currentColor" opacity="0.12" />
+    <circle
+      cx="12"
+      cy="12"
+      r="6.5"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      fill="none"
+    />
+    <path
+      d="M9 10.2C9.7 10.7 10.8 11 12 11c1.2 0 2.3-.3 3-0.8M9 13.8c.7-.5 1.8-.8 3-.8 1.2 0 2.3.3 3 .8"
+      stroke="currentColor"
+      strokeWidth="1.3"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+// اگر خواستی بعداً برای مثال فوتبال آیکون اختصاصی بزاری، اینجا عوضش کن
+const FootballIcon: IconComponent = (props) => <GenericActivityIcon {...props} />;
+
+// فعلاً همه رو به همین آیکون متصل می‌کنیم
 const activityIconMap: Record<ActivityId, IconComponent> = {
   football: FootballIcon,
-  futsal: function (props: React.SVGProps<SVGSVGElement>) {
-    throw new Error("Function not implemented.");
-  },
-  volleyball: function (props: React.SVGProps<SVGSVGElement>) {
-    throw new Error("Function not implemented.");
-  },
-  basketball: function (props: React.SVGProps<SVGSVGElement>) {
-    throw new Error("Function not implemented.");
-  },
-  badminton: function (props: React.SVGProps<SVGSVGElement>) {
-    throw new Error("Function not implemented.");
-  },
-  tennis: function (props: React.SVGProps<SVGSVGElement>) {
-    throw new Error("Function not implemented.");
-  },
-  pingpong: function (props: React.SVGProps<SVGSVGElement>) {
-    throw new Error("Function not implemented.");
-  },
-  running: function (props: React.SVGProps<SVGSVGElement>) {
-    throw new Error("Function not implemented.");
-  },
-  hiking: function (props: React.SVGProps<SVGSVGElement>) {
-    throw new Error("Function not implemented.");
-  },
-  cycling: function (props: React.SVGProps<SVGSVGElement>) {
-    throw new Error("Function not implemented.");
-  },
-  swimming: function (props: React.SVGProps<SVGSVGElement>) {
-    throw new Error("Function not implemented.");
-  },
-  crossfit: function (props: React.SVGProps<SVGSVGElement>) {
-    throw new Error("Function not implemented.");
-  },
-  gymnastics: function (props: React.SVGProps<SVGSVGElement>) {
-    throw new Error("Function not implemented.");
-  },
-  coffee: function (props: React.SVGProps<SVGSVGElement>) {
-    throw new Error("Function not implemented.");
-  },
-  cafe_hangout: function (props: React.SVGProps<SVGSVGElement>) {
-    throw new Error("Function not implemented.");
-  },
-  friendly_gathering: function (props: React.SVGProps<SVGSVGElement>) {
-    throw new Error("Function not implemented.");
-  },
-  park_walk: function (props: React.SVGProps<SVGSVGElement>) {
-    throw new Error("Function not implemented.");
-  },
-  friendly_walk: function (props: React.SVGProps<SVGSVGElement>) {
-    throw new Error("Function not implemented.");
-  },
-  cinema: function (props: React.SVGProps<SVGSVGElement>) {
-    throw new Error("Function not implemented.");
-  },
-  restaurant: function (props: React.SVGProps<SVGSVGElement>) {
-    throw new Error("Function not implemented.");
-  },
-  mafia: function (props: React.SVGProps<SVGSVGElement>) {
-    throw new Error("Function not implemented.");
-  },
-  picnic: function (props: React.SVGProps<SVGSVGElement>) {
-    throw new Error("Function not implemented.");
-  },
-  group_meal: function (props: React.SVGProps<SVGSVGElement>) {
-    throw new Error("Function not implemented.");
-  },
-  reading: function (props: React.SVGProps<SVGSVGElement>) {
-    throw new Error("Function not implemented.");
-  },
-  group_study: function (props: React.SVGProps<SVGSVGElement>) {
-    throw new Error("Function not implemented.");
-  },
-  chess: function (props: React.SVGProps<SVGSVGElement>) {
-    throw new Error("Function not implemented.");
-  },
-  puzzles: function (props: React.SVGProps<SVGSVGElement>) {
-    throw new Error("Function not implemented.");
-  },
-  study_planning: function (props: React.SVGProps<SVGSVGElement>) {
-    throw new Error("Function not implemented.");
-  },
-  discussion: function (props: React.SVGProps<SVGSVGElement>) {
-    throw new Error("Function not implemented.");
-  },
+  futsal: FootballIcon,
+  volleyball: FootballIcon,
+  basketball: FootballIcon,
+  badminton: FootballIcon,
+  tennis: FootballIcon,
+  pingpong: FootballIcon,
+  running: FootballIcon,
+  hiking: FootballIcon,
+  cycling: FootballIcon,
+  swimming: FootballIcon,
+  crossfit: FootballIcon,
+  gymnastics: FootballIcon,
+  coffee: FootballIcon,
+  cafe_hangout: FootballIcon,
+  friendly_gathering: FootballIcon,
+  park_walk: FootballIcon,
+  friendly_walk: FootballIcon,
+  cinema: FootballIcon,
+  restaurant: FootballIcon,
+  mafia: FootballIcon,
+  picnic: FootballIcon,
+  group_meal: FootballIcon,
+  reading: FootballIcon,
+  group_study: FootballIcon,
+  chess: FootballIcon,
+  puzzles: FootballIcon,
+  study_planning: FootballIcon,
+  discussion: FootballIcon,
 };
 
 type ActivityIconProps = {
@@ -105,6 +71,6 @@ type ActivityIconProps = {
 } & React.SVGProps<SVGSVGElement>;
 
 export function ActivityIcon({ type, ...props }: ActivityIconProps) {
-  const Icon = activityIconMap[type] ?? FootballIcon;
+  const Icon = activityIconMap[type] ?? GenericActivityIcon;
   return <Icon {...props} />;
 }
