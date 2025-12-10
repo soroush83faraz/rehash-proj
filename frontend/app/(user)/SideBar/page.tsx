@@ -2,15 +2,17 @@
 
 import React, { useState } from "react";
 import AppSidebar, { SidebarItem } from "../../../components/ui/drawer/SideBar";
+import { useRouter } from "next/navigation";
 
 export default function Page() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const router = useRouter();
 
   const items: SidebarItem[] = [
     {
       label: "پروفایل کاربری",
       description: "مشاهده و ویرایش اطلاعات",
-      // icon: <YourIconHere />,  // بعداً هرچی دوست داشتی
+      icon: <span className="text-lg">👤</span>, // پروفایل
       onClick: () => {
         console.log("گرفتیم رفتیم پروفایل");
       },
@@ -18,12 +20,15 @@ export default function Page() {
     {
       label: "فعالیت‌ها",
       description: "لیست فعالیت‌های من",
+      icon: <span className="text-lg">📋</span>, // لیست / فعالیت
       onClick: () => {
+        router.push("/SideBar/MyActivities");
         console.log("رفتیم صفحه فعالیت‌ها");
       },
     },
     {
       label: "تنظیمات",
+      icon: <span className="text-lg">⚙️</span>, // تنظیمات
       onClick: () => {
         console.log("صفحه تنظیمات");
       },
@@ -31,7 +36,7 @@ export default function Page() {
     {
       label: "خروج از حساب",
       tone: "danger",
-      description: "خروج از هورا",
+      icon: <span className="text-lg">🚪</span>, // خروج
       onClick: () => {
         console.log("خروج کاربر");
       },

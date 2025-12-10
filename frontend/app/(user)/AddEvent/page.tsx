@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import { showRehashToast } from "@/components/ui/feedback/rehashToast";
-import AddActivityHeader from "./components/AddActivityHeader";
+import AddActivityHeader from "./components/AddEventHeader";
 import CategoryField from "./components/CategoryField";
 import SubcategoryField from "./components/SubCategoryField";
 import NameDescriptionFields from "./components/NameDescriptionFields";

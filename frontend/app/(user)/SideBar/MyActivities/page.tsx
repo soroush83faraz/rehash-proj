@@ -60,10 +60,6 @@ export default function MyActivitiesPage() {
           <ActivityCard
             key={activity.id}
             activity={activity}
-            onPress={(a) => {
-              console.log("open activity:", a.id);
-              // اینجا بعداً می‌تونی بری به جزئیات فعالیت
-            }}
           />
         ))}
       </div>
