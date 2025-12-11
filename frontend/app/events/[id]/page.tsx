@@ -1,47 +1,79 @@
-// app/events/[id]/page.tsx
+// src/app/events/[id]/page.tsx
 "use client";
 
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 
-import EventDetailsCard from "@/components/ui/cards/EventDetailsCard";
-import { fetchEventById, type EventDetailsApi } from "@/lib/api/events";
+import EventDetailsCard, {
+  type EventDetailsCardProps,
+  type Member,
+} from "@/components/ui/cards/EventDetailsCard";
+import { apiFetch } from "@/lib/api";
+import RehashText from "@/components/ui/typography/RehashText";
+
+// If you have a strong backend type, use that instead of any
+type EventDetailsApi = any;
 
 export default function EventDetailsPage() {
+  // ✅ New way: useParams in client components
   const params = useParams<{ id: string }>();
   const rawId = params?.id;
 
-  // In case Next gives you `string | string[]`
-  const id = Array.isArray(rawId) ? rawId[0] : rawId;
+  // handle possible array case: ["123"] etc.
+  const id =
+    typeof rawId === "string"
+      ? rawId
+      : Array.isArray(rawId)
+      ? rawId[0]
+      : undefined;
 
-  const [event, setEvent] = useState<EventDetailsApi | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [details, setDetails] = useState<EventDetailsCardProps | null>(null);
 
   useEffect(() => {
-    if (!id) {
-      setError("شناسه رویداد نامعتبر است.");
-      setLoading(false);
-      return;
-    }
+    if (!id) return; // wait until params are ready
 
     let cancelled = false;
 
     async function load() {
       try {
         setLoading(true);
-        const data = await fetchEventById(id);
-        if (!cancelled) {
-          setEvent(data);
-          setError(null);
+        setError(null);
+
+        const res = await apiFetch(`/events/${id}`);
+
+        if (!res.ok) {
+          if (res.status === 404) {
+            if (!cancelled) {
+              setError("این فعالیت یافت نشد.");
+            }
+          } else if (res.status === 401) {
+            if (!cancelled) {
+              setError("برای مشاهده جزئیات این فعالیت باید وارد شوید.");
+            }
+          } else {
+            if (!cancelled) {
+              setError("خطایی در دریافت اطلاعات فعالیت رخ داد.");
+            }
+          }
+          return;
         }
-      } catch (err) {
-        console.error(err);
+
+        const data = (await res.json()) as EventDetailsApi;
+        const mapped = mapEventApiToDetailsPropsSafe(data);
+
         if (!cancelled) {
-          setError("مشکلی در دریافت اطلاعات این فعالیت پیش آمد.");
+          setDetails(mapped);
+        }
+      } catch (e) {
+        if (!cancelled) {
+          setError("ارتباط با سرور برقرار نشد.");
         }
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     }
 
@@ -52,66 +84,93 @@ export default function EventDetailsPage() {
     };
   }, [id]);
 
-  // Loading state
-  if (loading && !event && !error) {
+  if (!id) {
+    // params not resolved yet
     return (
-      <div className="mx-auto max-w-md p-4">
-        <p className="text-center text-sm text-gray-500">در حال بارگذاری...</p>
+      <div className="flex h-full w-full items-center justify-center bg-white">
+        <RehashText className="text-sm text-gray-500">
+          در حال آماده‌سازی صفحه...
+        </RehashText>
       </div>
     );
   }
 
-  // Error / invalid / not found
-  if (error || !event || !id) {
+  if (loading) {
     return (
-      <EventDetailsCard
-        id={id ?? ""}
-        name=""
-        description=""
-        activityType=""
-        startDateTime=""
-        capacity={0}
-        membersCount={0}
-        locationName=""
-        members={[]}
-        initialIsMember={false}
-        errorMessage={error ?? "فعالیت پیدا نشد."}
-      />
+      <div className="flex h-full w-full items-center justify-center bg-white">
+        <RehashText className="text-sm text-gray-500">
+          در حال بارگذاری جزئیات فعالیت...
+        </RehashText>
+      </div>
     );
   }
 
-  // Map backend → EventDetailsCard props (inline)
-  const mapped = {
-    id: event.id,
-    name: event.name,
-    description: event.description,
-    activityType: event.activity,
-    startDateTime: new Intl.DateTimeFormat("fa-IR", {
-      dateStyle: "full",
-      timeStyle: "short",
-    }).format(new Date(event.startTime)),
-    capacity: event.maxParticipants,
-    membersCount: event.participantCount,
-    locationName: event.location
-      ? `(${event.location.latitude.toFixed(
-          4
-        )}, ${event.location.longitude.toFixed(4)})`
-      : "مکان روی نقشه",
-    latitude: event.location?.latitude,
-    longitude: event.location?.longitude,
-    members: event.members.map((m) => {
-      const fullName = `${m.user.profile.firstName ?? ""} ${
-        m.user.profile.lastName ?? ""
-      }`.trim();
+  if (error) {
+    return (
+      <div className="flex h-full w-full items-center justify-center bg-white">
+        <RehashText className="text-sm text-red-600 text-center">
+          {error}
+        </RehashText>
+      </div>
+    );
+  }
 
-      return {
-        id: m.user.id,
-        name: fullName || "کاربر بدون نام",
-        avatarUrl: m.user.profile.avatarUrl ?? undefined,
-      };
-    }),
-    initialIsMember: event.isMember,
+  if (!details) {
+    return null;
+  }
+
+  return (
+    <div className="h-screen w-screen bg-white">
+      <EventDetailsCard {...details} />
+    </div>
+  );
+}
+
+/**
+ * SAFE mapper from backend event → EventDetailsCardProps
+ * (adapt field names to your actual API)
+ */
+function mapEventApiToDetailsPropsSafe(
+  data: EventDetailsApi
+): EventDetailsCardProps {
+  const location = data.location ?? {};
+
+  const members: Member[] = (data.members ?? []).map((m: any): Member => {
+    const user = m.user ?? {};
+    const profile = user.profile ?? {};
+
+    const firstName = profile.firstName ?? "";
+    const lastName = profile.lastName ?? "";
+
+    const fullNameRaw = `${firstName} ${lastName}`.trim();
+    const fullName = fullNameRaw || user.username || "کاربر";
+
+    return {
+      id: user.id ?? m.id ?? "",
+      name: fullName,
+      avatarUrl: profile.avatarUrl ?? user.avatarUrl ?? undefined,
+    };
+  });
+
+  return {
+    id: data.id,
+    name: data.name ?? data.title ?? "",
+    description: data.description ?? "",
+    activityType: data.activityType ?? data.type ?? "",
+    startDateTime:
+      data.startDateTime ?? data.start_date_time ?? data.start_time ?? "",
+    capacity: data.capacity ?? data.maxParticipants ?? members.length ?? 0,
+    membersCount:
+      data.membersCount ?? data.members_count ?? data.members?.length ?? 0,
+    locationName: location.name ?? data.locationName ?? "",
+    latitude: location.latitude ?? data.latitude ?? undefined,
+    longitude: location.longitude ?? data.longitude ?? undefined,
+    members,
+    initialIsMember: !!(
+      data.isMember ??
+      data.is_member ??
+      data.currentUserIsMember
+    ),
+    isHost: !!(data.is_host ?? data.isHost ?? data.currentUserIsHost),
   };
-
-  return <EventDetailsCard {...mapped} />;
 }

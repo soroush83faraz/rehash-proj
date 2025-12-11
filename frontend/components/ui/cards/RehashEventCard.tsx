@@ -3,17 +3,12 @@
 
 import React, { useEffect, useState } from "react";
 import { Card, CardBody, CardHeader, Chip } from "@heroui/react";
+import { useRouter } from "next/navigation";
 
 import RehashButton from "@/components/ui/buttons/RehashButton";
-import RehashText from "@/components/ui/typography/RehashText";
-import EventDetailsCard, {
-  type EventDetailsCardProps,
-} from "@/components/ui/cards/EventDetailsCard";
-import { apiFetch } from "@/lib/api";
-import { mapEventApiToDetailsProps } from "@/lib/mappers/eventMappers";
-import type { EventDetailsApi } from "@/lib/api/events";
-import { useAuthStore } from "@/store/auth";
 import { showRehashToast } from "@/components/ui/feedback/rehashToast";
+import { useAuthStore } from "@/store/auth";
+import { apiFetch } from "@/lib/api";
 
 // =======================
 // Types & helpers
@@ -71,20 +66,13 @@ const RehashEventCard: React.FC<RehashEventCardProps> = ({
   activity,
   isActive = false,
 }) => {
+  const router = useRouter();
   const { accessToken } = useAuthStore();
 
-  // local activity state (for memberCount updates)
   const [localActivity, setLocalActivity] = useState<Activity>(activity);
   const [isMember, setIsMember] = useState<boolean>(activity.isMember);
   const [isJoining, setIsJoining] = useState(false);
 
-  // details state
-  const [showDetails, setShowDetails] = useState(false);
-  const [details, setDetails] = useState<EventDetailsCardProps | null>(null);
-  const [detailsLoading, setDetailsLoading] = useState(false);
-  const [detailsError, setDetailsError] = useState<string | null>(null);
-
-  // sync when activity changes (e.g. new event)
   useEffect(() => {
     setLocalActivity(activity);
     setIsMember(activity.isMember);
@@ -96,7 +84,6 @@ const RehashEventCard: React.FC<RehashEventCardProps> = ({
 
   const [date, time] = localActivity.startTime.split(" - ");
 
-  // 🔹 join logic
   const handleJoinClick = async () => {
     if (isMember || isJoining) return;
 
@@ -163,92 +150,10 @@ const RehashEventCard: React.FC<RehashEventCardProps> = ({
     }
   };
 
-  // 🔹 open details (fetch + show EventDetailsCard)
-  const handleOpenDetails = async () => {
-    if (detailsLoading) return;
-
-    if (!accessToken) {
-      setDetailsError("برای مشاهده جزئیات این فعالیت باید وارد شوید.");
-      setShowDetails(true);
-      return;
-    }
-
-    setDetailsError(null);
-    setDetailsLoading(true);
-
-    try {
-      const res = await apiFetch(`/events/${localActivity.id}`);
-
-      if (res.status === 401) {
-        setDetailsError("جلسه شما منقضی شده است. لطفاً دوباره وارد شوید.");
-        setShowDetails(true);
-        return;
-      }
-
-      if (!res.ok) {
-        if (res.status === 404) {
-          setDetailsError("این فعالیت یافت نشد.");
-        } else {
-          setDetailsError("خطایی در دریافت اطلاعات فعالیت رخ داد.");
-        }
-        setShowDetails(true);
-        return;
-      }
-
-      const data = (await res.json()) as EventDetailsApi;
-
-      let mapped = mapEventApiToDetailsProps(data);
-
-      // مطمئن شو کارت می‌داند کاربر عضو است اگر از قبل join کرده
-      mapped = {
-        ...mapped,
-        initialIsMember: isMember || mapped.initialIsMember,
-        isHost: (data as any).is_host ?? (data as any).isHost ?? mapped.isHost,
-      };
-
-      setDetails(mapped);
-      setShowDetails(true);
-    } catch (err) {
-      console.error("Error loading event details", err);
-      setDetailsError("ارتباط با سرور برقرار نشد.");
-      setShowDetails(true);
-    } finally {
-      setDetailsLoading(false);
-    }
+  const handleOpenDetails = () => {
+    router.push(`/events/${localActivity.id}`);
   };
 
-  const handleCloseDetails = () => {
-    setShowDetails(false);
-  };
-
-  // =======================
-  // Render – details mode
-  // =======================
-  if (showDetails) {
-    return (
-      <div className="w-full h-full">
-        {detailsLoading && (
-          <RehashText className="text-center text-sm text-gray-500">
-            در حال بارگذاری جزئیات فعالیت...
-          </RehashText>
-        )}
-
-        {detailsError && !detailsLoading && (
-          <RehashText className="text-center text-sm text-red-600">
-            {detailsError}
-          </RehashText>
-        )}
-
-        {!detailsLoading && !detailsError && details && (
-          <EventDetailsCard {...details} onClose={handleCloseDetails} />
-        )}
-      </div>
-    );
-  }
-
-  // =======================
-  // Render – summary card
-  // =======================
   return (
     <Card
       shadow="none"
@@ -269,7 +174,7 @@ const RehashEventCard: React.FC<RehashEventCardProps> = ({
 
         {/* center: activity info */}
         <div className="flex-1 min-w-0 flex flex-col gap-1">
-          {/* title – clickable span (not button) */}
+          {/* ----- Line 1: title ----- */}
           <div className="flex items-center justify-between gap-2">
             <span
               role="button"
@@ -290,8 +195,8 @@ const RehashEventCard: React.FC<RehashEventCardProps> = ({
             </span>
           </div>
 
-          {/* category + date + time + members */}
-          <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-gray-600">
+          {/* ----- Line 2: category only ----- */}
+          <div className="mt-1 flex justify-start">
             <Chip
               size="sm"
               radius="full"
@@ -300,7 +205,10 @@ const RehashEventCard: React.FC<RehashEventCardProps> = ({
             >
               {getCategoryLabel(localActivity.category)}
             </Chip>
+          </div>
 
+          {/* ----- Line 3: date + time + members ----- */}
+          <div className="mt-1 flex flex-wrap items-center gap-3 text-[11px] text-gray-600">
             {date && (
               <span className="flex items-center gap-1">
                 <span>📅</span>
@@ -324,7 +232,7 @@ const RehashEventCard: React.FC<RehashEventCardProps> = ({
           </div>
         </div>
 
-        {/* right: chip + arrow */}
+        {/* right: chip + clickable arrow */}
         <div className="flex flex-col items-center justify-between h-[68px] shrink-0">
           <Chip
             size="sm"
@@ -333,14 +241,19 @@ const RehashEventCard: React.FC<RehashEventCardProps> = ({
           >
             {isMember ? "عضو" : "مهمان"}
           </Chip>
-          <span className="w-7 h-7 rounded-full bg-white shadow-sm flex items-center justify-center text-gray-400 text-lg">
+          <span
+            className="w-7 h-7 rounded-full bg-white shadow-sm flex items-center justify-center text-gray-400 text-lg cursor-pointer"
+            onClick={(e) => {
+              e.stopPropagation();
+              handleOpenDetails();
+            }}
+          >
             ›
           </span>
         </div>
       </CardHeader>
 
       <CardBody className="pb-3 pt-0 px-4">
-        {/* join button */}
         <RehashButton
           text={
             isMember
