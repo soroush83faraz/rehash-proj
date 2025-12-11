@@ -14,6 +14,7 @@ type EventWrapperProps = {
 type SheetData = {
   id: string;
   title: string;
+  activityName?: string;
   location?: string;
   startTime?: string;
   capacity?: number;
@@ -66,6 +67,7 @@ export default function EventWrapper({ eventId, onClose }: EventWrapperProps) {
           setSheetData({
             id: e.id,
             title: e.name,
+            // activityName: e.activity?.name ?? "",  uncomment when endpoint's ready
             location: locationLabel,
             startTime: formattedStart,
             capacity: e.maxParticipants,
@@ -114,6 +116,7 @@ export default function EventWrapper({ eventId, onClose }: EventWrapperProps) {
       onClose={handleClose}
       id={sheetData.id}
       title={sheetData.title}
+      activityName={sheetData.activityName}
       location={sheetData.location}
       startTime={sheetData.startTime}
       capacity={sheetData.capacity}

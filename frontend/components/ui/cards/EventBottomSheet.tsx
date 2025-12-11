@@ -14,13 +14,12 @@ type EventBottomSheetProps = {
   id: string;
   title: string;
 
-  location?: string; // فقط برای نمایش یا ساب‌کتگوری در صورت نیاز
+  location?: string;
   startTime?: string;
 
   capacity?: number;
   participantsCount?: number;
 
-  // اگر از مپ دسته‌بندی داری:
   category?: ActivityCategory;
   subcategory?: string;
 
@@ -28,6 +27,9 @@ type EventBottomSheetProps = {
   lng?: number;
 
   initialIsJoined?: boolean;
+
+  // 🔹 NEW: activity.name from backend
+  activityName?: string;
 };
 
 export default function EventBottomSheet({
@@ -44,12 +46,14 @@ export default function EventBottomSheet({
   lat,
   lng,
   initialIsJoined = false,
+  activityName,
 }: EventBottomSheetProps) {
   const activity: Activity = {
     id,
     name: title,
+    activityName, // can be undefined, that's fine (optional)
     category: category ?? "fun",
-    subcategory: subcategory ?? (location ?? ""),
+    subcategory: subcategory ?? location ?? "",
     startTime: startTime ?? "",
     capacity: capacity ?? 0,
     memberCount: participantsCount ?? 0,

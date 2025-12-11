@@ -18,8 +18,8 @@ export type ActivityCategory = "sports" | "fun" | "intellectual";
 
 export interface Activity {
   id: string;
-  name: string;
-  category: ActivityCategory;
+  name: string; // event title (backend: name)
+  activityName?: string; // activity.name from backend (optional)
   subcategory: string;
   startTime: string; // e.g. "۱۴۰۳/۰۹/۱۵ - ۱۷:۰۰"
   capacity: number;
@@ -27,6 +27,7 @@ export interface Activity {
   lat?: number;
   lng?: number;
   isMember: boolean;
+  category: ActivityCategory;
 }
 
 const getCategoryEmoji = (category: ActivityCategory) => {
@@ -154,6 +155,12 @@ const RehashEventCard: React.FC<RehashEventCardProps> = ({
     router.push(`/events/${localActivity.id}`);
   };
 
+  // label for line 2: prefer backend activity.name, fallback to category label
+  const activityLabel =
+    localActivity.activityName && localActivity.activityName.trim().length > 0
+      ? localActivity.activityName
+      : getCategoryLabel(localActivity.category);
+
   return (
     <Card
       shadow="none"
@@ -195,7 +202,7 @@ const RehashEventCard: React.FC<RehashEventCardProps> = ({
             </span>
           </div>
 
-          {/* ----- Line 2: category only ----- */}
+          {/* ----- Line 2: backend activity.name or category label ----- */}
           <div className="mt-1 flex justify-start">
             <Chip
               size="sm"
@@ -203,7 +210,7 @@ const RehashEventCard: React.FC<RehashEventCardProps> = ({
               variant="bordered"
               className="border-[#40CF11] text-[#2F7021] bg-[#E8FAE2]"
             >
-              {getCategoryLabel(localActivity.category)}
+              {activityLabel}
             </Chip>
           </div>
 
