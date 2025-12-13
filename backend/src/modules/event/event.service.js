@@ -95,7 +95,9 @@ module.exports.getEvent = async (eventId, userId) => {
       include: {
         activity: {
           select: {
-            id: true
+            id: true,
+            name: true,
+            type:true
           }
         },
         host: {
@@ -193,7 +195,7 @@ module.exports.getEvent = async (eventId, userId) => {
         maxParticipants: event.maxParticipants,
         participantCount,
 
-        activity:event.activity.id,
+        activity:event.activity,
 
         location: {
             latitude,
@@ -343,6 +345,9 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
 
       -- Activity
       a.id AS "activityId",
+      a.name AS "activityName",
+      a.type AS "activityType",
+      a.icon AS "activityIcon",
 
       -- Is this user the host?
       (e."hostId" = '${userId}') AS "isHost",
@@ -399,7 +404,12 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
        distance: r.distance
      },
 
-     activity: r.activityId,
+     activity: {
+      id: r.activityId,
+      name: r.activityName,
+      type: r.activityType
+    },
+
      isHost: r.isHost,
      isMember: r.isMember
    };
