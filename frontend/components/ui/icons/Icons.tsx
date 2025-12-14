@@ -67,6 +67,7 @@ export const createIconFromSvg = (svgString: string) => {
     </g>
   `;
 
+  // eslint-disable-next-line react/display-name
   return (props: SVGProps<SVGSVGElement>) => (
     <svg
       viewBox="0 0 24 24"

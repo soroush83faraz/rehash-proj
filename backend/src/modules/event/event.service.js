@@ -347,7 +347,6 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
       a.id AS "activityId",
       a.name AS "activityName",
       a.type AS "activityType",
-      a.icon AS "activityIcon",
 
       -- Is this user the host?
       (e."hostId" = '${userId}') AS "isHost",
