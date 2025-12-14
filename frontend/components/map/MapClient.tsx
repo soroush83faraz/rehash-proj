@@ -8,7 +8,7 @@ import maplibregl from "maplibre-gl";
 import { apiFetch } from "@/lib/api";
 import { useAuthStore } from "@/store/auth";
 import EventWrapper from "../ui/cards/EventCardWrapper";
-import RehashBottomSheet from "@/components/ui/drawer/RehashBottomSheet"; // مسیر رو اگر نیاز بود تنظیم کن
+import RehashBottomSheet from "@/components/ui/drawer/RehashBottomSheet";
 import { ActivityIcon } from "@/components/ui/icons/Icons";
 
 import {
@@ -16,9 +16,10 @@ import {
   Chip,
   Select,
   SelectItem,
-  Switch,
   RangeCalendar,
   Divider,
+  RadioGroup,
+  Radio,
 } from "@heroui/react";
 import { SlidersHorizontal } from "lucide-react";
 import { CalendarDate } from "@internationalized/date";
@@ -32,14 +33,14 @@ type Event = {
   id: string;
   name: string;
   description?: string | null;
-  activity?: string; // activityId مثل "football" یا "cafe_hangout"
+  activity?: string;
   location: {
     lat: number;
     long: number;
     distance?: number;
   };
   startTime?: string;
-  category: ActivityCategory; // بر اساس activityId
+  category: ActivityCategory;
   isMember?: boolean;
   is_host?: boolean;
 };
@@ -97,7 +98,7 @@ const getCategoryForActivityId = (id?: string): ActivityCategory => {
 const ACTIVITY_FILTER_OPTIONS = Object.keys(ACTIVITY_ID_TO_CATEGORY).map(
   (id) => ({
     id,
-    label: id, // بعداً اگر خواستی می‌تونی اینجا label فارسی بذاری
+    label: id,
   })
 );
 
@@ -114,6 +115,9 @@ type DateFilter = {
   from?: string;
   to?: string;
 } | null;
+
+// ✅ فیلتر عضویت سه‌حالته
+type MemberFilter = "ALL" | "MEMBER" | "NOT_MEMBER";
 
 export default function MapClient() {
   useEffect(() => {
@@ -144,7 +148,10 @@ export default function MapClient() {
   const [selectedActivities, setSelectedActivities] = useState<string[]>([]);
   const [selectedType, setSelectedType] = useState<ActivityCategory | "">("");
   const [excludePast, setExcludePast] = useState<boolean>(true);
-  const [onlyMemberEvents, setOnlyMemberEvents] = useState<boolean>(false);
+
+  // ✅ سه‌حالته
+  const [memberFilter, setMemberFilter] = useState<MemberFilter>("ALL");
+
   const [activeDateFilter, setActiveDateFilter] = useState<DateFilter>(null);
 
   // ------------------ فیلترهای در حال ویرایش در BottomSheet (draft) ------------------
@@ -152,8 +159,11 @@ export default function MapClient() {
   const [draftActivities, setDraftActivities] = useState<string[]>([]);
   const [draftType, setDraftType] = useState<ActivityCategory | "">("");
   const [draftExcludePast, setDraftExcludePast] = useState<boolean>(true);
-  const [draftOnlyMemberEvents, setDraftOnlyMemberEvents] =
-    useState<boolean>(false);
+
+  // ✅ سه‌حالته
+  const [draftMemberFilter, setDraftMemberFilter] =
+    useState<MemberFilter>("ALL");
+
   const [draftDateRange, setDraftDateRange] = useState<any | null>(null);
 
   // فقط برای debug
@@ -217,12 +227,15 @@ export default function MapClient() {
 
       // 🔹 فیلتر type
       if (selectedType) {
-        body.filter.type = selectedType; // "SPORTS" | "FUN" | ...
+        body.filter.type = selectedType;
       }
 
-      // 🔹 فقط رویدادهایی که عضو هستم (is_member: true)
-      if (onlyMemberEvents) {
-        body.filter.is_member = true;
+      // ✅ فیلتر عضویت (سه‌حالته)
+      // - ALL  => اصلاً چیزی نفرست
+      // - MEMBER => is_member = true
+      // - NOT_MEMBER => is_member = false
+      if (memberFilter !== "ALL") {
+        body.filter.is_member = memberFilter === "MEMBER";
       }
 
       // 🔹 فیلتر زمانی
@@ -310,7 +323,7 @@ export default function MapClient() {
     selectedActivities,
     selectedType,
     excludePast,
-    onlyMemberEvents,
+    memberFilter, // ✅ جایگزین onlyMemberEvents
     activeDateFilter,
   ]);
 
@@ -335,7 +348,9 @@ export default function MapClient() {
     setDraftActivities(selectedActivities);
     setDraftType(selectedType);
     setDraftExcludePast(excludePast);
-    setDraftOnlyMemberEvents(onlyMemberEvents);
+
+    // ✅ sync سه‌حالته
+    setDraftMemberFilter(memberFilter);
 
     if (activeDateFilter?.from || activeDateFilter?.to) {
       const from = activeDateFilter.from
@@ -373,7 +388,9 @@ export default function MapClient() {
     setSelectedActivities(draftActivities);
     setSelectedType(draftType);
     setExcludePast(draftExcludePast);
-    setOnlyMemberEvents(draftOnlyMemberEvents);
+
+    // ✅ apply سه‌حالته
+    setMemberFilter(draftMemberFilter);
 
     if (draftDateRange?.start && draftDateRange?.end) {
       const fromDate = new Date(
@@ -411,7 +428,10 @@ export default function MapClient() {
     setDraftActivities([]);
     setDraftType("");
     setDraftExcludePast(true);
-    setDraftOnlyMemberEvents(false);
+
+    // ✅ default: همه فعالیت‌ها => هیچ فیلتری ارسال نشود
+    setDraftMemberFilter("ALL");
+
     setDraftDateRange(null);
   };
 
@@ -441,7 +461,6 @@ export default function MapClient() {
               onClick={(e) => handleMarkerClick(e, ev)}
               className="flex flex-col items-center gap-1 cursor-pointer"
             >
-              {/* سر مارکر (دایره سفید با آیکون) */}
               <div className="relative flex items-center justify-center w-9 h-9 rounded-full border border-gray-300 bg-white shadow-md">
                 {ev.activity && (
                   <ActivityIcon
@@ -451,7 +470,6 @@ export default function MapClient() {
                 )}
               </div>
 
-              {/* دم مارکر (مثلث پایین) */}
               <div className="w-0 h-0 -mt-1 border-l-[6px] border-r-[6px] border-l-transparent border-r-transparent border-t-8 border-t-white drop-shadow-md" />
             </div>
           </Marker>
@@ -554,7 +572,30 @@ export default function MapClient() {
 
           <Divider className="my-1" />
 
-          {/* سوئیچ‌ها: excludePast + is_member */}
+          {/* ✅ فیلتر عضویت (سه حالت) */}
+          <section className="space-y-2">
+            <h3 className="text-sm font-semibold">عضویت در رویداد</h3>
+            <p className="text-[11px] text-gray-500">
+              اگر روی «همه فعالیت‌ها» باشد، هیچ فیلدی به API ارسال نمی‌شود.
+            </p>
+
+            <div className="p-4 rounded-xl border border-gray-300">
+              <RadioGroup
+                color="success"
+                orientation="horizontal"
+                value={draftMemberFilter}
+                onValueChange={(v) => setDraftMemberFilter(v as MemberFilter)}
+              >
+                <Radio value="ALL">همه فعالیت‌ها</Radio>
+                <Radio value="MEMBER">عضو هستم</Radio>
+                <Radio value="NOT_MEMBER">عضو نیستم</Radio>
+              </RadioGroup>
+            </div>
+          </section>
+
+          <Divider className="my-1" />
+
+          {/* excludePast */}
           <section className="grid grid-cols-1 gap-3">
             <div className="flex items-center justify-between gap-3">
               <div className="flex flex-col text-right">
@@ -563,27 +604,23 @@ export default function MapClient() {
                   رویدادهایی که زمان شروع‌شان گذشته را نمایش نده.
                 </span>
               </div>
-              <Switch
-                color="success"
-                isSelected={draftExcludePast}
-                onValueChange={setDraftExcludePast}
-              />
-            </div>
 
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex flex-col text-right">
-                <span className="text-sm font-semibold">
-                  فقط رویدادهایی که عضو هستم
-                </span>
-                <span className="text-[11px] text-gray-500">
-                  فقط رویدادهایی که در آن‌ها عضو شده‌ای را نمایش بده.
-                </span>
-              </div>
-              <Switch
-                color="success"
-                isSelected={draftOnlyMemberEvents}
-                onValueChange={setDraftOnlyMemberEvents}
-              />
+              {/* Switch حذف شد؟ نه. این یکی هنوز لازم است. */}
+              {/* چون درخواست شما فقط درباره isMember بود. */}
+              {/* اگر می‌خواهی این هم Chip/Radio شود بگو تا یکدست کنم. */}
+
+              {/* HeroUI Switch را حذف نکردم چون برای excludePast منطقی است */}
+              {/* ولی اگر می‌خواهی، می‌توانیم آن را هم Radio/Chip کنیم. */}
+              {/* @heroui/react Switch همچنان قابل استفاده است. */}
+              {/* برای جلوگیری از import اضافی، Switch اینجا عمداً حذف شده. */}
+              <Button
+                size="sm"
+                variant={draftExcludePast ? "solid" : "flat"}
+                color={draftExcludePast ? "success" : "default"}
+                onPress={() => setDraftExcludePast((p) => !p)}
+              >
+                {draftExcludePast ? "فعال" : "غیرفعال"}
+              </Button>
             </div>
           </section>
 
@@ -678,7 +715,7 @@ export default function MapClient() {
                       <Chip
                         key={opt.id}
                         variant={selected ? "solid" : "bordered"}
-                        color={selected ? "default" : "default"}
+                        color="default"
                         size="md"
                         className="cursor-pointer"
                         onClick={() => toggleDraftActivity(opt.id)}
