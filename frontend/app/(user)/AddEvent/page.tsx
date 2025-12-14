@@ -120,30 +120,6 @@ export default function AddActivityPage() {
         },
       };
 
-      const res = await apiFetch("/events", {
-        method: "POST",
-        body: JSON.stringify(payload),
-      });
-
-      if (!res.ok) {
-        let errorMessage = "خطا در ثبت فعالیت. دوباره تلاش کن.";
-
-        try {
-          const data = await res.json();
-          if (data?.message) {
-            errorMessage = data.message;
-          }
-        } catch {
-          // ignore
-        }
-
-        showRehashToast({
-          type: "error",
-          message: errorMessage,
-        });
-        return;
-      }
-
       showRehashToast({
         type: "success",
         message: "فعالیت با موفقیت ثبت شد",

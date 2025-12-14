@@ -4,17 +4,20 @@ import { useEffect, useState } from "react";
 import { Chip, Input } from "@heroui/react";
 
 import { apiFetch } from "@/lib/api";
-import { useAuthStore } from "@/store/auth";
 
-// اگر جای دیگه تعریف شده، این type رو از همون‌جا import کن
 type ActivityCategory = "sports" | "fun" | "intellectual";
 
-// شکل دیتای برگردونده شده از بک‌اند
-type ActivityTemplate = {
+type BackendActivity = {
   id: string;
-  type: "SPORTS" | "FUN" | "INTELLECTUAL";
   name: string;
   showcaseImageUrl: string;
+};
+
+type BackendKey = "SPORTS" | "FUN" | "INTELLECTUAL";
+
+type BackendResponse = {
+  message: string;
+  data: Partial<Record<BackendKey, BackendActivity[]>>;
 };
 
 type OptionsState = Record<ActivityCategory, string[]>;
@@ -26,7 +29,7 @@ type Props = {
   onChange: (v: string) => void;
 };
 
-const TYPE_MAP: Record<ActivityTemplate["type"], ActivityCategory> = {
+const KEY_TO_CATEGORY: Record<BackendKey, ActivityCategory> = {
   SPORTS: "sports",
   FUN: "fun",
   INTELLECTUAL: "intellectual",
@@ -47,9 +50,6 @@ export default function SubcategoryField({
   const [isLoading, setIsLoading] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
 
-  const { setAuth } = useAuthStore();
-
-  // فقط یک بار روی mount دیتا رو از بک‌اند بگیر
   useEffect(() => {
     let cancelled = false;
 
@@ -58,14 +58,10 @@ export default function SubcategoryField({
         setIsLoading(true);
         setFetchError(null);
 
-        setAuth("***REMOVED-JWT***");
-
-        const res = await apiFetch("/activities/get-all-activities");
-        const json = await res.json();
+        const res = await apiFetch("/activities");
+        const json: BackendResponse = await res.json();
 
         if (cancelled) return;
-
-        const list: ActivityTemplate[] = json?.data ?? [];
 
         const grouped: OptionsState = {
           sports: [],
@@ -73,26 +69,26 @@ export default function SubcategoryField({
           intellectual: [],
         };
 
-        list.forEach((item) => {
-          const cat = TYPE_MAP[item.type];
-          if (!cat) return;
+        const dataObj = json?.data ?? {};
 
-          // اگر نمی‌خوای تکراری باشه:
-          if (!grouped[cat].includes(item.name)) {
-            grouped[cat].push(item.name);
-          }
-        });
+        (Object.entries(dataObj) as [BackendKey, BackendActivity[]][])
+          .forEach(([key, arr]) => {
+            const cat = KEY_TO_CATEGORY[key];
+            if (!cat || !Array.isArray(arr)) return;
+
+            arr.forEach((item) => {
+              if (item?.name && !grouped[cat].includes(item.name)) {
+                grouped[cat].push(item.name);
+              }
+            });
+          });
 
         setOptions(grouped);
       } catch (err) {
         console.error("Error fetching activities:", err);
-        if (!cancelled) {
-          setFetchError("خطا در دریافت لیست فعالیت‌ها");
-        }
+        if (!cancelled) setFetchError("خطا در دریافت لیست فعالیت‌ها");
       } finally {
-        if (!cancelled) {
-          setIsLoading(false);
-        }
+        if (!cancelled) setIsLoading(false);
       }
     }
 
@@ -101,7 +97,7 @@ export default function SubcategoryField({
     return () => {
       cancelled = true;
     };
-  }, [setAuth]);
+  }, []); // ✅ فقط یک بار
 
   const items = category ? options[category] : [];
 

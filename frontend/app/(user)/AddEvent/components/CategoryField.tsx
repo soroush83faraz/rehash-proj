@@ -3,14 +3,20 @@
 import { useEffect, useState } from "react";
 import { Select, SelectItem } from "@heroui/react";
 import { apiFetch } from "@/lib/api";
-import { useAuthStore } from "@/store/auth";
 
 type ActivityCategory = "sports" | "fun" | "intellectual";
 
 type BackendActivity = {
   id: string;
-  type: "SPORTS" | "FUN" | "INTELLECTUAL";
   name: string;
+  showcaseImageUrl?: string;
+};
+
+type BackendKey = "SPORTS" | "FUN" | "INTELLECTUAL";
+
+type BackendResponse = {
+  message: string;
+  data: Partial<Record<BackendKey, BackendActivity[]>>;
 };
 
 type Props = {
@@ -19,10 +25,16 @@ type Props = {
   onChange: (v: ActivityCategory) => void;
 };
 
-const TYPE_MAP: Record<BackendActivity["type"], ActivityCategory> = {
+const KEY_TO_CATEGORY: Record<BackendKey, ActivityCategory> = {
   SPORTS: "sports",
   FUN: "fun",
   INTELLECTUAL: "intellectual",
+};
+
+const CATEGORY_LABEL: Record<ActivityCategory, string> = {
+  sports: "فعالیت‌های ورزشی",
+  fun: "فعالیت‌های خوش‌گذرونی",
+  intellectual: "فعالیت‌های فکری",
 };
 
 export default function CategoryField({ value, error, onChange }: Props) {
@@ -33,8 +45,6 @@ export default function CategoryField({ value, error, onChange }: Props) {
   const [isLoading, setIsLoading] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
 
-  const { setAuth } = useAuthStore();
-
   useEffect(() => {
     let cancelled = false;
 
@@ -43,52 +53,35 @@ export default function CategoryField({ value, error, onChange }: Props) {
         setIsLoading(true);
         setFetchError(null);
 
-        // TEMP TOKEN (after login remove this)
-        setAuth(
-          "***REMOVED-JWT***"
-        );
-
-        const res = await apiFetch("/activities/get-all-activities");
-        const json = await res.json();
+        const res = await apiFetch("/activities", { method: "GET" });
+        const json: BackendResponse = await res.json();
 
         if (cancelled) return;
 
-        const list: BackendActivity[] = json?.data ?? [];
+        const dataObj = json?.data ?? {};
 
-        // ساخت سه دسته اصلی با وجود داشتن فعالیت
         const grouped: Record<ActivityCategory, boolean> = {
           sports: false,
           fun: false,
           intellectual: false,
         };
 
-        list.forEach((item) => {
-          const mappedType = TYPE_MAP[item.type];
-          grouped[mappedType] = true;
+        (Object.entries(dataObj) as [BackendKey, BackendActivity[]][])
+          .forEach(([key, arr]) => {
+            const cat = KEY_TO_CATEGORY[key];
+            if (!cat) return;
+            if (Array.isArray(arr) && arr.length > 0) grouped[cat] = true;
+          });
+
+        const formatted: { key: ActivityCategory; label: string }[] = [];
+
+        (Object.keys(grouped) as ActivityCategory[]).forEach((cat) => {
+          if (grouped[cat]) {
+            formatted.push({ key: cat, label: CATEGORY_LABEL[cat] });
+          }
         });
 
-        const formattedCategories: { key: ActivityCategory; label: string }[] = [];
-
-        if (grouped.sports) {
-          formattedCategories.push({
-            key: "sports",
-            label: "فعالیت‌های ورزشی",
-          });
-        }
-        if (grouped.fun) {
-          formattedCategories.push({
-            key: "fun",
-            label: "فعالیت‌های خوش‌گذرونی",
-          });
-        }
-        if (grouped.intellectual) {
-          formattedCategories.push({
-            key: "intellectual",
-            label: "فعالیت‌های فکری",
-          });
-        }
-
-        setCategories(formattedCategories);
+        setCategories(formatted);
       } catch (err) {
         console.error(err);
         if (!cancelled) setFetchError("خطا در دریافت دسته‌بندی‌ها");
@@ -106,7 +99,6 @@ export default function CategoryField({ value, error, onChange }: Props) {
 
   return (
     <section className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
-
       <label className="block text-sm font-medium mb-2">
         نوع فعالیت <span className="text-red-500">*</span>
       </label>
