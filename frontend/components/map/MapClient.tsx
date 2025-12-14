@@ -512,235 +512,235 @@ export default function MapClient() {
         isOpen={isFilterSheetOpen}
         onClose={() => setIsFilterSheetOpen(false)}
       >
-        <div className="flex flex-col gap-4 text-right rtl">
-          <div className="flex items-center justify-between mb-1">
-            <h2 className="text-base font-semibold">فیلتر رویدادها</h2>
-            <Button
-              size="sm"
-              variant="light"
-              className="text-xs"
-              onPress={handleClearFilters}
-            >
-              حذف همه فیلترها
-            </Button>
-          </div>
+        {/* Wrapper: کل bottomsheet را به ستون تقسیم می‌کنیم */}
+        <div className="rtl text-right flex flex-col h-[80vh]">
+          {/* Content (Scrollable) */}
+          <div className="flex-1 overflow-y-auto px-4 pt-4 pb-20">
+            {/* pb-28 برای اینکه محتوا زیر فوتر نرود */}
 
-          <Divider className="my-1" />
-
-          {/* فیلتر زمانی */}
-          <section className="space-y-2">
-            <h3 className="text-sm font-semibold">بازه زمانی</h3>
-            <p className="text-[11px] text-gray-500">
-              بازه تاریخی مورد نظر برای زمان شروع رویدادها را انتخاب کن.
-            </p>
-            <div className="flex justify-center">
-              <I18nProvider locale="fa-IR-u-ca-persian">
-                <RangeCalendar
-                  color="success"
-                  aria-label="بازه تاریخی رویدادها"
-                  value={draftDateRange ?? undefined}
-                  onChange={setDraftDateRange}
-                />
-              </I18nProvider>
-            </div>
-          </section>
-
-          <Divider className="my-1" />
-
-          {/* نوع کلی رویداد (type) */}
-          <section className="space-y-2">
-            <h3 className="text-sm font-semibold">نوع کلی رویداد</h3>
-            <Select
-              aria-label="نوع رویداد"
-              selectedKeys={draftType ? [draftType] : []}
-              className="max-w-xs ml-auto"
-              onSelectionChange={(keys) => {
-                const k = Array.from(keys as any)[0] as
-                  | ActivityCategory
-                  | undefined;
-                setDraftType(k ?? "");
-              }}
-              placeholder="همه انواع"
-              dir="rtl"
-            >
-              <SelectItem key="SPORTS">ورزشی</SelectItem>
-              <SelectItem key="FUN">تفریحی</SelectItem>
-              <SelectItem key="INTELLECTUAL">فکری</SelectItem>
-              <SelectItem key="OTHER">سایر</SelectItem>
-            </Select>
-          </section>
-
-          <Divider className="my-1" />
-
-          {/* ✅ فیلتر عضویت (سه حالت) */}
-          <section className="space-y-2">
-            <h3 className="text-sm font-semibold">عضویت در رویداد</h3>
-            <p className="text-[11px] text-gray-500">
-              اگر روی «همه فعالیت‌ها» باشد، هیچ فیلدی به API ارسال نمی‌شود.
-            </p>
-
-            <div className="p-4 rounded-xl border border-gray-300">
-              <RadioGroup
-                color="success"
-                orientation="horizontal"
-                value={draftMemberFilter}
-                onValueChange={(v) => setDraftMemberFilter(v as MemberFilter)}
-              >
-                <Radio value="ALL">همه فعالیت‌ها</Radio>
-                <Radio value="MEMBER">عضو هستم</Radio>
-                <Radio value="NOT_MEMBER">عضو نیستم</Radio>
-              </RadioGroup>
-            </div>
-          </section>
-
-          <Divider className="my-1" />
-
-          {/* excludePast */}
-          <section className="grid grid-cols-1 gap-3">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex flex-col text-right">
-                <span className="text-sm font-semibold">پنهان کردن گذشته</span>
-                <span className="text-[11px] text-gray-500">
-                  رویدادهایی که زمان شروع‌شان گذشته را نمایش نده.
-                </span>
-              </div>
-
-              {/* Switch حذف شد؟ نه. این یکی هنوز لازم است. */}
-              {/* چون درخواست شما فقط درباره isMember بود. */}
-              {/* اگر می‌خواهی این هم Chip/Radio شود بگو تا یکدست کنم. */}
-
-              {/* HeroUI Switch را حذف نکردم چون برای excludePast منطقی است */}
-              {/* ولی اگر می‌خواهی، می‌توانیم آن را هم Radio/Chip کنیم. */}
-              {/* @heroui/react Switch همچنان قابل استفاده است. */}
-              {/* برای جلوگیری از import اضافی، Switch اینجا عمداً حذف شده. */}
+            <div className="flex items-center justify-between mb-1">
+              <h2 className="text-base font-semibold">فیلتر رویدادها</h2>
               <Button
                 size="sm"
-                variant={draftExcludePast ? "solid" : "flat"}
-                color={draftExcludePast ? "success" : "default"}
-                onPress={() => setDraftExcludePast((p) => !p)}
+                variant="light"
+                className="text-xs"
+                onPress={handleClearFilters}
               >
-                {draftExcludePast ? "فعال" : "غیرفعال"}
+                حذف همه فیلترها
               </Button>
             </div>
-          </section>
 
-          <Divider className="my-1" />
+            <Divider className="my-3" />
 
-          {/* فیلتر بر اساس خود رویدادها (activity[]) */}
-          <section className="space-y-3">
-            <h3 className="text-sm font-semibold">نوع فعالیت‌ها</h3>
-
-            {/* ورزشی */}
-            {groupedActivities.SPORTS.length > 0 && (
-              <div className="space-y-1">
-                <h4 className="text-xs font-semibold text-gray-600">ورزشی</h4>
-                <div className="flex flex-wrap gap-2">
-                  {groupedActivities.SPORTS.map((opt) => {
-                    const selected = draftActivities.includes(opt.id);
-                    return (
-                      <Chip
-                        key={opt.id}
-                        variant={selected ? "solid" : "faded"}
-                        color={selected ? "success" : "default"}
-                        size="md"
-                        className="cursor-pointer"
-                        onClick={() => toggleDraftActivity(opt.id)}
-                      >
-                        {opt.label}
-                      </Chip>
-                    );
-                  })}
-                </div>
+            {/* فیلتر زمانی */}
+            <section className="space-y-2">
+              <h3 className="text-sm font-semibold">بازه زمانی</h3>
+              <p className="text-[11px] text-gray-500">
+                بازه تاریخی مورد نظر برای زمان شروع رویدادها را انتخاب کن.
+              </p>
+              <div className="flex justify-center">
+                <I18nProvider locale="fa-IR-u-ca-persian">
+                  <RangeCalendar
+                    color="success"
+                    aria-label="بازه تاریخی رویدادها"
+                    value={draftDateRange ?? undefined}
+                    onChange={setDraftDateRange}
+                  />
+                </I18nProvider>
               </div>
-            )}
+            </section>
 
-            {/* تفریحی */}
-            {groupedActivities.FUN.length > 0 && (
-              <div className="space-y-1">
-                <h4 className="text-xs font-semibold text-gray-600">تفریحی</h4>
-                <div className="flex flex-wrap gap-2">
-                  {groupedActivities.FUN.map((opt) => {
-                    const selected = draftActivities.includes(opt.id);
-                    return (
-                      <Chip
-                        key={opt.id}
-                        variant={selected ? "solid" : "faded"}
-                        color={selected ? "warning" : "default"}
-                        size="md"
-                        className="cursor-pointer"
-                        onClick={() => toggleDraftActivity(opt.id)}
-                      >
-                        {opt.label}
-                      </Chip>
-                    );
-                  })}
-                </div>
+            <Divider className="my-3" />
+
+            {/* نوع کلی رویداد (type) */}
+            <section className="space-y-2">
+              <h3 className="text-sm font-semibold">نوع کلی رویداد</h3>
+              <Select
+                aria-label="نوع رویداد"
+                selectedKeys={draftType ? [draftType] : []}
+                className="max-w-xs ml-auto"
+                onSelectionChange={(keys) => {
+                  const k = Array.from(keys as any)[0] as
+                    | ActivityCategory
+                    | undefined;
+                  setDraftType(k ?? "");
+                }}
+                placeholder="همه انواع"
+                dir="rtl"
+              >
+                <SelectItem key="SPORTS">ورزشی</SelectItem>
+                <SelectItem key="FUN">تفریحی</SelectItem>
+                <SelectItem key="INTELLECTUAL">فکری</SelectItem>
+                <SelectItem key="OTHER">سایر</SelectItem>
+              </Select>
+            </section>
+
+            <Divider className="my-3" />
+
+            {/* ✅ فیلتر عضویت (سه حالت) */}
+            <section className="space-y-2">
+              <h3 className="text-sm font-semibold">عضویت در رویداد</h3>
+              <p className="text-[11px] text-gray-500">
+                اگر روی «همه فعالیت‌ها» باشد، هیچ فیلدی به API ارسال نمی‌شود.
+              </p>
+
+              <div className="p-4 rounded-xl border border-gray-300">
+                <RadioGroup
+                  color="success"
+                  orientation="horizontal"
+                  value={draftMemberFilter}
+                  onValueChange={(v) => setDraftMemberFilter(v as MemberFilter)}
+                >
+                  <Radio value="ALL">همه فعالیت‌ها</Radio>
+                  <Radio value="MEMBER">عضو هستم</Radio>
+                  <Radio value="NOT_MEMBER">عضو نیستم</Radio>
+                </RadioGroup>
               </div>
-            )}
+            </section>
 
-            {/* فکری */}
-            {groupedActivities.INTELLECTUAL.length > 0 && (
-              <div className="space-y-1">
-                <h4 className="text-xs font-semibold text-gray-600">
-                  فکری / آموزشی
-                </h4>
-                <div className="flex flex-wrap gap-2">
-                  {groupedActivities.INTELLECTUAL.map((opt) => {
-                    const selected = draftActivities.includes(opt.id);
-                    return (
-                      <Chip
-                        key={opt.id}
-                        variant={selected ? "solid" : "faded"}
-                        color={selected ? "primary" : "default"}
-                        size="md"
-                        className="cursor-pointer"
-                        onClick={() => toggleDraftActivity(opt.id)}
-                      >
-                        {opt.label}
-                      </Chip>
-                    );
-                  })}
+            <Divider className="my-3" />
+
+            {/* excludePast */}
+            <section className="grid grid-cols-1 gap-3">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex flex-col text-right">
+                  <span className="text-sm font-semibold">
+                    پنهان کردن گذشته
+                  </span>
+                  <span className="text-[11px] text-gray-500">
+                    رویدادهایی که زمان شروع‌شان گذشته را نمایش نده.
+                  </span>
                 </div>
-              </div>
-            )}
 
-            {/* سایر */}
-            {groupedActivities.OTHER.length > 0 && (
-              <div className="space-y-1">
-                <h4 className="text-xs font-semibold text-gray-600">سایر</h4>
-                <div className="flex flex-wrap gap-2">
-                  {groupedActivities.OTHER.map((opt) => {
-                    const selected = draftActivities.includes(opt.id);
-                    return (
-                      <Chip
-                        key={opt.id}
-                        variant={selected ? "solid" : "bordered"}
-                        color="default"
-                        size="md"
-                        className="cursor-pointer"
-                        onClick={() => toggleDraftActivity(opt.id)}
-                      >
-                        {opt.label}
-                      </Chip>
-                    );
-                  })}
+                <Button
+                  size="sm"
+                  variant={draftExcludePast ? "solid" : "flat"}
+                  color={draftExcludePast ? "success" : "default"}
+                  onPress={() => setDraftExcludePast((p) => !p)}
+                >
+                  {draftExcludePast ? "فعال" : "غیرفعال"}
+                </Button>
+              </div>
+            </section>
+
+            <Divider className="my-3" />
+
+            {/* فعالیت‌ها (activity[]) */}
+            <section className="space-y-3">
+              <h3 className="text-sm font-semibold">نوع فعالیت‌ها</h3>
+
+              {groupedActivities.SPORTS.length > 0 && (
+                <div className="space-y-1">
+                  <h4 className="text-xs font-semibold text-gray-600">ورزشی</h4>
+                  <div className="flex flex-wrap gap-2">
+                    {groupedActivities.SPORTS.map((opt) => {
+                      const selected = draftActivities.includes(opt.id);
+                      return (
+                        <Chip
+                          key={opt.id}
+                          variant={selected ? "solid" : "faded"}
+                          color={selected ? "success" : "default"}
+                          size="md"
+                          className="cursor-pointer"
+                          onClick={() => toggleDraftActivity(opt.id)}
+                        >
+                          {opt.label}
+                        </Chip>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            )}
-          </section>
+              )}
 
-          {/* دکمه اعمال فیلتر */}
-          <div className="mt-2 flex gap-3">
-            <Button
-              fullWidth
-              variant="flat"
-              onPress={() => setIsFilterSheetOpen(false)}
-            >
-              بستن
-            </Button>
-            <Button color="success" fullWidth onPress={handleApplyFilters}>
-              اعمال فیلتر
-            </Button>
+              {groupedActivities.FUN.length > 0 && (
+                <div className="space-y-1">
+                  <h4 className="text-xs font-semibold text-gray-600">
+                    تفریحی
+                  </h4>
+                  <div className="flex flex-wrap gap-2">
+                    {groupedActivities.FUN.map((opt) => {
+                      const selected = draftActivities.includes(opt.id);
+                      return (
+                        <Chip
+                          key={opt.id}
+                          variant={selected ? "solid" : "faded"}
+                          color={selected ? "warning" : "default"}
+                          size="md"
+                          className="cursor-pointer"
+                          onClick={() => toggleDraftActivity(opt.id)}
+                        >
+                          {opt.label}
+                        </Chip>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {groupedActivities.INTELLECTUAL.length > 0 && (
+                <div className="space-y-1">
+                  <h4 className="text-xs font-semibold text-gray-600">
+                    فکری / آموزشی
+                  </h4>
+                  <div className="flex flex-wrap gap-2">
+                    {groupedActivities.INTELLECTUAL.map((opt) => {
+                      const selected = draftActivities.includes(opt.id);
+                      return (
+                        <Chip
+                          key={opt.id}
+                          variant={selected ? "solid" : "faded"}
+                          color={selected ? "primary" : "default"}
+                          size="md"
+                          className="cursor-pointer"
+                          onClick={() => toggleDraftActivity(opt.id)}
+                        >
+                          {opt.label}
+                        </Chip>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {groupedActivities.OTHER.length > 0 && (
+                <div className="space-y-1">
+                  <h4 className="text-xs font-semibold text-gray-600">سایر</h4>
+                  <div className="flex flex-wrap gap-2">
+                    {groupedActivities.OTHER.map((opt) => {
+                      const selected = draftActivities.includes(opt.id);
+                      return (
+                        <Chip
+                          key={opt.id}
+                          variant={selected ? "solid" : "bordered"}
+                          color="default"
+                          size="md"
+                          className="cursor-pointer"
+                          onClick={() => toggleDraftActivity(opt.id)}
+                        >
+                          {opt.label}
+                        </Chip>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </section>
+          </div>
+
+          {/* Footer (Sticky) */}
+          <div className="fixed right-0 left-0 bottom-0 bg-white border-t border-gray-200 p-4">
+            <div className="flex gap-3">
+              <Button
+                fullWidth
+                variant="flat"
+                onPress={() => setIsFilterSheetOpen(false)}
+              >
+                بستن
+              </Button>
+              <Button color="success" fullWidth onPress={handleApplyFilters}>
+                اعمال فیلتر
+              </Button>
+            </div>
           </div>
         </div>
       </RehashBottomSheet>
