@@ -33,7 +33,11 @@ type Event = {
   id: string;
   name: string;
   description?: string | null;
-  activity?: string;
+  activity?: {
+    id: string;
+    name: string;
+    type: string;
+  }
   location: {
     lat: number;
     long: number;
@@ -470,7 +474,7 @@ export default function MapClient() {
               <div className="relative flex items-center justify-center w-9 h-9 rounded-full border border-gray-300 bg-white shadow-md">
                 {ev.activity && (
                   <ActivityIcon
-                    type={ev.activity as any}
+                    type={ev.activity.id as any}
                     className="w-5 h-5 text-sky-600"
                   />
                 )}
@@ -485,7 +489,7 @@ export default function MapClient() {
       {/* نوار وضعیت لودینگ/خطا */}
       <div
         className="
-          absolute top-3 left-3 z-20
+          absolute bottom-3 left-3 z-20
           bg-white/90 rounded-md px-2.5 py-1.5
           text-[11px] shadow-sm
           flex items-center gap-2
@@ -500,16 +504,16 @@ export default function MapClient() {
       </div>
 
       {/* دکمه آیکون فیلتر روی مپ */}
-      <div className="absolute bottom-4 right-4 z-30">
+      <div className="absolute top-4 left-4 z-30">
         <Button
           isIconOnly
           radius="full"
           variant="solid"
-          color="primary"
+          color="success"
           onPress={openFilterSheet}
           className="shadow-lg"
         >
-          <SlidersHorizontal className="w-5 h-5" />
+          <SlidersHorizontal className="w-5 h-5 text-white" />
         </Button>
       </div>
 

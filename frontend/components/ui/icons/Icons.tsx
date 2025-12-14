@@ -1,8 +1,12 @@
 // components/ui/icons/Icons.tsx
-import { ActivityId } from "@/data/activities";
-import { JSX } from "react";
-import { SVGProps } from "react";
-type IconComponent = (props: React.SVGProps<SVGSVGElement>) => JSX.Element;
+
+
+// components/ui/icons/Icons.tsx
+import type { ActivityId } from "@/data/activities";
+import type { JSX, SVGProps } from "react";
+
+type IconComponent = (props: SVGProps<SVGSVGElement>) => JSX.Element;
+
 
 // یک آیکون ساده تر و تمیز برای همه‌ی اکتیویتی‌ها (فعلاً)
 const GenericActivityIcon: IconComponent = (props) => (
