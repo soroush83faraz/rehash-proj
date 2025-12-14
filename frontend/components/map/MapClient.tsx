@@ -25,8 +25,8 @@ import { SlidersHorizontal } from "lucide-react";
 import { CalendarDate } from "@internationalized/date";
 import { I18nProvider } from "@react-aria/i18n";
 
-// دسته‌بندی اصلی فعالیت‌ها
-type ActivityCategory = "SPORTS" | "FUN" | "INTELLECTUAL" | "OTHER";
+// دسته‌بندی اصلی فعالیت‌ها (✅ OTHER حذف شد)
+type ActivityCategory = "SPORTS" | "FUN" | "INTELLECTUAL";
 
 // مدل واحد Event در فرانت
 type Event = {
@@ -40,7 +40,7 @@ type Event = {
     distance?: number;
   };
   startTime?: string;
-  category: ActivityCategory;
+  category?: ActivityCategory; // ✅ چون OTHER نداریم، برای موارد نامشخص optional شد
   isMember?: boolean;
   is_host?: boolean;
 };
@@ -51,56 +51,16 @@ const INITIAL_VIEW_STATE = {
   zoom: 12.2,
 };
 
-// 🔹 مپ activityId → دسته‌بندی
-const ACTIVITY_ID_TO_CATEGORY: Record<string, ActivityCategory> = {
-  // SPORTS
-  football: "SPORTS",
-  futsal: "SPORTS",
-  volleyball: "SPORTS",
-  basketball: "SPORTS",
-  badminton: "SPORTS",
-  tennis: "SPORTS",
-  pingpong: "SPORTS",
-  running: "SPORTS",
-  hiking: "SPORTS",
-  cycling: "SPORTS",
-  swimming: "SPORTS",
-  crossfit: "SPORTS",
-  gymnastics: "SPORTS",
-
-  // FUN
-  coffee: "FUN",
-  cafe_hangout: "FUN",
-  friendly_gathering: "FUN",
-  park_walk: "FUN",
-  friendly_walk: "FUN",
-  cinema: "FUN",
-  restaurant: "FUN",
-  mafia: "FUN",
-  picnic: "FUN",
-  group_meal: "FUN",
-
-  // INTELLECTUAL
-  reading: "INTELLECTUAL",
-  group_study: "INTELLECTUAL",
-  chess: "INTELLECTUAL",
-  puzzles: "INTELLECTUAL",
-  study_planning: "INTELLECTUAL",
-  discussion: "INTELLECTUAL",
+type BackendActivityItem = {
+  id: string;
+  name: string;
+  showcaseImageUrl?: string;
 };
 
-const getCategoryForActivityId = (id?: string): ActivityCategory => {
-  if (!id) return "OTHER";
-  return ACTIVITY_ID_TO_CATEGORY[id] ?? "OTHER";
+type ActivitiesApiResponse = {
+  message: string;
+  data: Record<ActivityCategory, BackendActivityItem[]>;
 };
-
-// لیست فعالیت‌ها برای UI فیلتر (بر اساس همان map)
-const ACTIVITY_FILTER_OPTIONS = Object.keys(ACTIVITY_ID_TO_CATEGORY).map(
-  (id) => ({
-    id,
-    label: id,
-  })
-);
 
 // 🔹 داینامیک کردن dist بر اساس zoom
 const getDistForZoom = (zoom: number): number => {
@@ -137,6 +97,11 @@ export default function MapClient() {
   const [isLoadingEvents, setIsLoadingEvents] = useState(false);
   const [eventsError, setEventsError] = useState<string | null>(null);
 
+  // ✅ Activities از بک‌اند
+  const [activitiesByCategory, setActivitiesByCategory] = useState<
+    Record<ActivityCategory, BackendActivityItem[]> | null
+  >(null);
+
   // آخرین مرکز مپ
   const [currentCenter, setCurrentCenter] = useState({
     lat: INITIAL_VIEW_STATE.latitude,
@@ -170,22 +135,63 @@ export default function MapClient() {
   const { accessToken } = useAuthStore.getState();
   console.log("accessToken", accessToken);
 
-  // گروه‌بندی اکتیویتی‌ها برای UI باکس‌ها
+  // ✅ fetch activities فقط یک‌بار
+  useEffect(() => {
+    const fetchActivities = async () => {
+      try {
+        const res = await apiFetch(`/activities`);
+        if (!res.ok) {
+          const t = await res.text();
+          console.error("Activities fetch failed:", res.status, t);
+          return;
+        }
+
+        const json: ActivitiesApiResponse = await res.json();
+        setActivitiesByCategory(json.data);
+      } catch (err) {
+        console.error("Error calling /activities:", err);
+      }
+    };
+
+    fetchActivities();
+  }, []);
+
+  // ✅ map داینامیک activityId -> category
+  const activityIdToCategory = useMemo(() => {
+    const map = new Map<string, ActivityCategory>();
+    if (!activitiesByCategory) return map;
+
+    (Object.keys(activitiesByCategory) as ActivityCategory[]).forEach((cat) => {
+      activitiesByCategory[cat]?.forEach((a) => {
+        map.set(a.id, cat);
+      });
+    });
+
+    return map;
+  }, [activitiesByCategory]);
+
+  const getCategoryForActivityId = (id?: string): ActivityCategory | undefined => {
+    if (!id) return undefined;
+    return activityIdToCategory.get(id);
+  };
+
+  // ✅ ساخت groupedActivities از بک‌اند (بدون map دستی)
   const groupedActivities = useMemo(() => {
     const groups: Record<ActivityCategory, { id: string; label: string }[]> = {
       SPORTS: [],
       FUN: [],
       INTELLECTUAL: [],
-      OTHER: [],
     };
 
-    ACTIVITY_FILTER_OPTIONS.forEach((opt) => {
-      const cat = getCategoryForActivityId(opt.id);
-      groups[cat].push(opt);
+    if (!activitiesByCategory) return groups;
+
+    (Object.keys(activitiesByCategory) as ActivityCategory[]).forEach((cat) => {
+      const list = activitiesByCategory[cat] ?? [];
+      list.forEach((a) => groups[cat].push({ id: a.id, label: a.name }));
     });
 
     return groups;
-  }, []);
+  }, [activitiesByCategory]);
 
   // 🛰️ تابع fetch از backend
   const fetchEvents = async (lat: number, lng: number, dist: number) => {
@@ -571,7 +577,6 @@ export default function MapClient() {
                 <SelectItem key="SPORTS">ورزشی</SelectItem>
                 <SelectItem key="FUN">تفریحی</SelectItem>
                 <SelectItem key="INTELLECTUAL">فکری</SelectItem>
-                <SelectItem key="OTHER">سایر</SelectItem>
               </Select>
             </section>
 
@@ -625,10 +630,11 @@ export default function MapClient() {
 
             <Divider className="my-3" />
 
-            {/* فعالیت‌ها (activity[]) */}
+            {/* فیلتر بر اساس خود رویدادها (activity[]) */}
             <section className="space-y-3">
               <h3 className="text-sm font-semibold">نوع فعالیت‌ها</h3>
 
+              {/* ورزشی */}
               {groupedActivities.SPORTS.length > 0 && (
                 <div className="space-y-1">
                   <h4 className="text-xs font-semibold text-gray-600">ورزشی</h4>
@@ -652,11 +658,10 @@ export default function MapClient() {
                 </div>
               )}
 
+              {/* تفریحی */}
               {groupedActivities.FUN.length > 0 && (
                 <div className="space-y-1">
-                  <h4 className="text-xs font-semibold text-gray-600">
-                    تفریحی
-                  </h4>
+                  <h4 className="text-xs font-semibold text-gray-600">تفریحی</h4>
                   <div className="flex flex-wrap gap-2">
                     {groupedActivities.FUN.map((opt) => {
                       const selected = draftActivities.includes(opt.id);
@@ -677,6 +682,7 @@ export default function MapClient() {
                 </div>
               )}
 
+              {/* فکری */}
               {groupedActivities.INTELLECTUAL.length > 0 && (
                 <div className="space-y-1">
                   <h4 className="text-xs font-semibold text-gray-600">
@@ -690,29 +696,6 @@ export default function MapClient() {
                           key={opt.id}
                           variant={selected ? "solid" : "faded"}
                           color={selected ? "primary" : "default"}
-                          size="md"
-                          className="cursor-pointer"
-                          onClick={() => toggleDraftActivity(opt.id)}
-                        >
-                          {opt.label}
-                        </Chip>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {groupedActivities.OTHER.length > 0 && (
-                <div className="space-y-1">
-                  <h4 className="text-xs font-semibold text-gray-600">سایر</h4>
-                  <div className="flex flex-wrap gap-2">
-                    {groupedActivities.OTHER.map((opt) => {
-                      const selected = draftActivities.includes(opt.id);
-                      return (
-                        <Chip
-                          key={opt.id}
-                          variant={selected ? "solid" : "bordered"}
-                          color="default"
                           size="md"
                           className="cursor-pointer"
                           onClick={() => toggleDraftActivity(opt.id)}
