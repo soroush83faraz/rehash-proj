@@ -67,7 +67,7 @@ export default function EventWrapper({ eventId, onClose }: EventWrapperProps) {
           setSheetData({
             id: e.id,
             title: e.name,
-            // activityName: e.activity?.name ?? "",  uncomment when endpoint's ready
+            activityName: e.activity?.name ?? "",
             location: locationLabel,
             startTime: formattedStart,
             capacity: e.maxParticipants,
