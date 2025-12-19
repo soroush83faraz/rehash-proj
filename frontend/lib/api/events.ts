@@ -13,6 +13,15 @@ export type EventMemberApi = {
   };
 };
 
+export type EventActivityApi = {
+  id?: string;
+  type?: string;
+  name: string;
+  // add any other keys you actually get from backend
+  // e.g. category?: string;
+};
+
+
 export type EventDetailsApi = {
   id: string;
   name: string;
@@ -21,8 +30,14 @@ export type EventDetailsApi = {
   startTime: string;
   maxParticipants: number;
   participantCount: number;
-  activity: string;
+
+  // ✅ FIX: was string, now object (or null/undefined depending on backend)
+  activity: EventActivityApi | null;
+
   host: string;
+
+  is_host?: boolean;
+
   location: {
     latitude: number;
     longitude: number;
@@ -32,14 +47,8 @@ export type EventDetailsApi = {
   isMember: boolean;
 };
 
-/**
- * برمی‌گردونه خود JSON رویداد،
- * و اگر درخواست ناموفق باشه، throw می‌کنه.
- */
 export async function fetchEventById(id: string): Promise<EventDetailsApi> {
-  const res = await apiFetch(`/events/${id}`, {
-    method: "GET",
-  });
+  const res = await apiFetch(`/events/${id}`, { method: "GET" });
 
   if (!res.ok) {
     throw new Error(`Failed to fetch event ${id} (status ${res.status})`);

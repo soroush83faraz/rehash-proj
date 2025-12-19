@@ -27,8 +27,13 @@ export interface Activity {
   lat?: number;
   lng?: number;
   isMember: boolean;
+
+  // existing category fallback
   category: ActivityCategory;
   showActionButton?: boolean;
+
+  // ✅ NEW: whether current user is host of this event
+  isHost?: boolean;
 }
 
 const getCategoryEmoji = (category: ActivityCategory) => {
@@ -143,7 +148,7 @@ const RehashEventCard: React.FC<RehashEventCardProps> = ({
           type: "error",
         });
       }
-    } catch (err) {
+    } catch {
       showRehashToast({
         message: "ارتباط با سرور برقرار نشد.",
         type: "error",
@@ -162,6 +167,13 @@ const RehashEventCard: React.FC<RehashEventCardProps> = ({
     localActivity.activityName && localActivity.activityName.trim().length > 0
       ? localActivity.activityName
       : getCategoryLabel(localActivity.category);
+
+  // ✅ Right chip label logic
+  const statusLabel = isMember
+    ? localActivity.isHost
+      ? "میزبان"
+      : "مهمان"
+    : "عضو نیستی!";
 
   return (
     <Card
@@ -241,15 +253,16 @@ const RehashEventCard: React.FC<RehashEventCardProps> = ({
           </div>
         </div>
 
-        {/* right: chip + clickable arrow */}
+        {/* right: status chip + clickable arrow */}
         <div className="flex flex-col items-center justify-between h-[68px] shrink-0">
           <Chip
             size="sm"
             radius="full"
             className="bg-[#F4F4F4] text-gray-700 text-[11px]"
           >
-            {isMember ? "عضو" : "مهمان"}
+            {statusLabel}
           </Chip>
+
           <span
             className="w-7 h-7 rounded-full bg-white shadow-sm flex items-center justify-center text-gray-400 text-lg cursor-pointer"
             onClick={(e) => {
