@@ -14,6 +14,7 @@ import LocationPicker from "./components/LocationPicker";
 import SubmitBar from "./components/SubmitBar";
 import JalaliDateTimeSheet from "./components/JalaliDateTimeSheet";
 import { useSearchParams } from "next/navigation";
+import { create } from "zustand";
 
 // -----------------------------
 // Types
@@ -55,6 +56,43 @@ const KEY_TO_CATEGORY: Record<BackendKey, ActivityCategory> = {
   FUN: "fun",
   INTELLECTUAL: "intellectual",
 };
+
+// -----------------------------
+// ✅ Zustand draft store (added)
+// -----------------------------
+const INITIAL_FORM: NewActivityState = {
+  category: "",
+  subcategory: "",
+  name: "",
+  description: "",
+  startTime: "",
+  capacity: "",
+  lat: null,
+  lng: null,
+};
+
+type AddEventDraftStore = {
+  form: NewActivityState;
+  errors: FormErrors;
+  setForm: (updater: NewActivityState | ((p: NewActivityState) => NewActivityState)) => void;
+  setErrors: (updater: FormErrors | ((p: FormErrors) => FormErrors)) => void;
+  reset: () => void;
+};
+
+const useAddEventDraftStore = create<AddEventDraftStore>((set) => ({
+  form: INITIAL_FORM,
+  errors: {},
+  setForm: (updater) =>
+    set((state) => ({
+      form: typeof updater === "function" ? (updater as any)(state.form) : updater,
+    })),
+  setErrors: (updater) =>
+    set((state) => ({
+      errors:
+        typeof updater === "function" ? (updater as any)(state.errors) : updater,
+    })),
+  reset: () => set({ form: INITIAL_FORM, errors: {} }),
+}));
 
 // -----------------------------
 // Helpers
@@ -126,23 +164,20 @@ function extractErrorMessage(
 // Page Component
 // -----------------------------
 export default function AddActivityPage() {
-  const [form, setForm] = useState<NewActivityState>({
-    category: "",
-    subcategory: "",
-    name: "",
-    description: "",
-    startTime: "",
-    capacity: "",
-    lat: null,
-    lng: null,
-  });
+  // ✅ use zustand instead of local state
+  const form = useAddEventDraftStore((s) => s.form);
+  const setForm = useAddEventDraftStore((s) => s.setForm);
+
+  const errors = useAddEventDraftStore((s) => s.errors);
+  const setErrors = useAddEventDraftStore((s) => s.setErrors);
+
+  const resetDraft = useAddEventDraftStore((s) => s.reset);
 
   const params = useSearchParams();
   const fromPicker = params.get("fromPicker");
   const latQuery = params.get("lat");
   const lngQuery = params.get("lng");
 
-  const [errors, setErrors] = useState<FormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDateModalOpen, setIsDateModalOpen] = useState(false);
 
@@ -227,7 +262,7 @@ export default function AddActivityPage() {
         lng: Number(lngQuery),
       }));
     }
-  }, [fromPicker, latQuery, lngQuery]);
+  }, [fromPicker, latQuery, lngQuery, setForm]);
 
   // -----------------------------
   // Validation
@@ -315,17 +350,8 @@ export default function AddActivityPage() {
 
       showRehashToast({ type: "success", message: "رویداد با موفقیت ساخته شد" });
 
-      setForm({
-        category: "",
-        subcategory: "",
-        name: "",
-        description: "",
-        startTime: "",
-        capacity: "",
-        lat: null,
-        lng: null,
-      });
-      setErrors({});
+      // ✅ reset zustand draft
+      resetDraft();
     } catch (err: any) {
       console.error("Create event error:", err);
       showRehashToast({
