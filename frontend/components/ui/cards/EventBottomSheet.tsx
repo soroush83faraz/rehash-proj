@@ -30,6 +30,8 @@ type EventBottomSheetProps = {
 
   // 🔹 NEW: activity.name from backend
   activityName?: string;
+
+  isHost?: boolean;
 };
 
 export default function EventBottomSheet({
@@ -47,11 +49,13 @@ export default function EventBottomSheet({
   lng,
   initialIsJoined = false,
   activityName,
+  isHost = false,
 }: EventBottomSheetProps) {
   const activity: Activity = {
     id,
     name: title,
     activityName, // can be undefined, that's fine (optional)
+    isHost: isHost ?? false,
     category: category ?? "fun",
     subcategory: subcategory ?? location ?? "",
     startTime: startTime ?? "",

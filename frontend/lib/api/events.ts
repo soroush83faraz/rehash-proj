@@ -21,6 +21,7 @@ export type EventActivityApi = {
   // e.g. category?: string;
 };
 
+
 export type EventDetailsApi = {
   id: string;
   name: string;
@@ -34,6 +35,9 @@ export type EventDetailsApi = {
   activity: EventActivityApi | null;
 
   host: string;
+
+  is_host?: boolean;
+
   location: {
     latitude: number;
     longitude: number;
