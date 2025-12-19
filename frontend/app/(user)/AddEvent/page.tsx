@@ -15,6 +15,7 @@ import SubmitBar from "./components/SubmitBar";
 import JalaliDateTimeSheet from "./components/JalaliDateTimeSheet";
 import { useSearchParams } from "next/navigation";
 import { create } from "zustand";
+import { useRouter } from "next/navigation";
 
 // -----------------------------
 // Types
@@ -164,6 +165,8 @@ function extractErrorMessage(
 // Page Component
 // -----------------------------
 export default function AddActivityPage() {
+  const router = useRouter();
+
   // ✅ use zustand instead of local state
   const form = useAddEventDraftStore((s) => s.form);
   const setForm = useAddEventDraftStore((s) => s.setForm);
@@ -334,6 +337,7 @@ export default function AddActivityPage() {
       });
 
       let body = await readResponseBodySafely(res);
+      // console.log(body.json?.id)
 
       if (!res.ok) {
         console.log("POST /events failed:", {
@@ -352,6 +356,7 @@ export default function AddActivityPage() {
 
       // ✅ reset zustand draft
       resetDraft();
+      router.push(`/events/${body.json?.id}`); // or whatever URL you want
     } catch (err: any) {
       console.error("Create event error:", err);
       showRehashToast({
