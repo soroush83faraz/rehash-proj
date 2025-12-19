@@ -28,6 +28,7 @@ export interface Activity {
   lng?: number;
   isMember: boolean;
   category: ActivityCategory;
+  showActionButton?: boolean;
 }
 
 const getCategoryEmoji = (category: ActivityCategory) => {
@@ -73,12 +74,13 @@ const RehashEventCard: React.FC<RehashEventCardProps> = ({
   const [localActivity, setLocalActivity] = useState<Activity>(activity);
   const [isMember, setIsMember] = useState<boolean>(activity.isMember);
   const [isJoining, setIsJoining] = useState(false);
+  const showActionButton = activity.showActionButton ?? true;
 
   useEffect(() => {
     setLocalActivity(activity);
     setIsMember(activity.isMember);
   }, [activity]);
-
+  
   const isFull =
     localActivity.capacity > 0 &&
     localActivity.memberCount >= localActivity.capacity;
@@ -260,27 +262,30 @@ const RehashEventCard: React.FC<RehashEventCardProps> = ({
         </div>
       </CardHeader>
 
-      <CardBody className="pb-3 pt-0 px-4">
-        <RehashButton
-          text={
-            isMember
-              ? "شما عضو این فعالیت هستید"
-              : isFull
-              ? "ظرفیت تکمیل شده"
-              : "پیوستن"
-          }
-          customColor={isMember ? "white" : "green"}
-          isBordered={isMember}
-          customSize="medium"
-          isFullWidth
-          isLoading={isJoining}
-          disabled={isMember || isFull}
-          onClick={(e) => {
-            e.stopPropagation();
-            handleJoinClick();
-          }}
-        />
-      </CardBody>
+      {/* ✅ Optional Action Button */}
+      {showActionButton && (
+        <CardBody className="pb-3 pt-0 px-4">
+          <RehashButton
+            text={
+              isMember
+                ? "شما عضو این فعالیت هستید"
+                : isFull
+                ? "ظرفیت تکمیل شده"
+                : "پیوستن"
+            }
+            customColor={isMember ? "white" : "green"}
+            isBordered={isMember}
+            customSize="medium"
+            isFullWidth
+            isLoading={isJoining}
+            disabled={isMember || isFull}
+            onClick={(e) => {
+              e.stopPropagation();
+              handleJoinClick();
+            }}
+          />
+        </CardBody>
+      )}
     </Card>
   );
 };

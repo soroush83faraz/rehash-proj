@@ -20,10 +20,15 @@ import {
   Divider,
   RadioGroup,
   Radio,
+  Spacer,
 } from "@heroui/react";
 import { SlidersHorizontal } from "lucide-react";
 import { CalendarDate } from "@internationalized/date";
 import { I18nProvider } from "@react-aria/i18n";
+import React from "react";
+import BottomSheet from "../ui/drawer/RehashBottomSheetScrollable";
+import NearActivitiesList from "@/app/(user)/nearActivities/components/NearActivitiesList";
+import { Activity } from "../ui/cards/RehashEventCard";
 
 // دسته‌بندی اصلی فعالیت‌ها (✅ OTHER حذف شد)
 type ActivityCategory = "SPORTS" | "FUN" | "INTELLECTUAL";
@@ -100,6 +105,8 @@ export default function MapClient() {
   const [activeEventId, setActiveEventId] = useState<string | null>(null);
   const [isLoadingEvents, setIsLoadingEvents] = useState(false);
   const [eventsError, setEventsError] = useState<string | null>(null);
+  const [isOpen, setIsOpen] = React.useState(false);
+
 
   // ✅ Activities از بک‌اند
   const [activitiesByCategory, setActivitiesByCategory] = useState<
@@ -139,6 +146,87 @@ export default function MapClient() {
   const { accessToken } = useAuthStore.getState();
   console.log("accessToken", accessToken);
 
+const NEARBY_ACTIVITIES: Activity[] = [
+  {
+    id: "1",
+    name: "فوتبال پنج‌شنبه شب",
+    category: "sports",
+    subcategory: "فوتبال",
+    startTime: "۱۴۰۳/۰۹/۱۵ - ۱۷:۰۰",
+    capacity: 10,
+    memberCount: 7,
+    lat: 35.6892,
+    lng: 51.389,
+    isMember: false,
+    showActionButton : false,
+  },
+  {
+    id: "2",
+    name: "کافه و کتاب",
+    category: "intellectual",
+    subcategory: "کتاب‌خوانی",
+    startTime: "۱۴۰۳/۰۹/۱۶ - ۱۸:۳۰",
+    capacity: 8,
+    memberCount: 5,
+    lat: 35.7,
+    lng: 51.4,
+    isMember: true,
+    showActionButton : false,
+  },
+  {
+    id: "3",
+    name: "پیاده‌روی در دربند",
+    category: "fun",
+    subcategory: "پیاده‌روی",
+    startTime: "۱۴۰۳/۰۹/۱۷ - ۰۷:۰۰",
+    capacity: 15,
+    memberCount: 12,
+    lat: 35.7897,
+    lng: 51.428,
+    isMember: false,
+    showActionButton : false,
+  },
+  {
+    id: "4",
+    name: "بسکتبال ۳×۳ محلی",
+    category: "sports",
+    subcategory: "بسکتبال",
+    startTime: "۱۴۰۳/۰۹/۱۵ - ۱۹:۰۰",
+    capacity: 6,
+    memberCount: 4,
+    lat: 35.722,
+    lng: 51.4382,
+    isMember: false,
+    showActionButton : false,
+
+  },
+  {
+    id: "6",
+    name: "بسکتبال ۳×۳ محلی",
+    category: "sports",
+    subcategory: "بسکتبال",
+    startTime: "۱۴۰۳/۰۹/۱۵ - ۱۹:۰۰",
+    capacity: 6,
+    memberCount: 4,
+    lat: 35.722,
+    lng: 51.4382,
+    isMember: false,
+    showActionButton : false,
+  },
+  {
+    id: "5",
+    name: "بسکتبال ۳×۳ محلی",
+    category: "sports",
+    subcategory: "بسکتبال",
+    startTime: "۱۴۰۳/۰۹/۱۵ - ۱۹:۰۰",
+    capacity: 6,
+    memberCount: 4,
+    lat: 35.722,
+    lng: 51.4382,
+    isMember: false,
+    showActionButton : false,
+  },
+];
   // ✅ fetch activities فقط یک‌بار
   useEffect(() => {
     const fetchActivities = async () => {
@@ -517,6 +605,31 @@ export default function MapClient() {
         </Button>
       </div>
 
+      <div className="absolute top-20 left-4 z-30">
+        <Button
+          radius="full"
+          variant="solid"
+          color="primary"
+          onPress={() => setIsOpen(true)}
+          className="shadow-lg"
+        >
+        </Button>
+      </div>
+      <BottomSheet isOpen={isOpen} onClose={() => setIsOpen(false)}>
+        <div className="px-4">
+          <header className="text-center mb-2">
+            <h1 className="text-2xl font-bold text-[#071D1D]">
+              فعالیت‌های نزدیک من
+            </h1>
+            <p className="mt-1 text-xs text-gray-500">
+              این‌ها نمونه فعالیت‌هایی هستن که می‌تونی نزدیک خودت پیدا کنی.
+            </p>
+          </header>
+
+          <Spacer y={2} />
+          <NearActivitiesList activities={NEARBY_ACTIVITIES} />
+        </div>
+      </BottomSheet>
       {/* BottomSheet فیلترها */}
       <RehashBottomSheet
         isOpen={isFilterSheetOpen}
