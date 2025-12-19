@@ -69,7 +69,7 @@ export default function LocationPicker({ lat, lng, error }: Props) {
 
       {/* Select Button */}
       <Link
-        href="/addactivity/location-picker"
+        href="/AddEvent/location-picker"
         className="
           mt-3 w-full block text-center bg-blue-600 text-white py-2 rounded-xl
           text-sm font-medium

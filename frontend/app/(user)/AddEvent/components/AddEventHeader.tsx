@@ -5,7 +5,7 @@ import RehashBackLink from "@/components/ui/navigation/RehashBackLink";
 export default function AddActivityHeader() {
   return (
     <header className="px-5 pt-6 mb-4">
-      <RehashBackLink href="/profile/activity" />
+      <RehashBackLink href="/map" />
 
       <h1 className="mt-4 mb-2 text-[1.8rem] font-bold leading-[1.4] text-right">
         افزودن فعالیت جدید
