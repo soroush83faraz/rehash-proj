@@ -5,7 +5,10 @@ import { useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import EventBottomSheet from "@/components/ui/cards/EventBottomSheet";
 import type { EventDetailsApi } from "@/lib/api/events";
-import { mapEventApiToBottomSheetData, type EventBottomSheetData } from "@/lib/mappers/eventMappers";
+import {
+  mapEventApiToBottomSheetData,
+  type BottomSheetData,
+} from "@/lib/mappers/eventMappers";
 
 type EventWrapperProps = {
   eventId: string;
@@ -15,7 +18,7 @@ type EventWrapperProps = {
 export default function EventWrapper({ eventId, onClose }: EventWrapperProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [sheetData, setSheetData] = useState<EventBottomSheetData | null>(null);
+  const [sheetData, setSheetData] = useState<BottomSheetData | null>(null);
 
   useEffect(() => {
     let cancelled = false;
