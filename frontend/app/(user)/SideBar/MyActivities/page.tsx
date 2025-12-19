@@ -17,6 +17,7 @@ const MY_ACTIVITIES: Activity[] = [
     lat: 0,
     lng: 0,
     isMember: true,
+    showActionButton : false,
   },
   {
     id: "2",
@@ -29,6 +30,7 @@ const MY_ACTIVITIES: Activity[] = [
     lat: 0,
     lng: 0,
     isMember: true,
+    showActionButton : false,
   },
   {
     id: "3",
@@ -41,6 +43,7 @@ const MY_ACTIVITIES: Activity[] = [
     lat: 0,
     lng: 0,
     isMember: false,
+    showActionButton : false,
   },
 ];
 

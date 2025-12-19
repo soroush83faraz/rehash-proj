@@ -22,13 +22,15 @@ import {
   Radio,
   Spacer,
 } from "@heroui/react";
-import { SlidersHorizontal } from "lucide-react";
+import { Menu, Plus, SlidersHorizontal } from "lucide-react";
 import { CalendarDate } from "@internationalized/date";
 import { I18nProvider } from "@react-aria/i18n";
 import React from "react";
 import BottomSheet from "../ui/drawer/RehashBottomSheetScrollable";
 import NearActivitiesList from "@/app/(user)/nearActivities/components/NearActivitiesList";
 import { Activity } from "../ui/cards/RehashEventCard";
+import AppSidebar, { SidebarItem } from "../ui/drawer/SideBar";
+import { useRouter } from "next/navigation";
 
 // دسته‌بندی اصلی فعالیت‌ها (✅ OTHER حذف شد)
 type ActivityCategory = "SPORTS" | "FUN" | "INTELLECTUAL";
@@ -106,6 +108,8 @@ export default function MapClient() {
   const [isLoadingEvents, setIsLoadingEvents] = useState(false);
   const [eventsError, setEventsError] = useState<string | null>(null);
   const [isOpen, setIsOpen] = React.useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const router = useRouter();
 
 
   // ✅ Activities از بک‌اند
@@ -145,6 +149,42 @@ export default function MapClient() {
   // فقط برای debug
   const { accessToken } = useAuthStore.getState();
   console.log("accessToken", accessToken);
+
+
+  const items: SidebarItem[] = [
+    {
+      label: "پروفایل کاربری",
+      description: "مشاهده و ویرایش اطلاعات",
+      icon: <span className="text-lg">👤</span>, // پروفایل
+      onClick: () => {
+        console.log("گرفتیم رفتیم پروفایل");
+      },
+    },
+    {
+      label: "فعالیت‌ها",
+      description: "لیست فعالیت‌های من",
+      icon: <span className="text-lg">📋</span>, // لیست / فعالیت
+      onClick: () => {
+        router.push("/SideBar/MyActivities");
+        console.log("رفتیم صفحه فعالیت‌ها");
+      },
+    },
+    {
+      label: "تنظیمات",
+      icon: <span className="text-lg">⚙️</span>, // تنظیمات
+      onClick: () => {
+        console.log("صفحه تنظیمات");
+      },
+    },
+    {
+      label: "خروج از حساب",
+      tone: "danger",
+      icon: <span className="text-lg">🚪</span>, // خروج
+      onClick: () => {
+        console.log("خروج کاربر");
+      },
+    },
+  ];
 
 const NEARBY_ACTIVITIES: Activity[] = [
   {
@@ -604,6 +644,42 @@ const NEARBY_ACTIVITIES: Activity[] = [
           <SlidersHorizontal className="w-5 h-5 text-white" />
         </Button>
       </div>
+    <div className="fixed bottom-6 right-6 z-50">
+      <Button
+        isIconOnly
+        radius="full"
+        size="lg"
+        variant="solid"
+        color="success"
+        onPress={() => {
+        router.push("/AddEvent");
+        console.log("رفتیم صفحه فعالیت‌ها");}}
+        className="shadow-xl"
+        aria-label="افزودن"
+      >
+        <Plus className="w-6 h-6 text-white" />
+      </Button>
+    </div>
+    <div className="absolute top-4 right-4 z-50">
+      <Button
+        isIconOnly
+        radius="full"
+        variant="solid"
+        color="success"
+        onPress={() => setSidebarOpen(true)}
+        className="shadow-lg"
+        aria-label="منو"
+      >
+        <Menu className="w-5 h-5 text-white" />
+      </Button>
+    </div>
+      <AppSidebar
+        isOpen={sidebarOpen}
+        onOpenChange={setSidebarOpen}
+        title="منوی هورا"
+        items={items}
+        closeLabel="بستن"
+      />
 
       <div className="absolute top-20 left-4 z-30">
         <Button
