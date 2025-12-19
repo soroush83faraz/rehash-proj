@@ -40,7 +40,7 @@ export default function LocationPickerFullscreen() {
 
   const confirm = () => {
     router.push(
-      `/addactivity?lat=${center.lat}&lng=${center.lng}&fromPicker=1`
+      `/AddEvent?lat=${center.lat}&lng=${center.lng}&fromPicker=1`
     );
   };
 
