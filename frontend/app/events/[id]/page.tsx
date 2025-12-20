@@ -58,9 +58,7 @@ export default function EventDetailsPage() {
         // ✅ single source of truth
         const mapped = mapEventApiToDetailsProps(data);
 
-        if (!cancelled) {
-          setDetails(mapped);
-        }
+        if (!cancelled) setDetails(mapped);
       } catch {
         if (!cancelled) setError("ارتباط با سرور برقرار نشد.");
       } finally {

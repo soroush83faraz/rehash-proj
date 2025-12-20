@@ -1,6 +1,9 @@
 // lib/mappers/eventMappers.ts
 import type { EventDetailsApi, EventMemberApi } from "@/lib/api/events";
-import type { EventDetailsCardProps, Member } from "@/components/ui/cards/EventDetailsCard";
+import type {
+  EventDetailsCardProps,
+  Member,
+} from "@/components/ui/cards/EventDetailsCard";
 
 export type BottomSheetData = {
   id: string;
@@ -23,17 +26,17 @@ function memberFullName(m: EventMemberApi): string {
 
 /**
  * ✅ IMPORTANT:
- * Backend doesn't send userId, so we *cannot* link to /users/:id reliably.
- * We'll use memberId as a fallback userId just to keep Links working,
+ * Backend may or may not send userId.
+ * We'll fallback to memberId just to keep Links working,
  * but ideally backend should include userId for each member.
  */
-function mapMember(m: EventMemberApi): Member {
+function mapMember(m: EventMemberApi, roleOverride?: Member["role"]): Member {
   return {
-    memberId: m.id,                // ✅ EventMember row id
-    userId: m.userId ?? m.id,      // ⚠️ fallback until backend provides userId
+    memberId: m.id, // ✅ EventMember row id (also what /remove and /allow expect, based on your payload)
+    userId: m.userId ?? m.id, // ⚠️ fallback until backend provides userId
     name: memberFullName(m),
     avatarUrl: m.profile?.avatarUrl ?? undefined,
-    role: m.role,
+    role: roleOverride ?? (m.role as Member["role"]),
   };
 }
 
@@ -56,23 +59,52 @@ function formatLocation(event: EventDetailsApi): {
 } {
   const loc = event.location;
   if (!loc) return { locationName: "مکان روی نقشه" };
-  return {
-    locationName: `(${loc.latitude.toFixed(4)}, ${loc.longitude.toFixed(4)})`,
-    latitude: loc.latitude,
-    longitude: loc.longitude,
-  };
+
+  // be defensive: backend might send nulls
+  const lat = loc.latitude ?? undefined;
+  const lng = loc.longitude ?? undefined;
+
+  if (typeof lat === "number" && typeof lng === "number") {
+    return {
+      locationName: `(${lat.toFixed(4)}, ${lng.toFixed(4)})`,
+      latitude: lat,
+      longitude: lng,
+    };
+  }
+
+  return { locationName: "مکان روی نقشه" };
 }
 
-export function mapEventApiToDetailsProps(event: EventDetailsApi): EventDetailsCardProps {
-  const membersRaw = event.members ?? [];
+/**
+ * ✅ Fix refresh problem:
+ * Backend now sends `removedMembers` separately.
+ * We treat:
+ * - active members = event.members
+ * - removed members = event.removedMembers
+ *
+ * If backend ever also embeds role=REMOVED inside `members`,
+ * we still guard against duplicates.
+ */
+export function mapEventApiToDetailsProps(
+  event: EventDetailsApi
+): EventDetailsCardProps {
+  const membersRaw = Array.isArray(event.members) ? event.members : [];
+  const removedRaw = Array.isArray((event as any).removedMembers)
+    ? ((event as any).removedMembers as EventMemberApi[])
+    : [];
 
   const activeMembers = membersRaw
+    // in case backend includes REMOVED in members (older shape)
     .filter((m) => m.role !== "REMOVED")
-    .map(mapMember);
+    .map((m) => mapMember(m));
 
-  const removedMembers = membersRaw
-    .filter((m) => m.role === "REMOVED")
-    .map(mapMember);
+  const removedMembers = removedRaw.map((m) => mapMember(m, "REMOVED"));
+
+  // de-dupe: if someone appears in both lists, keep them removed
+  const removedIds = new Set(removedMembers.map((m) => m.memberId));
+  const activeMembersDeduped = activeMembers.filter(
+    (m) => !removedIds.has(m.memberId)
+  );
 
   const { locationName, latitude, longitude } = formatLocation(event);
 
@@ -83,11 +115,11 @@ export function mapEventApiToDetailsProps(event: EventDetailsApi): EventDetailsC
     activityType: event.activity?.name ?? "",
     startDateTime: formatStartFa(event.startTime),
     capacity: Number(event.maxParticipants ?? 0),
-    membersCount: Number(event.participantCount ?? activeMembers.length ?? 0),
+    membersCount: Number(event.participantCount ?? activeMembersDeduped.length ?? 0),
     locationName,
     latitude,
     longitude,
-    members: activeMembers,
+    members: activeMembersDeduped,
     removedMembers,
     initialIsMember: Boolean(event.isMember),
     isHost: Boolean(event.isHost),
