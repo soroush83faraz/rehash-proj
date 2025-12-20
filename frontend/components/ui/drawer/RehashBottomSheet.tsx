@@ -21,6 +21,9 @@ export default function RehashBottomSheet({
     p-4
     max-h-[75vh]
     overflow-y-auto
+    overflow-x-hidden
+    w-full
+    max-w-full
     ${contentClassName ?? ""}
   `;
 
@@ -33,7 +36,10 @@ export default function RehashBottomSheet({
         if (!open) onClose();
       }}
     >
-      <DrawerContent className={mergedClassName}>{children}</DrawerContent>
+      <DrawerContent className={mergedClassName}>
+        {/* Prevent children from forcing extra width */}
+        <div className="min-w-0 max-w-full">{children}</div>
+      </DrawerContent>
     </Drawer>
   );
 }
