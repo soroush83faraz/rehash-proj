@@ -1,6 +1,6 @@
 const { message } = require('../../config/prisma.js');
 const eventService = require('./event.service.js');
-const removeMemberService = require("./removeMember.service.js")
+const removeMemberService = require("./member.service.js")
 
 module.exports.addEvent = async (req, res, next) => {
     try {

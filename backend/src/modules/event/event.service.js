@@ -134,8 +134,6 @@ module.exports.getEvent = async (eventId, userId) => {
     }
     });
 
-    console.log("DEBUG EVENT:", event);
-
     if (!event) {
         throw {
             status: 404,
@@ -185,6 +183,36 @@ module.exports.getEvent = async (eventId, userId) => {
 
     // If membership exists but is REMOVED, treat it as "no active membership"
     const activeMembership = membership && membership.role !== 'REMOVED' ? membership : null;
+    
+    const isHost = event.host.id === userId;
+    let removedMembers;
+    if (isHost) {
+      const removed = await prisma.eventMember.findMany({
+        where: { eventId, role: "REMOVED" },
+        select: {
+          id: true,
+          role: true, // will be "REMOVED"
+          user: {
+            select: {
+              profile: {
+                select: {
+                  firstName: true,
+                  lastName: true,
+                  avatarUrl: true,
+                },
+              },
+            },
+          },
+        },
+        // orderBy: { createdAt: "desc" }, // remove if you don't have createdAt on EventMember
+      });
+
+      removedMembers = removed.map((m) => ({
+        id: m.id,
+        role: m.role,
+        profile: m.user.profile,
+      }));
+    }
 
     return {
         id: event.id,
@@ -203,6 +231,7 @@ module.exports.getEvent = async (eventId, userId) => {
         },
 
         members,
+        ...(isHost ? { removedMembers } : {}),
 
         chatId: event.chat?.id || null,
         isHost: event.host.id == userId,
@@ -259,6 +288,16 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
     )
   `);
 
+  whereClauses.push(`
+    NOT EXISTS (
+      SELECT 1
+      FROM "EventMember" m_removed
+      WHERE m_removed."eventId" = e.id
+        AND m_removed."userId" = '${userId}'
+        AND m_removed."role" = 'REMOVED'
+    )
+  `);
+
   // Date filtering
   if (excludePast) {
     whereClauses.push(`e."startTime" >= NOW()`);
@@ -300,6 +339,7 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
         FROM "EventMember" m
         WHERE m."eventId" = e.id
         AND m."userId" = '${userId}'
+        AND m."role" <> 'REMOVED'
       )
     `);
   } 
@@ -311,7 +351,8 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
         SELECT 1 
         FROM "EventMember" m
         WHERE m."eventId" = e.id
-        AND m."userId" = '${userId}'
+        AND m."userId" = '${userId}',
+        AND m."role" <> 'REMOVED'
       )
     `);
   }
@@ -353,9 +394,10 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
 
       -- Count participants
       (
-        SELECT COUNT(*)::int 
+        SELECT COUNT(*)::int
         FROM "EventMember" em
         WHERE em."eventId" = e.id
+          AND em."role" <> 'REMOVED'
       ) AS "participantCount",
 
       -- Is user a member?
@@ -364,6 +406,7 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
         FROM "EventMember" em2
         WHERE em2."eventId" = e.id
           AND em2."userId" = '${userId}'
+          AND em2."role" <> 'REMOVED'
       ) AS "isMember"
 
     FROM "Event" e
