@@ -351,7 +351,7 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
         SELECT 1 
         FROM "EventMember" m
         WHERE m."eventId" = e.id
-        AND m."userId" = '${userId}',
+        AND m."userId" = '${userId}'
         AND m."role" <> 'REMOVED'
       )
     `);

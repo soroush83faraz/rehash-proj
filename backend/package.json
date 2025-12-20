@@ -25,7 +25,9 @@
     "jsonwebtoken": "^9.0.2",
     "nodemailer": "^7.0.11",
     "parser": "^0.1.4",
-    "resend": "^6.5.2"
+    "resend": "^6.5.2",
+    "swagger-jsdoc": "^6.2.8",
+    "swagger-ui-express": "^5.0.1"
   },
   "devDependencies": {
     "@prisma/client": "^6.19.0",

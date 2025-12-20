@@ -47,4 +47,19 @@ app.use('/activities', activityRoute);
 // -------------------------------------------------------
 app.use(errorMiddleware);
 
+
+// -------------------------------------------------------
+// SWAGGER
+// -------------------------------------------------------
+
+const swaggerUi = require("swagger-ui-express");
+const swaggerSpec = require("./config/swagger");
+
+app.get("/openapi.json", (req, res) => res.json(swaggerSpec));
+app.use("/docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec, {
+  swaggerOptions: {
+    persistAuthorization: true, // keeps token between refreshes
+  },
+}));
+
 module.exports = app;
