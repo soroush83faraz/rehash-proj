@@ -54,7 +54,7 @@ export default function EventDetailsPage() {
         }
 
         const data = (await res.json()) as EventDetailsApi;
-
+        // console.log(data)
         // ✅ single source of truth
         const mapped = mapEventApiToDetailsProps(data);
 

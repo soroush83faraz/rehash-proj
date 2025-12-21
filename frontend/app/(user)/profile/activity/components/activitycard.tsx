@@ -15,7 +15,7 @@ export interface ActivityCardProps {
   activity: Activity;
   isSelected: boolean;
   isLoading: boolean;
-  onToggle: () => void;
+  onToggle?: () => void;
 }
 
 export function ActivityCard({

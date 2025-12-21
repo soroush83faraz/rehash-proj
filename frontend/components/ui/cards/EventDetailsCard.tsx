@@ -12,6 +12,9 @@ import { showRehashToast } from "@/components/ui/feedback/rehashToast";
 import RehashText from "@/components/ui/typography/RehashText";
 import RehashTitle from "@/components/ui/typography/RehashTitle";
 import { apiFetch } from "@/lib/api";
+import { ActivityIcon } from "../icons/Icons";
+import { ActivityId } from "@/data/activities";
+import { EventActivityApi } from "@/lib/api/events";
 
 export type MemberRole = "HOST" | "PARTICIPANT" | "REMOVED";
 
@@ -26,10 +29,10 @@ export type Member = {
 };
 
 export type EventDetailsCardProps = {
-  id: string;
+  id: ActivityId;
   name: string;
   description: string;
-  activityType: string;
+  activity: EventActivityApi;
   startDateTime: string;
   capacity: number;
   membersCount: number;
@@ -54,7 +57,7 @@ export default function EventDetailsCard({
   id,
   name,
   description,
-  activityType,
+  activity,
   startDateTime,
   capacity,
   membersCount,
@@ -66,6 +69,7 @@ export default function EventDetailsCard({
   initialIsMember,
   errorMessage,
   isHost = false,
+  
   onClose,
 }: EventDetailsCardProps) {
   const [isMember, setIsMember] = useState(initialIsMember);
@@ -320,7 +324,10 @@ export default function EventDetailsCard({
           <div className="justify-start flex items-start justify-between gap-3">
             <div className="shrink-0">
               <div className="h-14 w-14 rounded-full bg-white/80 border border-[#BFE9CF] flex items-center justify-center text-2xl">
-                🧩
+                <ActivityIcon
+                                    type={activity.id}
+                                    className="w-5 h-5 text-sky-600"
+                                  />
               </div>
             </div>
 
@@ -338,7 +345,7 @@ export default function EventDetailsCard({
 
                 {/* activity pill */}
                 <div className="rounded-full bg-[#DFF5EA] px-3 py-1 text-xs text-[#2F7021] border border-[#BFE9CF]">
-                  {activityType}
+                  {activity.name}
                 </div>
 
                 {/* capacity pill */}

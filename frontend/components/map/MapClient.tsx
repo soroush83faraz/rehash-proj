@@ -10,7 +10,8 @@ import { useAuthStore } from "@/store/auth";
 import EventWrapper from "../ui/cards/EventCardWrapper";
 import RehashBottomSheet from "@/components/ui/drawer/RehashBottomSheet";
 import { ActivityIcon } from "@/components/ui/icons/Icons";
-
+import type { ActivityCategory, MemberFilter, Event } from "@/types/event";
+export type { ActivityCategory, MemberFilter, Event };
 import {
   Button,
   Chip,
@@ -28,33 +29,34 @@ import { I18nProvider } from "@react-aria/i18n";
 import React from "react";
 import BottomSheet from "../ui/drawer/RehashBottomSheetScrollable";
 import NearActivitiesList from "@/app/(user)/nearActivities/components/NearActivitiesList";
-import { Activity } from "../ui/cards/RehashEventCard";
+// import { Activity } from "@/components/ui/cards/RehashEventCard";
 import AppSidebar, { SidebarItem } from "../ui/drawer/SideBar";
 import { useRouter } from "next/navigation";
+import NearbyActivitiesDynamic from "../NearbyActivitiesDynamic";
 
 // دسته‌بندی اصلی فعالیت‌ها (✅ OTHER حذف شد)
-type ActivityCategory = "SPORTS" | "FUN" | "INTELLECTUAL";
+// export type ActivityCategory = "SPORTS" | "FUN" | "INTELLECTUAL";
 
 // مدل واحد Event در فرانت
-type Event = {
-  id: string;
-  name: string;
-  description?: string | null;
-  activity?: {
-    id: string;
-    name: string;
-    type: string;
-  }
-  location: {
-    lat: number;
-    long: number;
-    distance?: number;
-  };
-  startTime?: string;
-  category?: ActivityCategory; // ✅ چون OTHER نداریم، برای موارد نامشخص optional شد
-  isMember?: boolean;
-  is_host?: boolean;
-};
+// export type Event = {
+//   id: string;
+//   name: string;
+//   description?: string | null;
+//   activity?: {
+//     id: string;
+//     name: string;
+//     type: string;
+//   };
+//   location: {
+//     lat: number;
+//     long: number;
+//     distance?: number;
+//   };
+//   startTime?: string;
+//   category?: ActivityCategory; // ✅ چون OTHER نداریم، برای موارد نامشخص optional شد
+//   isMember?: boolean;
+//   is_host?: boolean;
+// };
 
 const INITIAL_VIEW_STATE = {
   longitude: 51.4078,
@@ -88,7 +90,7 @@ type DateFilter = {
 } | null;
 
 // ✅ فیلتر عضویت سه‌حالته
-type MemberFilter = "ALL" | "MEMBER" | "NOT_MEMBER";
+// export type MemberFilter = "ALL" | "MEMBER" | "NOT_MEMBER";
 
 export default function MapClient() {
   useEffect(() => {
@@ -111,11 +113,11 @@ export default function MapClient() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const router = useRouter();
 
-
   // ✅ Activities از بک‌اند
-  const [activitiesByCategory, setActivitiesByCategory] = useState<
-    Record<ActivityCategory, BackendActivityItem[]> | null
-  >(null);
+  const [activitiesByCategory, setActivitiesByCategory] = useState<Record<
+    ActivityCategory,
+    BackendActivityItem[]
+  > | null>(null);
 
   // آخرین مرکز مپ
   const [currentCenter, setCurrentCenter] = useState({
@@ -149,7 +151,6 @@ export default function MapClient() {
   // فقط برای debug
   const { accessToken } = useAuthStore.getState();
   console.log("accessToken", accessToken);
-
 
   const items: SidebarItem[] = [
     {
@@ -186,87 +187,6 @@ export default function MapClient() {
     },
   ];
 
-const NEARBY_ACTIVITIES: Activity[] = [
-  {
-    id: "1",
-    name: "فوتبال پنج‌شنبه شب",
-    category: "sports",
-    subcategory: "فوتبال",
-    startTime: "۱۴۰۳/۰۹/۱۵ - ۱۷:۰۰",
-    capacity: 10,
-    memberCount: 7,
-    lat: 35.6892,
-    lng: 51.389,
-    isMember: false,
-    showActionButton : false,
-  },
-  {
-    id: "2",
-    name: "کافه و کتاب",
-    category: "intellectual",
-    subcategory: "کتاب‌خوانی",
-    startTime: "۱۴۰۳/۰۹/۱۶ - ۱۸:۳۰",
-    capacity: 8,
-    memberCount: 5,
-    lat: 35.7,
-    lng: 51.4,
-    isMember: true,
-    showActionButton : false,
-  },
-  {
-    id: "3",
-    name: "پیاده‌روی در دربند",
-    category: "fun",
-    subcategory: "پیاده‌روی",
-    startTime: "۱۴۰۳/۰۹/۱۷ - ۰۷:۰۰",
-    capacity: 15,
-    memberCount: 12,
-    lat: 35.7897,
-    lng: 51.428,
-    isMember: false,
-    showActionButton : false,
-  },
-  {
-    id: "4",
-    name: "بسکتبال ۳×۳ محلی",
-    category: "sports",
-    subcategory: "بسکتبال",
-    startTime: "۱۴۰۳/۰۹/۱۵ - ۱۹:۰۰",
-    capacity: 6,
-    memberCount: 4,
-    lat: 35.722,
-    lng: 51.4382,
-    isMember: false,
-    showActionButton : false,
-
-  },
-  {
-    id: "6",
-    name: "بسکتبال ۳×۳ محلی",
-    category: "sports",
-    subcategory: "بسکتبال",
-    startTime: "۱۴۰۳/۰۹/۱۵ - ۱۹:۰۰",
-    capacity: 6,
-    memberCount: 4,
-    lat: 35.722,
-    lng: 51.4382,
-    isMember: false,
-    showActionButton : false,
-  },
-  {
-    id: "5",
-    name: "بسکتبال ۳×۳ محلی",
-    category: "sports",
-    subcategory: "بسکتبال",
-    startTime: "۱۴۰۳/۰۹/۱۵ - ۱۹:۰۰",
-    capacity: 6,
-    memberCount: 4,
-    lat: 35.722,
-    lng: 51.4382,
-    isMember: false,
-    showActionButton : false,
-  },
-];
   // ✅ fetch activities فقط یک‌بار
   useEffect(() => {
     const fetchActivities = async () => {
@@ -302,7 +222,9 @@ const NEARBY_ACTIVITIES: Activity[] = [
     return map;
   }, [activitiesByCategory]);
 
-  const getCategoryForActivityId = (id?: string): ActivityCategory | undefined => {
+  const getCategoryForActivityId = (
+    id?: string
+  ): ActivityCategory | undefined => {
     if (!id) return undefined;
     return activityIdToCategory.get(id);
   };
@@ -429,17 +351,37 @@ const NEARBY_ACTIVITIES: Activity[] = [
         .map((e) => ({
           id: e.id,
           name: e.name,
-          description: e.description ?? undefined,
+          description: e.description ?? null,
+
           activity: e.activity,
+
           location: {
             lat: e.location.lat,
             long: e.location.long,
             distance: e.location.distance,
           },
+
           startTime: e.startTime,
-          isMember: e.isMember,
-          is_host: e.is_host,
+
+          // ✅ این دو تا طبق داک اجباری‌اند
+          participantCount: Number.isFinite(e.participantCount)
+            ? e.participantCount
+            : 0,
+          maxParticipants: Number.isFinite(e.maxParticipants)
+            ? e.maxParticipants
+            : 0,
+
+          isMember: !!e.isMember,
+
+          // ✅ درست: isHost (نه is_host)
+          // اگر backend شما اشتباهاً is_host می‌دهد، هر دو را ساپورت کن
+          isHost: !!(e.isHost ?? e.is_host),
+
+          // ✅ category optional است؛ اگر getCategoryForActivityId ممکن است undefined بدهد، مشکلی نیست
           category: getCategoryForActivityId(e.activity),
+
+          // اگر icon دارید و در Event گذاشته‌اید
+          icon: e.icon ?? undefined,
         }));
 
       setEvents(mapped);
@@ -644,35 +586,36 @@ const NEARBY_ACTIVITIES: Activity[] = [
           <SlidersHorizontal className="w-5 h-5 text-white" />
         </Button>
       </div>
-    <div className="fixed bottom-6 right-6 z-50">
-      <Button
-        isIconOnly
-        radius="full"
-        size="lg"
-        variant="solid"
-        color="success"
-        onPress={() => {
-        router.push("/AddEvent");
-        console.log("رفتیم صفحه فعالیت‌ها");}}
-        className="shadow-xl"
-        aria-label="افزودن"
-      >
-        <Plus className="w-6 h-6 text-white" />
-      </Button>
-    </div>
-    <div className="absolute top-4 right-4 z-50">
-      <Button
-        isIconOnly
-        radius="full"
-        variant="solid"
-        color="success"
-        onPress={() => setSidebarOpen(true)}
-        className="shadow-lg"
-        aria-label="منو"
-      >
-        <Menu className="w-5 h-5 text-white" />
-      </Button>
-    </div>
+      <div className="fixed bottom-6 right-6 z-50">
+        <Button
+          isIconOnly
+          radius="full"
+          size="lg"
+          variant="solid"
+          color="success"
+          onPress={() => {
+            router.push("/AddEvent");
+            console.log("رفتیم صفحه فعالیت‌ها");
+          }}
+          className="shadow-xl"
+          aria-label="افزودن"
+        >
+          <Plus className="w-6 h-6 text-white" />
+        </Button>
+      </div>
+      <div className="absolute top-4 right-4 z-50">
+        <Button
+          isIconOnly
+          radius="full"
+          variant="solid"
+          color="success"
+          onPress={() => setSidebarOpen(true)}
+          className="shadow-lg"
+          aria-label="منو"
+        >
+          <Menu className="w-5 h-5 text-white" />
+        </Button>
+      </div>
       <AppSidebar
         isOpen={sidebarOpen}
         onOpenChange={setSidebarOpen}
@@ -688,8 +631,7 @@ const NEARBY_ACTIVITIES: Activity[] = [
           color="primary"
           onPress={() => setIsOpen(true)}
           className="shadow-lg"
-        >
-        </Button>
+        ></Button>
       </div>
       <BottomSheet isOpen={isOpen} onClose={() => setIsOpen(false)}>
         <div className="px-4">
@@ -703,7 +645,17 @@ const NEARBY_ACTIVITIES: Activity[] = [
           </header>
 
           <Spacer y={2} />
-          <NearActivitiesList activities={NEARBY_ACTIVITIES} />
+          <NearbyActivitiesDynamic
+            lat={35.72}
+            long={51.4}
+            dist={5000}
+            selectedActivities={selectedActivities}
+            selectedType={selectedType}
+            excludePast={excludePast}
+            memberFilter={memberFilter}
+            activeDateFilter={activeDateFilter}
+            limit={20}
+          />
         </div>
       </BottomSheet>
       {/* BottomSheet فیلترها */}
@@ -854,7 +806,9 @@ const NEARBY_ACTIVITIES: Activity[] = [
               {/* تفریحی */}
               {groupedActivities.FUN.length > 0 && (
                 <div className="space-y-1">
-                  <h4 className="text-xs font-semibold text-gray-600">تفریحی</h4>
+                  <h4 className="text-xs font-semibold text-gray-600">
+                    تفریحی
+                  </h4>
                   <div className="flex flex-wrap gap-2">
                     {groupedActivities.FUN.map((opt) => {
                       const selected = draftActivities.includes(opt.id);

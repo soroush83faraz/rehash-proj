@@ -73,4 +73,5 @@ export type ActivityId =
   | "chess"
   | "puzzles"
   | "study_planning"
-  | "discussion";
+  | "discussion"
+  | string

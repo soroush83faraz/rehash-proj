@@ -16,6 +16,7 @@ import JalaliDateTimeSheet from "./components/JalaliDateTimeSheet";
 import { useSearchParams } from "next/navigation";
 import { create } from "zustand";
 import { useRouter } from "next/navigation";
+import { jalaliToGregorian } from "@/app/utils/date";
 
 // -----------------------------
 // Types
@@ -319,7 +320,8 @@ export default function AddActivityPage() {
     try {
       // ✅ TEMP: send a guaranteed-valid future time so we can verify backend connection
       // Format matches backend docs: "YYYY-MM-DD HH:mm:ss"
-      const TEMP_FIXED_START_TIME = "2035-01-01 12:00:00";
+      // const TEMP_FIXED_START_TIME = "2035-01-01 12:00:00";
+
 
       const payloadA = {
         activityId: resolvedActivityId,
@@ -327,16 +329,17 @@ export default function AddActivityPage() {
         description: form.description?.trim() || undefined,
         latitude: form.lat!,
         longitude: form.lng!,
-        startTime: TEMP_FIXED_START_TIME, // ✅ ignore UI for now
+
+        startTime: jalaliToGregorian(form.startTime),
         maxParticipants: Number(form.capacity),
       };
 
-      let res = await apiFetch(`/events`, {
+      const res = await apiFetch(`/events`, {
         method: "POST",
         body: JSON.stringify(payloadA),
       });
 
-      let body = await readResponseBodySafely(res);
+      const body = await readResponseBodySafely(res);
       // console.log(body.json?.id)
 
       if (!res.ok) {

@@ -112,7 +112,7 @@ export function mapEventApiToDetailsProps(
     id: event.id,
     name: event.name ?? "",
     description: event.description ?? "",
-    activityType: event.activity?.name ?? "",
+    activity: event.activity ?? {id: "", name: "", type: "OTHER"},
     startDateTime: formatStartFa(event.startTime),
     capacity: Number(event.maxParticipants ?? 0),
     membersCount: Number(event.participantCount ?? activeMembersDeduped.length ?? 0),
