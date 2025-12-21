@@ -33,6 +33,7 @@ import NearActivitiesList from "@/app/(user)/nearActivities/components/NearActiv
 import AppSidebar, { SidebarItem } from "../ui/drawer/SideBar";
 import { useRouter } from "next/navigation";
 import NearbyActivitiesDynamic from "../NearbyActivitiesDynamic";
+import RehashButton from "../ui/buttons/RehashButton";
 
 // دسته‌بندی اصلی فعالیت‌ها (✅ OTHER حذف شد)
 // export type ActivityCategory = "SPORTS" | "FUN" | "INTELLECTUAL";
@@ -694,17 +695,18 @@ export default function MapClient() {
                   <RangeCalendar
                     color="success"
                     aria-label="بازه تاریخی رویدادها"
-                    value={draftDateRange ?? undefined}
+                    value={draftDateRange}
                     onChange={setDraftDateRange}
                   />
                 </I18nProvider>
               </div>
+              <RehashButton className="shadow-sm" customColor="white" onPress={() => setDraftDateRange(null)} text="حذف بازه زمانی"/>
             </section>
 
             <Divider className="my-3" />
 
             {/* نوع کلی رویداد (type) */}
-            <section className="space-y-2">
+            {/* <section className="space-y-2">
               <h3 className="text-sm font-semibold">نوع کلی رویداد</h3>
               <Select
                 aria-label="نوع رویداد"
@@ -723,7 +725,7 @@ export default function MapClient() {
                 <SelectItem key="FUN">تفریحی</SelectItem>
                 <SelectItem key="INTELLECTUAL">فکری</SelectItem>
               </Select>
-            </section>
+            </section> */}
 
             <Divider className="my-3" />
 
