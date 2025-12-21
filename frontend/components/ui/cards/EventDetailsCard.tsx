@@ -177,7 +177,7 @@ export default function EventDetailsCard({
         method: "PATCH",
         body: JSON.stringify({ memberId }),
       });
-      console.log(memberId);
+
       if (!res.ok) {
         const text = await res.text();
         console.error("remove failed:", res.status, text);
@@ -267,87 +267,191 @@ export default function EventDetailsCard({
     );
   }
 
+  const topStatusText =
+    isMember && isHost
+      ? "میزبان این فعالیت هستی"
+      : isMember
+      ? "شما عضو این فعالیت هستید"
+      : "";
+
   return (
-    <div className="h-full w-full bg-white flex flex-col">
+    <div className="h-full w-full bg-[#F6FBFB] flex flex-col overflow-x-hidden">
+      {/* Top App Bar (like screenshot) */}
+      <div className="sticky top-0 z-10 bg-white">
+        <div className="flex items-center justify-between px-4 py-3">
+          {/* Left side: close/back */}
+          {onClose ? (
+            <button
+              type="button"
+              onClick={onClose}
+              className="h-9 w-9 rounded-full flex items-center justify-center text-gray-700"
+              aria-label="بستن"
+              title="بستن"
+            >
+              ‹
+            </button>
+          ) : (
+            <div className="h-9 w-9" />
+          )}
+
+          {/* Right side: placeholder (hamburger in screenshot) */}
+        </div>
+        <div className="h-px bg-gray-100" />
+      </div>
+
       {/* Scrollable content */}
-      <div className="flex-1 overflow-y-auto px-4 pt-4 pb-4">
+      <div className="flex-1 overflow-y-auto px-4 pt-3 pb-4 overflow-x-hidden">
+        {/* Optional in-sheet back button (kept for logic, visually minimal) */}
         {onClose && (
-          <div className="mb-2">
+          <div className="sr-only">
             <RehashBackButton onClick={onClose} />
           </div>
         )}
+        {topStatusText && (
+          <div className="flex justify-end">
+            <div className="w-fit rounded-full bg-[#DFF5EA] px-3 py-1 text-xs text-[#2F7021] border border-[#BFE9CF]">
+              {topStatusText}
+            </div>
+          </div>
+        )}
 
-        <RehashTitle className="mb-2 text-lg font-bold text-gray-900">
-          {name}
-        </RehashTitle>
+        {/* Header card (mint background) */}
+        <div className="rounded-[28px] bg-[#EAF7F6] p-4 shadow-sm border border-white/60">
+          <div className="justify-start flex items-start justify-between gap-3">
+            <div className="shrink-0">
+              <div className="h-14 w-14 rounded-full bg-white/80 border border-[#BFE9CF] flex items-center justify-center text-2xl">
+                🧩
+              </div>
+            </div>
 
-        <div className="mb-4 space-y-1 text-xs text-gray-600">
-          <RehashText>
-            <span className="font-semibold">نوع فعالیت: </span>
-            {activityType}
-          </RehashText>
-          <RehashText>
-            <span className="font-semibold">زمان شروع: </span>
-            {startDateTime}
-          </RehashText>
-          <RehashText>
-            <span className="font-semibold">ظرفیت: </span>
-            {localMembersCount} / {capacity}
-          </RehashText>
-          <RehashText>
-            <span className="font-semibold">مکان: </span>
-            {locationName}
-          </RehashText>
+            <div className="min-w-0">
+              <RehashTitle className="text-xl font-black text-[#0B2B2B] leading-snug">
+                {name}
+              </RehashTitle>
+
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                {/* time pill */}
+                {/* <div className="rounded-full bg-white/70 px-3 py-1 text-xs text-[#0B2B2B]">
+                  <span className="ml-1">🕒</span>
+                  {startDateTime}
+                </div> */}
+
+                {/* activity pill */}
+                <div className="rounded-full bg-[#DFF5EA] px-3 py-1 text-xs text-[#2F7021] border border-[#BFE9CF]">
+                  {activityType}
+                </div>
+
+                {/* capacity pill */}
+                {/* <div className="rounded-full bg-white/70 px-3 py-1 text-xs text-[#0B2B2B]">
+                  <span className="ml-1">👥</span>
+                  {localMembersCount}/{capacity} نفر
+                </div> */}
+
+                {/* host/member pill (only if member) */}
+              </div>
+            </div>
+
+            {/* Right icon circle */}
+          </div>
         </div>
 
+        {/* Info cards (like screenshot: time + capacity) */}
+        <div className="mt-4 space-y-3">
+          <div className="rounded-[22px] bg-white p-4 shadow-sm border border-gray-100">
+            <div className="justify-start flex items-center justify-between gap-3">
+              <div className="h-10 w-10 rounded-full bg-[#E8FAE2] flex items-center justify-center border border-[#CFF3C1]">
+                <span className="text-lg">🕒</span>
+              </div>
+
+              <div className="min-w-0">
+                <RehashText className="text-xs text-gray-500">
+                  زمان شروع
+                </RehashText>
+                <RehashText className="mt-1 text-sm font-semibold text-gray-900">
+                  {startDateTime}
+                </RehashText>
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-[22px] bg-white p-4 shadow-sm border border-gray-100">
+            <div className="justify-start flex items-center justify-between gap-3">
+              <div className="h-10 w-10 rounded-full bg-[#E8FAE2] flex items-center justify-center border border-[#CFF3C1]">
+                <span className="text-lg">👥</span>
+              </div>
+              <div className="min-w-0">
+                <RehashText className="text-xs text-gray-500">
+                  ظرفیت و اعضا
+                </RehashText>
+                <RehashText className="mt-1 text-sm font-semibold text-gray-900">
+                  ظرفیت: {capacity} نفر · اعضا: {localMembersCount} نفر
+                </RehashText>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Description section */}
         {description && (
-          <div className="mb-4 rounded-xl bg-gray-50 p-3">
-            <RehashText className="text-xs leading-relaxed text-gray-800">
+          <div className="mt-4 rounded-[22px] bg-white p-4 shadow-sm border border-gray-100">
+            <RehashText className="text-sm font-semibold text-gray-900">
+              توضیحات
+            </RehashText>
+            <RehashText className="mt-2 text-xs leading-relaxed text-gray-700">
               {description}
             </RehashText>
           </div>
         )}
 
-        {/* mini-map */}
-        <div className="mb-4">
-          <button
-            type="button"
-            onClick={openInGoogleMaps}
-            className="block w-full overflow-hidden rounded-xl border border-gray-200"
-          >
-            <div className="relative h-40 w-full">
-              <iframe
-                title="activity-location-map"
-                src={`https://www.google.com/maps?q=${encodeURIComponent(
-                  latitude != null && longitude != null
-                    ? `${latitude},${longitude}`
-                    : locationName
-                )}&z=15&output=embed`}
-                className="h-full w-full"
-                loading="lazy"
-              />
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/20 to-transparent" />
-              <div className="pointer-events-none absolute bottom-2 right-2 rounded-full bg-white/90 px-3 py-1 text-[10px] font-medium text-gray-700">
-                مشاهده در Google Maps
+        {/* Location section + map card */}
+        <div className="mt-4 rounded-[22px] bg-white p-4 shadow-sm border border-gray-100">
+          <RehashText className="text-sm font-semibold text-gray-900">
+            مکان فعالیت
+          </RehashText>
+
+          <div className="mt-3">
+            <button
+              type="button"
+              onClick={openInGoogleMaps}
+              className="block w-full overflow-hidden rounded-[18px] border border-gray-200 bg-[#B8D7DE]"
+            >
+              <div className="relative h-40 w-full">
+                <iframe
+                  title="activity-location-map"
+                  src={`https://www.google.com/maps?q=${encodeURIComponent(
+                    latitude != null && longitude != null
+                      ? `${latitude},${longitude}`
+                      : locationName
+                  )}&z=15&output=embed`}
+                  className="h-full w-full"
+                  loading="lazy"
+                />
+                <div className="pointer-events-none absolute inset-0 bg-black/0" />
               </div>
-            </div>
-          </button>
+              <div className="py-2 text-center text-xs font-semibold text-[#2F7021]">
+                نمایش در نقشه
+              </div>
+            </button>
+          </div>
         </div>
 
-        {/* اعضا */}
-        <div className="mb-4">
-          <div className="mb-2 flex items-center justify-between">
+        {/* Members section (vertical, no horizontal scroll) */}
+        <div className="mt-4 rounded-[22px] bg-white p-4 shadow-sm border border-gray-100 overflow-x-hidden">
+          <div className="flex items-center justify-between gap-3">
             <RehashText className="text-sm font-semibold text-gray-900">
-              اعضا ({localMembersCount})
+              اعضای فعالیت
             </RehashText>
 
-            {/* ✅ host-only toggle remove-mode */}
+            {/* ✅ host-only toggle remove-mode (styled like screenshot) */}
             {isHost && (
               <Button
                 size="sm"
-                variant={removeMode ? "solid" : "bordered"}
+                variant="bordered"
                 color={removeMode ? "danger" : "default"}
-                className="text-xs"
+                className={[
+                  "text-xs rounded-full",
+                  removeMode ? "border-red-300 text-red-600" : "",
+                ].join(" ")}
                 onPress={() => setRemoveMode((v) => !v)}
               >
                 {removeMode ? "پایان حذف اعضا" : "حذف اعضا"}
@@ -355,67 +459,72 @@ export default function EventDetailsCard({
             )}
           </div>
 
-          {localMembers.length === 0 ? (
-            <RehashText className="text-xs text-gray-500">
-              هنوز عضوی ثبت نشده است.
-            </RehashText>
-          ) : (
-            <div className="flex gap-3 overflow-x-auto py-1">
-              {localMembers.map((member) => {
-                const isHostMember = member.role === "HOST";
-                return (
-                  <div
-                    key={member.memberId}
-                    className="flex flex-col items-center text-center text-[10px] text-gray-700 relative"
-                  >
-                    <Link
-                      href={`/users/${member.userId}`}
-                      className="flex flex-col items-center"
+          <div className="mt-3">
+            {localMembers.length === 0 ? (
+              <RehashText className="text-xs text-gray-500">
+                هنوز عضوی ثبت نشده است.
+              </RehashText>
+            ) : (
+              <div className="rounded-[18px] bg-[#F3F4F6] p-3 space-y-2 overflow-x-hidden">
+                {localMembers.map((member) => {
+                  const isHostMember = member.role === "HOST";
+                  return (
+                    <div
+                      key={member.memberId}
+                      className="relative flex items-center justify-between gap-3 rounded-[14px] bg-white px-3 py-2 overflow-hidden"
                     >
-                      <Avatar
-                        src={member.avatarUrl}
-                        name={member.name}
-                        className="mb-1 h-10 w-10 text-[10px]"
-                        radius="full"
-                      />
-                      <RehashText className="max-w-[64px] truncate">
-                        {member.name}
-                      </RehashText>
-                    </Link>
+                      {/* Right side (avatar like screenshot) */}
+                      <div className="flex items-center gap-3 min-w-0">
+                        <Avatar
+                          src={member.avatarUrl}
+                          name={member.name}
+                          className="h-10 w-10 text-[10px] bg-[#40CF11] text-white"
+                          radius="full"
+                        />
+                        <Link
+                          href={`/users/${member.userId}`}
+                          className="min-w-0"
+                        >
+                          <RehashText className="text-sm text-gray-900 truncate max-w-[220px]">
+                            {member.name}
+                          </RehashText>
+                        </Link>
+                      </div>
 
-                    {/* ✅ X icon appears only in removeMode and not for host-self */}
-                    {isHost && removeMode && !isHostMember && (
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveMember(member.memberId)}
-                        disabled={removingMemberId === member.memberId}
-                        className="absolute -top-1 -left-1 flex h-6 w-6 items-center justify-center rounded-full bg-red-500 text-white shadow disabled:opacity-50"
-                        aria-label="حذف عضو"
-                        title="حذف عضو"
-                      >
-                        <X className="h-4 w-4" />
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
+                      {/* ✅ X icon appears only in removeMode and not for host-self */}
+                      {isHost && removeMode && !isHostMember && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveMember(member.memberId)}
+                          disabled={removingMemberId === member.memberId}
+                          className="ml-1 flex h-9 w-9 items-center justify-center rounded-full border border-red-300 bg-white text-red-600 shadow-sm disabled:opacity-50"
+                          aria-label="حذف عضو"
+                          title="حذف عضو"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
 
-          {/* ✅ button below users: removed members management */}
+          {/* ✅ Removed members management (host-only) */}
           {isHost && (
             <div className="mt-3">
               <Button
                 size="sm"
                 variant="bordered"
-                className="w-full text-xs"
+                className="w-full text-xs rounded-full"
                 onPress={() => setRemovedListOpen((v) => !v)}
               >
                 مدیریت اعضا حذف شده
               </Button>
 
               {removedListOpen && (
-                <div className="mt-2 rounded-xl border border-gray-200 bg-white p-3">
+                <div className="mt-3 rounded-[18px] border border-gray-200 bg-white p-3 overflow-x-hidden">
                   <RehashText className="mb-2 text-xs font-semibold text-gray-800">
                     اعضای حذف‌شده ({localRemovedMembers.length})
                   </RehashText>
@@ -429,7 +538,7 @@ export default function EventDetailsCard({
                       {localRemovedMembers.map((m) => (
                         <div
                           key={m.memberId}
-                          className="flex items-center justify-between gap-2"
+                          className="flex items-center justify-between gap-2 rounded-[14px] bg-gray-50 px-3 py-2"
                         >
                           <div className="flex items-center gap-2 min-w-0">
                             <Avatar
@@ -452,7 +561,7 @@ export default function EventDetailsCard({
                             size="sm"
                             color="success"
                             variant="flat"
-                            className="text-xs shrink-0"
+                            className="text-xs shrink-0 rounded-full"
                             isDisabled={allowingMemberId === m.memberId}
                             onPress={() => handleAllowRejoin(m.memberId)}
                           >
@@ -467,30 +576,47 @@ export default function EventDetailsCard({
             </div>
           )}
         </div>
+
+        {/* spacing for bottom bar */}
+        <div className="h-24" />
       </div>
 
-      {/* fixed bottom bar */}
-      <div className="px-4 pb-4 pt-2 bg-white border-t border-gray-100">
-        {isMember ? (
-          <Link href={`/events/${id}/chat`} className="block">
+      {/* fixed bottom bar (two buttons like screenshot) */}
+      <div className="sticky bottom-0 bg-white border-t border-gray-100 px-4 pb-4 pt-3">
+        <div className="space-y-2">
+          {/* Outline action (design-only; keep logic same: no new behavior) */}
+          <button
+            type="button"
+            className="w-full rounded-full border-2 border-[#40CF11] bg-white py-3 text-sm font-semibold text-[#2F7021]"
+            // no logic change requested; leaving as no-op UI button
+            onClick={() => {
+              // intentionally empty (style-only)
+            }}
+          >
+            ویرایش این فعالیت
+          </button>
+
+          {isMember ? (
+            <Link href={`/events/${id}/chat`} className="block">
+              <RehashButton
+                text="ورود به چت"
+                customColor="green"
+                customSize="medium"
+                isFullWidth
+              />
+            </Link>
+          ) : (
             <RehashButton
-              text="ورود به چت"
+              text={isFull ? "ظرفیت تکمیل شده" : "پیوستن"}
               customColor="green"
               customSize="medium"
               isFullWidth
+              disabled={isFull}
+              isLoading={isJoining}
+              onClick={handleJoinClick}
             />
-          </Link>
-        ) : (
-          <RehashButton
-            text={isFull ? "ظرفیت تکمیل شده" : "پیوستن"}
-            customColor="green"
-            customSize="medium"
-            isFullWidth
-            disabled={isFull}
-            isLoading={isJoining}
-            onClick={handleJoinClick}
-          />
-        )}
+          )}
+        </div>
       </div>
     </div>
   );
