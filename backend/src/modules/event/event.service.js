@@ -245,11 +245,12 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
   // --------------------------------------------
   const { lat, long, dist } = location || {};
 
-  if (
-    typeof lat !== "number" ||
-    typeof long !== "number" ||
-    typeof dist !== "number"
-  ) {
+  const hasLocation =
+  typeof lat === "number" &&
+  typeof long === "number" &&
+  typeof dist === "number";
+
+  if (location && !hasLocation) {
     throw {
       status: 400,
       code: "BAD_LOCATION",
@@ -266,6 +267,7 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
     dateFrom = null,
     dateTo = null,
     excludePast = true,
+    is_host = undefined,
     is_member = undefined   
   } = filter || {};
 
@@ -277,16 +279,18 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
   let whereClauses = [];
 
   // GEO FILTER
-  whereClauses.push(`
-    extensions.ST_DWithin(
-      e.location,
-      extensions.ST_SetSRID(
-        extensions.ST_MakePoint(${long}::float, ${lat}::float),
-        4326
-      ),
-      ${dist}::float
-    )
-  `);
+  if (hasLocation) {
+    whereClauses.push(`
+      extensions.ST_DWithin(
+        e.location,
+        extensions.ST_SetSRID(
+          extensions.ST_MakePoint(${long}::float, ${lat}::float),
+          4326
+        ),
+        ${dist}::float
+      )
+    `);
+  }
 
   whereClauses.push(`
     NOT EXISTS (
@@ -331,32 +335,37 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
   // NEW: Membership filter (true / false / undefined)
   // --------------------------------------------
 
-  if (is_member === true) {
-    // user MUST be a member
-    whereClauses.push(`
-      EXISTS (
-        SELECT 1 
-        FROM "EventMember" m
-        WHERE m."eventId" = e.id
-        AND m."userId" = '${userId}'
-        AND m."role" <> 'REMOVED'
-      )
-    `);
-  } 
+  if (is_host === true) {
+    // Only events where user is host
+    whereClauses.push(`e."hostId" = '${userId}'`);
+    
+    // Do NOT add is_member filters when is_host=true
+  } else {
+    // For is_host=false or is_host=undefined => only look at is_member rules
   
-  else if (is_member === false) {
-    // user MUST NOT be a member
-    whereClauses.push(`
-      NOT EXISTS (
-        SELECT 1 
-        FROM "EventMember" m
-        WHERE m."eventId" = e.id
-        AND m."userId" = '${userId}'
-        AND m."role" <> 'REMOVED'
-      )
-    `);
+    if (is_member === true) {
+      whereClauses.push(`
+        EXISTS (
+          SELECT 1 
+          FROM "EventMember" m
+          WHERE m."eventId" = e.id
+            AND m."userId" = '${userId}'
+            AND m."role" <> 'REMOVED'
+        )
+      `);
+    } else if (is_member === false) {
+      whereClauses.push(`
+        NOT EXISTS (
+          SELECT 1 
+          FROM "EventMember" m
+          WHERE m."eventId" = e.id
+            AND m."userId" = '${userId}'
+            AND m."role" <> 'REMOVED'
+        )
+      `);
+    }
   }
-
+  
   const WHERE_SQL =
     whereClauses.length > 0
       ? "WHERE " + whereClauses.join(" AND ")
@@ -374,15 +383,21 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
       e."startTime",
       e."maxParticipants",
 
-      extensions.ST_Y(e.location) AS latitude,
-      extensions.ST_X(e.location) AS longitude,
-      extensions.ST_Distance(
-        e.location,
-        extensions.ST_SetSRID(
-          extensions.ST_MakePoint(${long}::float, ${lat}::float),
-          4326
-        )
-      ) AS distance,
+      ${hasLocation ? `
+        extensions.ST_Y(e.location) AS latitude,
+        extensions.ST_X(e.location) AS longitude,
+        extensions.ST_Distance(
+          e.location,
+          extensions.ST_SetSRID(
+            extensions.ST_MakePoint(${long}::float, ${lat}::float),
+            4326
+          )
+        ) AS distance
+      ` : `
+        NULL AS latitude,
+        NULL AS longitude,
+        NULL AS distance
+      `},
 
       -- Activity
       a.id AS "activityId",
@@ -414,7 +429,8 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
 
     ${WHERE_SQL}
 
-    ORDER BY distance ASC
+    ${hasLocation ? `ORDER BY distance ASC` : `ORDER BY e."startTime" ASC`}
+
     LIMIT ${limit}
     OFFSET ${cursor};
   `);
