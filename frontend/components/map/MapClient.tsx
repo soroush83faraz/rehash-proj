@@ -15,12 +15,8 @@ export type { ActivityCategory, MemberFilter, Event };
 import {
   Button,
   Chip,
-  Select,
-  SelectItem,
   RangeCalendar,
   Divider,
-  RadioGroup,
-  Radio,
   Spacer,
 } from "@heroui/react";
 import { Menu, Plus, SlidersHorizontal } from "lucide-react";
@@ -28,37 +24,10 @@ import { CalendarDate } from "@internationalized/date";
 import { I18nProvider } from "@react-aria/i18n";
 import React from "react";
 import BottomSheet from "../ui/drawer/RehashBottomSheetScrollable";
-import NearActivitiesList from "@/app/(user)/nearActivities/components/NearActivitiesList";
-// import { Activity } from "@/components/ui/cards/RehashEventCard";
 import AppSidebar, { SidebarItem } from "../ui/drawer/SideBar";
 import { useRouter } from "next/navigation";
 import NearbyActivitiesDynamic from "../NearbyActivitiesDynamic";
 import RehashButton from "../ui/buttons/RehashButton";
-import RehashRadio from "../ui/RehashRadio";
-
-// دسته‌بندی اصلی فعالیت‌ها (✅ OTHER حذف شد)
-// export type ActivityCategory = "SPORTS" | "FUN" | "INTELLECTUAL";
-
-// مدل واحد Event در فرانت
-// export type Event = {
-//   id: string;
-//   name: string;
-//   description?: string | null;
-//   activity?: {
-//     id: string;
-//     name: string;
-//     type: string;
-//   };
-//   location: {
-//     lat: number;
-//     long: number;
-//     distance?: number;
-//   };
-//   startTime?: string;
-//   category?: ActivityCategory; // ✅ چون OTHER نداریم، برای موارد نامشخص optional شد
-//   isMember?: boolean;
-//   is_host?: boolean;
-// };
 
 const INITIAL_VIEW_STATE = {
   longitude: 51.4078,
@@ -90,9 +59,6 @@ type DateFilter = {
   from?: string;
   to?: string;
 } | null;
-
-// ✅ فیلتر عضویت سه‌حالته
-// export type MemberFilter = "ALL" | "MEMBER" | "NOT_MEMBER";
 
 export default function MapClient() {
   useEffect(() => {
@@ -136,6 +102,9 @@ export default function MapClient() {
   // ✅ سه‌حالته
   const [memberFilter, setMemberFilter] = useState<MemberFilter>("ALL");
 
+  // ✅ isHost (طبق داک) - فقط رویدادهایی که کاربر میزبان است
+  const [isHostOnly, setIsHostOnly] = useState<boolean>(false);
+
   const [activeDateFilter, setActiveDateFilter] = useState<DateFilter>(null);
 
   // ------------------ فیلترهای در حال ویرایش در BottomSheet (draft) ------------------
@@ -148,7 +117,17 @@ export default function MapClient() {
   const [draftMemberFilter, setDraftMemberFilter] =
     useState<MemberFilter>("ALL");
 
+  // ✅ isHost draft
+  const [draftIsHostOnly, setDraftIsHostOnly] = useState<boolean>(false);
+
   const [draftDateRange, setDraftDateRange] = useState<any | null>(null);
+
+  // ✅ Sync منطقی: اگر isHost=true باشد، "عضو نیستم" نباید قابل انتخاب باشد
+  useEffect(() => {
+    if (draftIsHostOnly && draftMemberFilter === "NOT_MEMBER") {
+      setDraftMemberFilter("MEMBER");
+    }
+  }, [draftIsHostOnly, draftMemberFilter]);
 
   // فقط برای debug
   const { accessToken } = useAuthStore.getState();
@@ -275,7 +254,7 @@ export default function MapClient() {
           "location",
           "startTime",
           "isMember",
-          "is_host",
+          "isHost",
         ],
       };
 
@@ -292,12 +271,21 @@ export default function MapClient() {
         body.filter.type = selectedType;
       }
 
-      // ✅ فیلتر عضویت (سه‌حالته)
-      // - ALL  => اصلاً چیزی نفرست
-      // - MEMBER => is_member = true
-      // - NOT_MEMBER => is_member = false
-      if (memberFilter !== "ALL") {
-        body.filter.is_member = memberFilter === "MEMBER";
+      // ✅ فیلتر isHost طبق داک: is_host (true => فقط میزبان)
+      if (isHostOnly) {
+        body.filter.is_host = true;
+
+        // اگر میزبان هستی، منطقی/سازگار با UI: عضو نیستم نباید ارسال شود
+        // پس اگر قبلاً NOT_MEMBER بوده، عملاً عضو هستم فرض می‌شود
+        body.filter.is_member = true;
+      } else {
+        // ✅ فیلتر عضویت (سه‌حالته)
+        // - ALL  => اصلاً چیزی نفرست
+        // - MEMBER => is_member = true
+        // - NOT_MEMBER => is_member = false
+        if (memberFilter !== "ALL") {
+          body.filter.is_member = memberFilter === "MEMBER";
+        }
       }
 
       // 🔹 فیلتر زمانی
@@ -405,7 +393,8 @@ export default function MapClient() {
     selectedActivities,
     selectedType,
     excludePast,
-    memberFilter, // ✅ جایگزین onlyMemberEvents
+    memberFilter,
+    isHostOnly,
     activeDateFilter,
   ]);
 
@@ -433,6 +422,9 @@ export default function MapClient() {
 
     // ✅ sync سه‌حالته
     setDraftMemberFilter(memberFilter);
+
+    // ✅ sync isHost
+    setDraftIsHostOnly(isHostOnly);
 
     if (activeDateFilter?.from || activeDateFilter?.to) {
       const from = activeDateFilter.from
@@ -471,8 +463,15 @@ export default function MapClient() {
     setSelectedType(draftType);
     setExcludePast(draftExcludePast);
 
-    // ✅ apply سه‌حالته
-    setMemberFilter(draftMemberFilter);
+    // ✅ apply isHost
+    setIsHostOnly(draftIsHostOnly);
+
+    // ✅ apply سه‌حالته (با قاعده sync)
+    if (draftIsHostOnly && draftMemberFilter === "NOT_MEMBER") {
+      setMemberFilter("MEMBER");
+    } else {
+      setMemberFilter(draftMemberFilter);
+    }
 
     if (draftDateRange?.start && draftDateRange?.end) {
       const fromDate = new Date(
@@ -514,12 +513,49 @@ export default function MapClient() {
     // ✅ default: همه فعالیت‌ها => هیچ فیلتری ارسال نشود
     setDraftMemberFilter("ALL");
 
+    // ✅ default: isHost خاموش
+    setDraftIsHostOnly(false);
+
     setDraftDateRange(null);
   };
 
   const toggleDraftActivity = (id: string) => {
     setDraftActivities((prev) =>
       prev.includes(id) ? prev.filter((a) => a !== id) : [...prev, id]
+    );
+  };
+
+  // ✅ UI جدید برای فیلتر عضویت (سه مستطیل)
+  const MemberFilterBox = ({
+    value,
+    label,
+    disabled,
+  }: {
+    value: MemberFilter;
+    label: string;
+    disabled?: boolean;
+  }) => {
+    const selected = draftMemberFilter === value;
+
+    return (
+      <button
+        type="button"
+        disabled={!!disabled}
+        onClick={() => {
+          if (disabled) return;
+          setDraftMemberFilter(value);
+        }}
+        className={[
+          "w-full text-right px-3 py-3 rounded-xl border transition",
+          "text-sm",
+          disabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer",
+          selected
+            ? "bg-success-500 border-success-600 text-white"
+            : "bg-white border-gray-300 text-gray-800",
+        ].join(" ")}
+      >
+        {label}
+      </button>
     );
   };
 
@@ -602,7 +638,7 @@ export default function MapClient() {
           className="shadow-xl"
           aria-label="افزودن"
         >
-          <Plus className="w-6 h-6 text-white" />
+          <Plus className="text-white" />
         </Button>
       </div>
       <div className="absolute top-4 right-4 z-50">
@@ -628,28 +664,30 @@ export default function MapClient() {
 
       <div className="absolute top-16 left-4 z-30">
         <Button
-        isIconOnly
+          isIconOnly
           radius="full"
           variant="solid"
           color="success"
           onPress={() => setIsOpen(true)}
           className="shadow-lg"
-
         >
-          <svg fill="#fff" height="24px" width="24px" version="1.1" id="Capa_1" xmlns="http://www.w3.org/2000/svg" 
-	 viewBox="0 0 209.281 209.281">
-<g>
-	<path d="M104.641,0.001C46.941,0.001,0,46.942,0,104.642C0,162.34,46.941,209.28,104.641,209.28s104.641-46.94,104.641-104.639
-		C209.281,46.942,162.34,0.001,104.641,0.001z M104.641,194.28C55.212,194.28,15,154.068,15,104.642
-		c0-49.428,40.212-89.641,89.641-89.641c49.428,0,89.641,40.213,89.641,89.641C194.281,154.068,154.068,194.28,104.641,194.28z"/>
-	<path d="M104.639,46.612c-25.133,0-45.58,20.45-45.58,45.588c0,41.655,39.783,68.14,41.476,69.246
-		c1.247,0.815,2.675,1.223,4.104,1.223c1.429,0,2.857-0.407,4.104-1.222c1.693-1.107,41.48-27.592,41.48-69.247
-		C150.223,67.062,129.773,46.612,104.639,46.612z M104.626,145.84c-9.189-7.29-30.568-27.104-30.568-53.64
-		c0-16.866,13.718-30.588,30.58-30.588c16.864,0,30.584,13.722,30.584,30.588C135.223,118.615,113.812,138.519,104.626,145.84z"/>
-</g>
-</svg>
+          <svg
+            fill="#fff"
+            height="24px"
+            width="24px"
+            version="1.1"
+            id="Capa_1"
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 209.281 209.281"
+          >
+            <g>
+              <path d="M104.641,0.001C46.941,0.001,0,46.942,0,104.642C0,162.34,46.941,209.28,104.641,209.28s104.641-46.94,104.641-104.639C209.281,46.942,162.34,0.001,104.641,0.001z M104.641,194.28C55.212,194.28,15,154.068,15,104.642c0-49.428,40.212-89.641,89.641-89.641c49.428,0,89.641,40.213,89.641,89.641C194.281,154.068,154.068,194.28,104.641,194.28z" />
+              <path d="M104.639,46.612c-25.133,0-45.58,20.45-45.58,45.588c0,41.655,39.783,68.14,41.476,69.246c1.247,0.815,2.675,1.223,4.104,1.223c1.429,0,2.857-0.407,4.104-1.222c1.693-1.107,41.48-27.592,41.48-69.247C150.223,67.062,129.773,46.612,104.639,46.612z M104.626,145.84c-9.189-7.29-30.568-27.104-30.568-53.64c0-16.866,13.718-30.588,30.58-30.588c16.864,0,30.584,13.722,30.584,30.588C135.223,118.615,113.812,138.519,104.626,145.84z" />
+            </g>
+          </svg>
         </Button>
       </div>
+
       <BottomSheet isOpen={isOpen} onClose={() => setIsOpen(false)}>
         <div className="px-4">
           <header className="text-center mb-2">
@@ -675,6 +713,7 @@ export default function MapClient() {
           />
         </div>
       </BottomSheet>
+
       {/* BottomSheet فیلترها */}
       <RehashBottomSheet
         isOpen={isFilterSheetOpen}
@@ -716,54 +755,60 @@ export default function MapClient() {
                   />
                 </I18nProvider>
               </div>
-              <RehashButton className="shadow-sm" customColor="white" onPress={() => setDraftDateRange(null)} text="حذف بازه زمانی"/>
+              <RehashButton
+                className="shadow-sm"
+                customColor="white"
+                onPress={() => setDraftDateRange(null)}
+                text="حذف بازه زمانی"
+              />
             </section>
 
             <Divider className="my-3" />
 
-            {/* نوع کلی رویداد (type) */}
-            {/* <section className="space-y-2">
-              <h3 className="text-sm font-semibold">نوع کلی رویداد</h3>
-              <Select
-                aria-label="نوع رویداد"
-                selectedKeys={draftType ? [draftType] : []}
-                className="max-w-xs ml-auto"
-                onSelectionChange={(keys) => {
-                  const k = Array.from(keys as any)[0] as
-                    | ActivityCategory
-                    | undefined;
-                  setDraftType(k ?? "");
-                }}
-                placeholder="همه انواع"
-                dir="rtl"
-              >
-                <SelectItem key="SPORTS">ورزشی</SelectItem>
-                <SelectItem key="FUN">تفریحی</SelectItem>
-                <SelectItem key="INTELLECTUAL">فکری</SelectItem>
-              </Select>
-            </section> */}
-
-            <Divider className="my-3" />
-
-            {/* ✅ فیلتر عضویت (سه حالت) */}
+            {/* ✅ فیلتر عضویت (سه مستطیل) */}
             <section className="space-y-2">
               <h3 className="text-sm font-semibold">عضویت در رویداد</h3>
               <p className="text-[11px] text-gray-500">
                 اگر روی «همه فعالیت‌ها» باشد، هیچ فیلدی به API ارسال نمی‌شود.
               </p>
 
-              <div className="p-4 rounded-xl border border-gray-300">
-                <RadioGroup
-                  color="success"
-                  // classNames={{wrapper: "flex items-center gap-2"}}
-                  orientation="vertical"
-                  value={draftMemberFilter}
-                  onValueChange={(v) => setDraftMemberFilter(v as MemberFilter)}
+              <div className="p-3 rounded-xl border border-gray-300 space-y-2">
+                <MemberFilterBox value="ALL" label="همه فعالیت‌ها" />
+                <MemberFilterBox value="MEMBER" label="عضو هستم" />
+                <MemberFilterBox
+                  value="NOT_MEMBER"
+                  label="عضو نیستم"
+                  disabled={draftIsHostOnly}
+                />
+              </div>
+            </section>
+
+            <Divider className="my-3" />
+
+            {/* ✅ isHost (مثل پنهان کردن گذشته) */}
+            <section className="grid grid-cols-1 gap-3">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex flex-col text-right">
+                  <span className="text-sm font-semibold">فقط میزبان‌ها</span>
+                  <span className="text-[11px] text-gray-500">
+                    فقط رویدادهایی را نشان بده که من میزبان‌شان هستم.
+                  </span>
+                </div>
+
+                <Button
+                  size="sm"
+                  variant={draftIsHostOnly ? "solid" : "flat"}
+                  color={draftIsHostOnly ? "success" : "default"}
+                  onPress={() => {
+                    setDraftIsHostOnly((p) => !p);
+                    // Sync سریع: اگر روشن شد، "عضو نیستم" را حذف کن
+                    if (!draftIsHostOnly && draftMemberFilter === "NOT_MEMBER") {
+                      setDraftMemberFilter("MEMBER");
+                    }
+                  }}
                 >
-                  <RehashRadio text="همه فعالیت ها" value="ALL"/>
-                  <RehashRadio text="عضو هستم" value="MEMBER"/>
-                  <RehashRadio text="عضو نیستم" value="NOT_MEMBER"/>
-                </RadioGroup>
+                  {draftIsHostOnly ? "فعال" : "غیرفعال"}
+                </Button>
               </div>
             </section>
 
