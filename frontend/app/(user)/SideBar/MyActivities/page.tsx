@@ -25,6 +25,7 @@ import { CalendarDate } from "@internationalized/date";
 import { SlidersHorizontal } from "lucide-react";
 
 import ActivityCard from "@/components/ui/cards/RehashEventCard";
+import RehashBackLink from "@/components/ui/navigation/RehashBackLink";
 
 // -------------------- Types --------------------
 type BackendActivityItem = {
@@ -98,7 +99,7 @@ function NearActivitiesList({ activities }: { activities: Event[] }) {
           data-id={activity.id}
           className="border shadow-2xs border-gray-200 rounded-xl"
         >
-          <ActivityCard activity={activity as any} />
+          <ActivityCard activity={activity as any} showActionButton={false} />
         </div>
       ))}
     </ScrollShadow>
@@ -486,6 +487,8 @@ export default function MyActivitiesPage() {
     <main className="rtl text-right w-full h-full flex flex-col">
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200">
+        <RehashBackLink href="/map" />
+        
         <div>
           <h1 className="text-base font-semibold">فعالیت‌های من</h1>
           <p className="text-[11px] text-gray-500">
@@ -562,26 +565,6 @@ export default function MyActivitiesPage() {
                 onPress={() => setDraftDateRange(null)}
                 text="حذف بازه زمانی"
               />
-            </section>
-
-            <Divider className="my-3" />
-
-            {/* Membership locked */}
-            <section className="space-y-2">
-              <h3 className="text-sm font-semibold">عضویت</h3>
-              <p className="text-[11px] text-gray-500">
-                این صفحه فقط رویدادهایی را نشان می‌دهد که عضو آن‌ها هستید.
-              </p>
-              <div className="p-4 rounded-xl border border-gray-300">
-                <RadioGroup
-                  color="success"
-                  orientation="horizontal"
-                  value={draftMemberFilter}
-                  onValueChange={(v) => setDraftMemberFilter(v as MemberFilter)}
-                >
-                  <Radio value="MEMBER">عضو هستم</Radio>
-                </RadioGroup>
-              </div>
             </section>
 
             <Divider className="my-3" />
