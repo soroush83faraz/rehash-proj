@@ -34,6 +34,7 @@ import AppSidebar, { SidebarItem } from "../ui/drawer/SideBar";
 import { useRouter } from "next/navigation";
 import NearbyActivitiesDynamic from "../NearbyActivitiesDynamic";
 import RehashButton from "../ui/buttons/RehashButton";
+import RehashRadio from "../ui/RehashRadio";
 
 // دسته‌بندی اصلی فعالیت‌ها (✅ OTHER حذف شد)
 // export type ActivityCategory = "SPORTS" | "FUN" | "INTELLECTUAL";
@@ -625,14 +626,29 @@ export default function MapClient() {
         closeLabel="بستن"
       />
 
-      <div className="absolute top-20 left-4 z-30">
+      <div className="absolute top-16 left-4 z-30">
         <Button
+        isIconOnly
           radius="full"
           variant="solid"
-          color="primary"
+          color="success"
           onPress={() => setIsOpen(true)}
           className="shadow-lg"
-        ></Button>
+
+        >
+          <svg fill="#fff" height="24px" width="24px" version="1.1" id="Capa_1" xmlns="http://www.w3.org/2000/svg" 
+	 viewBox="0 0 209.281 209.281">
+<g>
+	<path d="M104.641,0.001C46.941,0.001,0,46.942,0,104.642C0,162.34,46.941,209.28,104.641,209.28s104.641-46.94,104.641-104.639
+		C209.281,46.942,162.34,0.001,104.641,0.001z M104.641,194.28C55.212,194.28,15,154.068,15,104.642
+		c0-49.428,40.212-89.641,89.641-89.641c49.428,0,89.641,40.213,89.641,89.641C194.281,154.068,154.068,194.28,104.641,194.28z"/>
+	<path d="M104.639,46.612c-25.133,0-45.58,20.45-45.58,45.588c0,41.655,39.783,68.14,41.476,69.246
+		c1.247,0.815,2.675,1.223,4.104,1.223c1.429,0,2.857-0.407,4.104-1.222c1.693-1.107,41.48-27.592,41.48-69.247
+		C150.223,67.062,129.773,46.612,104.639,46.612z M104.626,145.84c-9.189-7.29-30.568-27.104-30.568-53.64
+		c0-16.866,13.718-30.588,30.58-30.588c16.864,0,30.584,13.722,30.584,30.588C135.223,118.615,113.812,138.519,104.626,145.84z"/>
+</g>
+</svg>
+        </Button>
       </div>
       <BottomSheet isOpen={isOpen} onClose={() => setIsOpen(false)}>
         <div className="px-4">
@@ -739,13 +755,14 @@ export default function MapClient() {
               <div className="p-4 rounded-xl border border-gray-300">
                 <RadioGroup
                   color="success"
-                  orientation="horizontal"
+                  // classNames={{wrapper: "flex items-center gap-2"}}
+                  orientation="vertical"
                   value={draftMemberFilter}
                   onValueChange={(v) => setDraftMemberFilter(v as MemberFilter)}
                 >
-                  <Radio value="ALL">همه فعالیت‌ها</Radio>
-                  <Radio value="MEMBER">عضو هستم</Radio>
-                  <Radio value="NOT_MEMBER">عضو نیستم</Radio>
+                  <RehashRadio text="همه فعالیت ها" value="ALL"/>
+                  <RehashRadio text="عضو هستم" value="MEMBER"/>
+                  <RehashRadio text="عضو نیستم" value="NOT_MEMBER"/>
                 </RadioGroup>
               </div>
             </section>
