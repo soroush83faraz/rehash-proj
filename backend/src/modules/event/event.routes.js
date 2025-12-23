@@ -1,7 +1,6 @@
 const router = require('express').Router();
 const { requireAuth } = require('../../middleware/auth.middleware.js');
 const controller = require('./event.controller.js');
-
 /**
  * @openapi
  * tags:
@@ -15,38 +14,103 @@ const controller = require('./event.controller.js');
  *   schemas:
  *     AddEventRequest:
  *       type: object
- *       required: [activityId, name, latitude, longitude, startTime, maxParticipants]
+ *       required:
+ *         - activityId
+ *         - name
+ *         - latitude
+ *         - longitude
+ *         - startTime
+ *         - maxParticipants
  *       properties:
  *         activityId:
  *           type: string
  *           example: football
  *         name:
  *           type: string
- *           example: Dinner Gathering
+ *           example: بازی دوستانه
  *         description:
  *           type: string
  *           nullable: true
- *           example: Dinner at a Persian restaurant.
+ *           example: توضیحات تستی
  *         latitude:
  *           type: number
  *           minimum: -90
  *           maximum: 90
- *           example: 35.75
+ *           example: 35.72
  *         longitude:
  *           type: number
  *           minimum: -180
  *           maximum: 180
- *           example: 51.37
+ *           example: 51.40
  *         startTime:
  *           type: string
  *           format: date-time
- *           example: "2026-05-04 19:30:00"
+ *           example: "2025-12-20 18:00:00"
  *         maxParticipants:
  *           type: integer
  *           minimum: 1
- *           example: 8
- */
+ *           example: 10
+ *
+ *     AddEventResponse:
+ *       type: object
+ *       properties:
+ *         id:
+ *           type: string
+ *           example: uuid
+ *         hostId:
+ *           type: string
+ *           example: uuid
+ *         activityId:
+ *           type: string
+ *           example: football
+ *         name:
+ *           type: string
+ *           example: بازی دوستانه
+ *         description:
+ *           type: string
+ *           nullable: true
+ *           example: توضیحات تستی
+ *         startTime:
+ *           type: string
+ *           format: date-time
+ *           example: "2025-12-20 18:00:00"
+ *         maxParticipants:
+ *           type: integer
+ *           example: 10
+ *         chatId:
+ *           type: string
+ *           example: uuid
+ *
+ * /events:
+ *   post:
+ *     summary: Create a new event
+ *     tags:
+ *       - Events
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/AddEventRequest'
+ *     responses:
+ *       201:
+ *         description: Event created successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/AddEventResponse'
+ *       400:
+ *         description: Validation or business rule error
+ *       401:
+ *         description: Unauthorized
+ *       404:
+ *         description: Related resource not found
+*/
+
 router.post('/', requireAuth, controller.addEvent);
+
 /**
  * @openapi
  * /events/search:
@@ -313,5 +377,6 @@ router.patch('/:id/remove', requireAuth, controller.removeMember);
  *               $ref: '#/components/schemas/ErrorResponse'
  */
 router.patch('/:id/allow', requireAuth, controller.allowRejoin);
+
 
 module.exports = router;

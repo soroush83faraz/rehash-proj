@@ -157,10 +157,14 @@
  *
  *     SearchEventsRequest:
  *       type: object
- *       required: [location]
+ *       description: >
+ *         Searches events with optional geospatial sorting and filters.
+ *         If `location` is provided, results are filtered by distance and sorted by distance.
+ *         If `location` is omitted, results are sorted by `startTime` (newest first).
  *       properties:
  *         location:
  *           type: object
+ *           nullable: true
  *           required: [lat, long, dist]
  *           properties:
  *             lat: { type: number, example: 35.72 }
@@ -178,6 +182,11 @@
  *             dateTo: { type: string, format: date-time }
  *             excludePast: { type: boolean, example: true }
  *             is_member: { type: boolean, example: false }
+ *             is_host:
+ *               type: boolean
+ *               nullable: true
+ *               description: If true, only events where the authenticated user is the host.
+ *               example: true
  *         pagination:
  *           type: object
  *           properties:
@@ -203,7 +212,7 @@
  *           properties:
  *             latitude: { type: number }
  *             longitude: { type: number }
- *             distance: { type: number, description: meters }
+ *             distance: { type: number, nullable: true, description: meters }
  *         isHost: { type: boolean }
  *         isMember: { type: boolean }
  *
@@ -241,10 +250,14 @@
  *
  *     SearchEventsRequest:
  *       type: object
- *       required: [location]
+ *       description: >
+ *         Searches events with optional geospatial sorting and filters.
+ *         If `location` is provided, results are filtered by distance and sorted by distance.
+ *         If `location` is omitted, results are sorted by `startTime` (newest first).
  *       properties:
  *         location:
  *           type: object
+ *           nullable: true
  *           required: [lat, long, dist]
  *           properties:
  *             lat: { type: number, example: 35.72 }
@@ -272,6 +285,11 @@
  *               nullable: true
  *               description: If true, only events user has joined. If false, only events user has not joined. If omitted, no membership filter.
  *               example: false
+ *             is_host:
+ *               type: boolean
+ *               nullable: true
+ *               description: If true, only events where the authenticated user is the host.
+ *               example: true
  *         pagination:
  *           type: object
  *           properties:
@@ -306,6 +324,7 @@
  *           dateTo: "2025-12-20 23:59:59"
  *           excludePast: true
  *           is_member: false
+ *           is_host: true
  *         pagination: { cursor: 0, limit: 20 }
  *         fields: [id, name, location, activity]
  */
@@ -317,11 +336,11 @@
  *   schemas:
  *     SearchEventLocation:
  *       type: object
- *       required: [lat, long, distance]
+ *       required: [lat, long]
  *       properties:
  *         lat: { type: number, example: 35.72 }
  *         long: { type: number, example: 51.4 }
- *         distance: { type: number, example: 1200, description: meters }
+ *         distance: { type: number, nullable: true, example: 1200, description: meters }
  *
  *     SearchEventActivity:
  *       type: object
