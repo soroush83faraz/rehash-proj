@@ -57,7 +57,7 @@ const RehashEventCard: React.FC<RehashEventCardProps> = ({
 
   const [localActivity, setLocalActivity] = useState<Event>(activity);
   const [isMember, setIsMember] = useState<boolean>(!!activity.isMember);
-  const [isJoining, setIsJoining] = useState(false);
+  const [isLoadingAction, setIsLoadingAction] = useState(false);
 
   useEffect(() => {
     setLocalActivity(activity);
@@ -85,8 +85,8 @@ const RehashEventCard: React.FC<RehashEventCardProps> = ({
     router.push(`/events/${localActivity.id}`);
   };
 
-  const handleJoinClick = async () => {
-    if (isMember || isJoining) return;
+  const handleJoin = async () => {
+    if (isMember || isLoadingAction) return;
 
     if (!accessToken) {
       showRehashToast({
@@ -105,7 +105,7 @@ const RehashEventCard: React.FC<RehashEventCardProps> = ({
     }
 
     try {
-      setIsJoining(true);
+      setIsLoadingAction(true);
 
       const res = await apiFetch(`/events/${localActivity.id}/join`, {
         method: "POST",
@@ -130,7 +130,50 @@ const RehashEventCard: React.FC<RehashEventCardProps> = ({
         type: "error",
       });
     } finally {
-      setIsJoining(false);
+      setIsLoadingAction(false);
+    }
+  };
+
+  // ✅ Leave (not allowed for host)
+  const handleLeave = async () => {
+    if (!isMember || isLoadingAction) return;
+
+    if (!accessToken) {
+      showRehashToast({
+        message: "برای ترک رویداد باید وارد شوید.",
+        type: "warning",
+      });
+      return;
+    }
+
+    try {
+      setIsLoadingAction(true);
+
+      // ✅ adjust endpoint here if your backend differs
+      const res = await apiFetch(`/events/${localActivity.id}/leave`, {
+        method: "POST",
+        body: JSON.stringify({}),
+      });
+
+      if (!res.ok) throw new Error();
+
+      setIsMember(false);
+      setLocalActivity((prev) => ({
+        ...prev,
+        participantCount: Math.max(0, prev.participantCount - 1),
+      }));
+
+      showRehashToast({
+        message: "از رویداد خارج شدید.",
+        type: "success",
+      });
+    } catch {
+      showRehashToast({
+        message: "خطا در ترک رویداد",
+        type: "error",
+      });
+    } finally {
+      setIsLoadingAction(false);
     }
   };
 
@@ -147,6 +190,8 @@ const RehashEventCard: React.FC<RehashEventCardProps> = ({
 
   const actionEnabled =
     showActionButton ?? localActivity.showActionButton ?? true;
+
+  const canLeave = isMember && !localActivity.isHost;
 
   return (
     <Card
@@ -179,7 +224,6 @@ const RehashEventCard: React.FC<RehashEventCardProps> = ({
 
             <div className="flex gap-3 text-[11px] text-gray-600">
               {date && <span>📅 {gregorianToJalali(date)}</span>}
-
               {time && <span>⏰ {time}</span>}
               <span>
                 👥 {localActivity.participantCount}/
@@ -192,22 +236,34 @@ const RehashEventCard: React.FC<RehashEventCardProps> = ({
         </CardHeader>
 
         {actionEnabled && (
-          <CardBody>
-            <RehashButton
-              text={
-                isMember
-                  ? "شما عضو این فعالیت هستید"
-                  : isFull
-                  ? "ظرفیت تکمیل شده"
-                  : "پیوستن"
-              }
-              isLoading={isJoining}
-              disabled={isMember || isFull}
-              onClick={(e) => {
-                e.stopPropagation();
-                handleJoinClick();
-              }}
-            />
+          <CardBody className="space-y-2">
+            {/* ✅ Join button only when not member */}
+            {!isMember && (
+              <RehashButton
+                text={isFull ? "ظرفیت تکمیل شده" : "پیوستن"}
+                isLoading={isLoadingAction}
+                disabled={isFull}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleJoin();
+                }}
+              />
+            )}
+
+            {/* ✅ Leave button: white background + red label, NOT for host */}
+            {canLeave && (
+              <button
+                type="button"
+                disabled={isLoadingAction}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleLeave();
+                }}
+                className="w-full rounded-full border border-red-300 bg-white py-3 text-sm font-semibold text-red-600 disabled:opacity-50"
+              >
+                ترک رویداد
+              </button>
+            )}
           </CardBody>
         )}
       </div>

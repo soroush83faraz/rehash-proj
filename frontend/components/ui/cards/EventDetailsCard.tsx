@@ -625,6 +625,19 @@ export default function EventDetailsCard({
               onClick={handleJoinClick}
             />
           )}
+
+          {isMember && (
+            <button
+              type="button"
+              className="w-full rounded-full border border-red-300 bg-white py-3 text-sm font-semibold text-red-600 disabled:opacity-50"
+              // no logic change requested; leaving as no-op UI button
+              onClick={() => {
+                // intentionally empty (style-only)
+              }}
+            >
+              ترک رویداد
+            </button>
+          )}
         </div>
       </div>
     </div>

@@ -1,7 +1,13 @@
 // app/SideBar/MyActivities/page.tsx
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { apiFetch } from "@/lib/api";
 import type { ActivityCategory, MemberFilter, Event } from "@/types/event";
 
@@ -95,7 +101,6 @@ function NearActivitiesList({ activities }: { activities: Event[] }) {
             cardRefs.current[activity.id] = el;
           }}
           data-id={activity.id}
-          className="border shadow-2xs border-gray-200 rounded-xl"
         >
           <ActivityCard activity={activity as any} showActionButton={false} />
         </div>
@@ -339,9 +344,7 @@ function MyActivitiesDynamic(props: MyActivitiesDynamicProps) {
       <div ref={sentinelRef} style={{ height: 1 }} />
 
       <div style={{ display: "flex", justifyContent: "center", padding: 16 }}>
-        {loadingMore ? (
-          <Spinner />
-        ) : null}
+        {loadingMore ? <Spinner /> : null}
       </div>
 
       {error ? (
@@ -428,11 +431,17 @@ export default function MyActivitiesPage() {
 
     // we keep the calendar UI, but it won't affect results (no time logic)
     if (activeDateFilter?.from || activeDateFilter?.to) {
-      const from = activeDateFilter.from ? new Date(activeDateFilter.from) : null;
+      const from = activeDateFilter.from
+        ? new Date(activeDateFilter.from)
+        : null;
       const to = activeDateFilter.to ? new Date(activeDateFilter.to) : null;
 
       const start = from
-        ? new CalendarDate(from.getFullYear(), from.getMonth() + 1, from.getDate())
+        ? new CalendarDate(
+            from.getFullYear(),
+            from.getMonth() + 1,
+            from.getDate()
+          )
         : null;
       const end = to
         ? new CalendarDate(to.getFullYear(), to.getMonth() + 1, to.getDate())
@@ -564,7 +573,9 @@ export default function MyActivitiesPage() {
             <section className="grid grid-cols-1 gap-3">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex flex-col text-right">
-                  <span className="text-sm font-semibold">پنهان کردن گذشته</span>
+                  <span className="text-sm font-semibold">
+                    پنهان کردن گذشته
+                  </span>
                   <span className="text-[11px] text-gray-500">
                     رویدادهایی که زمان شروع‌شان گذشته را نمایش نده.
                   </span>
@@ -612,7 +623,9 @@ export default function MyActivitiesPage() {
 
               {groupedActivities.FUN.length > 0 && (
                 <div className="space-y-1">
-                  <h4 className="text-xs font-semibold text-gray-600">تفریحی</h4>
+                  <h4 className="text-xs font-semibold text-gray-600">
+                    تفریحی
+                  </h4>
                   <div className="flex flex-wrap gap-2">
                     {groupedActivities.FUN.map((opt) => {
                       const selected = draftActivities.includes(opt.id);
