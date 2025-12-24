@@ -3,7 +3,7 @@
 import React from "react";
 import { ScrollShadow } from "@heroui/react";
 import ActivityCard from "../../../../components/ui/cards/RehashEventCard";
-import type {Event as Activity} from "@/components/map/MapClient"
+import type { Event as Activity } from "@/components/map/MapClient";
 interface NearActivitiesListProps {
   activities: Activity[];
 }
@@ -57,7 +57,6 @@ const NearActivitiesList: React.FC<NearActivitiesListProps> = ({
             cardRefs.current[activity.id] = el;
           }}
           data-id={activity.id}
-          className="border shadow-2xs border-gray-200 rounded-xl"
         >
           <ActivityCard
             activity={activity}

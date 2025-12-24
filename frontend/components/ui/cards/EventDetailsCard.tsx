@@ -69,7 +69,7 @@ export default function EventDetailsCard({
   initialIsMember,
   errorMessage,
   isHost = false,
-  
+
   onClose,
 }: EventDetailsCardProps) {
   const [isMember, setIsMember] = useState(initialIsMember);
@@ -325,9 +325,9 @@ export default function EventDetailsCard({
             <div className="shrink-0">
               <div className="h-14 w-14 rounded-full bg-white/80 border border-[#BFE9CF] flex items-center justify-center text-2xl">
                 <ActivityIcon
-                                    type={activity.id}
-                                    className="w-5 h-5 text-sky-600"
-                                  />
+                  type={activity.id}
+                  className="w-5 h-5 text-sky-600"
+                />
               </div>
             </div>
 
@@ -592,16 +592,18 @@ export default function EventDetailsCard({
       <div className="sticky bottom-0 bg-white border-t border-gray-100 px-4 pb-4 pt-3">
         <div className="space-y-2">
           {/* Outline action (design-only; keep logic same: no new behavior) */}
-          <button
-            type="button"
-            className="w-full rounded-full border-2 border-[#40CF11] bg-white py-3 text-sm font-semibold text-[#2F7021]"
-            // no logic change requested; leaving as no-op UI button
-            onClick={() => {
-              // intentionally empty (style-only)
-            }}
-          >
-            ویرایش این فعالیت
-          </button>
+          {isMember && isHost && (
+            <button
+              type="button"
+              className="w-full rounded-full border-2 border-[#40CF11] bg-white py-3 text-sm font-semibold text-[#2F7021]"
+              // no logic change requested; leaving as no-op UI button
+              onClick={() => {
+                // intentionally empty (style-only)
+              }}
+            >
+              ویرایش این فعالیت
+            </button>
+          )}
 
           {isMember ? (
             <Link href={`/events/${id}/chat`} className="block">

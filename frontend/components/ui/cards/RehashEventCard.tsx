@@ -151,10 +151,16 @@ const RehashEventCard: React.FC<RehashEventCardProps> = ({
   return (
     <Card
       shadow="none"
-      radius="lg"
-      className={`max-w-96 w-full rounded-[28px] m-0.5 border transition-all duration-300 bg-white ${
-        isActive ? "border-[#40CF11]" : "border-transparent"
-      }`}
+      radius="none"
+      className={`max-w-96 w-full m-0.5 
+    rounded-[28px] 
+    bg-white 
+    border 
+    transition-all duration-300 
+    shadow-[0_8px_30px_rgba(0,0,0,0.08)]
+    hover:shadow-[0_12px_40px_rgba(0,0,0,0.12)]
+    hover:-translate-y-0.5
+    ${isActive ? "border-[#40CF11]" : "border-transparent"}`}
     >
       <div role="button" tabIndex={0} onClick={handleOpenDetails}>
         <CardHeader className="pt-4 pb-1 px-4 flex items-center gap-4">
