@@ -9,6 +9,7 @@ import EventDetailsCard, {
 } from "@/components/ui/cards/EventDetailsCard";
 import { apiFetch } from "@/lib/api";
 import RehashText from "@/components/ui/typography/RehashText";
+import RehashBackLink from "@/components/ui/navigation/RehashBackLink";
 
 import type { EventDetailsApi } from "@/lib/api/events";
 import { mapEventApiToDetailsProps } from "@/lib/mappers/eventMappers";
@@ -54,8 +55,6 @@ export default function EventDetailsPage() {
         }
 
         const data = (await res.json()) as EventDetailsApi;
-        // console.log(data)
-        // ✅ single source of truth
         const mapped = mapEventApiToDetailsProps(data);
 
         if (!cancelled) setDetails(mapped);
@@ -73,41 +72,27 @@ export default function EventDetailsPage() {
     };
   }, [id]);
 
-  if (!id) {
+  if (!id || loading || error || !details) {
     return (
       <div className="flex h-full w-full items-center justify-center bg-white">
         <RehashText className="text-sm text-gray-500">
-          در حال آماده‌سازی صفحه...
+          {loading ? "در حال بارگذاری جزئیات فعالیت..." : error ?? "خطا"}
         </RehashText>
       </div>
     );
   }
-
-  if (loading) {
-    return (
-      <div className="flex h-full w-full items-center justify-center bg-white">
-        <RehashText className="text-sm text-gray-500">
-          در حال بارگذاری جزئیات فعالیت...
-        </RehashText>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="flex h-full w-full items-center justify-center bg-white">
-        <RehashText className="text-sm text-red-600 text-center">
-          {error}
-        </RehashText>
-      </div>
-    );
-  }
-
-  if (!details) return null;
 
   return (
-    <div className="h-screen w-screen bg-white">
-      <EventDetailsCard {...details} />
+    <div className="relative h-screen w-screen">
+      {/* 🔙 Fixed back link */}
+      <div className="fixed top-4 right-4 z-50">
+        <RehashBackLink href="/map" />
+      </div>
+
+      {/* Push content down so it doesn't hide under the fixed link */}
+      <div className=" h-full">
+        <EventDetailsCard {...details} />
+      </div>
     </div>
   );
 }
