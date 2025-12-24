@@ -12,8 +12,6 @@ import {
   Button,
   Chip,
   Divider,
-  Radio,
-  RadioGroup,
   RangeCalendar,
   Spacer,
   Spinner,
@@ -39,15 +37,15 @@ type ActivitiesApiResponse = {
   data: Record<ActivityCategory, BackendActivityItem[]>;
 };
 
+// still used only for UI state (RangeCalendar), but NOT used in requests / filtering
 type DateFilter = null | { from?: string; to?: string };
 
 type MyActivitiesDynamicProps = {
-  // اگر بک‌اند برای /events/search location می‌خواهد این را پاس بده
-  // location?: { lat: number; long: number; dist: number };
-
   selectedActivities: string[];
   selectedType?: ActivityCategory | "" | undefined;
   excludePast: boolean;
+
+  // kept for UI compatibility but ignored for request/filtering (per your request)
   activeDateFilter: DateFilter;
 
   limit?: number;
@@ -106,7 +104,7 @@ function NearActivitiesList({ activities }: { activities: Event[] }) {
   );
 }
 
-// -------------------- Hook: joined infinite events (inside same file) --------------------
+// -------------------- Hook: joined infinite events --------------------
 function useMyJoinedInfiniteEvents(props: MyActivitiesDynamicProps) {
   const limit = props.limit ?? 20;
 
@@ -118,23 +116,21 @@ function useMyJoinedInfiniteEvents(props: MyActivitiesDynamicProps) {
 
   const cursorRef = useRef<number>(0);
 
+  // prevents double fire from IntersectionObserver / fast scroll
+  const inFlightRef = useRef(false);
+
   const filterKey = useMemo(() => {
     return JSON.stringify({
       selectedActivities: props.selectedActivities,
       selectedType: props.selectedType ?? "",
       excludePast: props.excludePast,
-      activeDateFilter: props.activeDateFilter,
       limit,
+      // activeDateFilter intentionally NOT included because you said no time logic
     });
-  }, [
-    props.selectedActivities,
-    props.selectedType,
-    props.excludePast,
-    props.activeDateFilter,
-    limit,
-  ]);
+  }, [props.selectedActivities, props.selectedType, props.excludePast, limit]);
 
   const mapToEvent = (e: any): Event | null => {
+    // keep your location requirement as-is
     if (
       !e?.location ||
       typeof e.location.lat !== "number" ||
@@ -153,6 +149,8 @@ function useMyJoinedInfiniteEvents(props: MyActivitiesDynamicProps) {
         long: e.location.long,
         distance: e.location.distance,
       },
+
+      // keep startTime in object (card might use it), but we do NOTHING with time here
       startTime: e.startTime,
 
       participantCount: Number.isFinite(e.participantCount)
@@ -170,8 +168,18 @@ function useMyJoinedInfiniteEvents(props: MyActivitiesDynamicProps) {
     } as Event;
   };
 
+  const mergeUniqueById = (prev: Event[], next: Event[]) => {
+    const m = new Map<string, Event>();
+    for (const e of prev) m.set(e.id, e);
+    for (const e of next) m.set(e.id, e); // overwrite with newest payload
+    return Array.from(m.values());
+  };
+
   const fetchPage = useCallback(
     async (mode: "reset" | "more") => {
+      if (inFlightRef.current) return;
+      inFlightRef.current = true;
+
       try {
         setError(null);
 
@@ -202,10 +210,10 @@ function useMyJoinedInfiniteEvents(props: MyActivitiesDynamicProps) {
           ],
         };
 
-        // ✅ صفحه "فعالیت‌های من" => فقط عضوها
+        // ✅ MyActivities: only joined events
         body.filter.is_member = true;
 
-        // same filters like map
+        // keep existing filter (not time-based)
         body.filter.excludePast = props.excludePast;
 
         if (props.selectedActivities.length > 0) {
@@ -216,10 +224,10 @@ function useMyJoinedInfiniteEvents(props: MyActivitiesDynamicProps) {
           body.filter.type = props.selectedType;
         }
 
-        if (props.activeDateFilter?.from) body.filter.dateFrom = props.activeDateFilter.from;
-        if (props.activeDateFilter?.to) body.filter.dateTo = props.activeDateFilter.to;
+        // ❌ NO dateFrom/dateTo sent (per your request)
+        // ❌ NO front filtering by startTime
 
-        // اگر بک‌اند location می‌خواهد، اینجا اضافه کن:
+        // location (if your backend needs it)
         body.location = { lat: 35.72, long: 51.4, dist: 5000 };
 
         const res = await apiFetch("/events/search", {
@@ -237,30 +245,33 @@ function useMyJoinedInfiniteEvents(props: MyActivitiesDynamicProps) {
 
         const data: any[] = await res.json();
 
-        // extra front filtering like map
-        let filtered = data;
-        if (props.activeDateFilter?.from || props.activeDateFilter?.to) {
-          const fromTime = props.activeDateFilter.from
-            ? new Date(props.activeDateFilter.from).getTime()
-            : undefined;
-          const toTime = props.activeDateFilter.to
-            ? new Date(props.activeDateFilter.to).getTime()
-            : undefined;
+        // map + drop invalid ones
+        const mapped = data.map(mapToEvent).filter(Boolean) as Event[];
 
-          filtered = data.filter((x) => {
-            if (!x?.startTime) return false;
-            const t = new Date(x.startTime).getTime();
-            if (fromTime !== undefined && t < fromTime) return false;
-            if (toTime !== undefined && t > toTime) return false;
-            return true;
-          });
+        if (mode === "reset") {
+          // also dedupe within first page just in case
+          const unique = mergeUniqueById([], mapped);
+          setEvents(unique);
+
+          cursorRef.current += limit;
+          if (mapped.length < limit) setHasMore(false);
+          return;
         }
 
-        const mapped = filtered.map(mapToEvent).filter(Boolean) as Event[];
+        // mode === "more"
+        setEvents((prev) => {
+          const merged = mergeUniqueById(prev, mapped);
+          const added = merged.length - prev.length;
 
-        setEvents((prev) => (mode === "reset" ? mapped : [...prev, ...mapped]));
+          // If backend is repeating the same items, stop infinite requests
+          if (added === 0) setHasMore(false);
+
+          return merged;
+        });
 
         cursorRef.current += limit;
+
+        // If backend returned fewer than limit, likely end
         if (mapped.length < limit) setHasMore(false);
       } catch (e) {
         console.error(e);
@@ -269,13 +280,13 @@ function useMyJoinedInfiniteEvents(props: MyActivitiesDynamicProps) {
       } finally {
         setLoading(false);
         setLoadingMore(false);
+        inFlightRef.current = false;
       }
     },
     [
       props.excludePast,
       props.selectedActivities,
       props.selectedType,
-      props.activeDateFilter,
       limit,
       hasMore,
       loadingMore,
@@ -330,8 +341,6 @@ function MyActivitiesDynamic(props: MyActivitiesDynamicProps) {
       <div style={{ display: "flex", justifyContent: "center", padding: 16 }}>
         {loadingMore ? (
           <Spinner />
-        ) : !hasMore ? (
-          <span>مورد دیگری وجود ندارد</span>
         ) : null}
       </div>
 
@@ -346,23 +355,21 @@ function MyActivitiesDynamic(props: MyActivitiesDynamicProps) {
 
 // -------------------- Page --------------------
 export default function MyActivitiesPage() {
-  // activities from backend (same as map)
   const [activitiesByCategory, setActivitiesByCategory] = useState<Record<
     ActivityCategory,
     BackendActivityItem[]
   > | null>(null);
 
-  // applied filters
   const [selectedActivities, setSelectedActivities] = useState<string[]>([]);
   const [selectedType, setSelectedType] = useState<ActivityCategory | "">("");
   const [excludePast, setExcludePast] = useState<boolean>(true);
 
-  // joined page => MEMBER always
+  // still kept if you need it elsewhere, but not used for requests
   const [memberFilter, setMemberFilter] = useState<MemberFilter>("MEMBER");
 
+  // kept for UI only
   const [activeDateFilter, setActiveDateFilter] = useState<DateFilter>(null);
 
-  // draft filters
   const [isFilterSheetOpen, setIsFilterSheetOpen] = useState(false);
   const [draftActivities, setDraftActivities] = useState<string[]>([]);
   const [draftType, setDraftType] = useState<ActivityCategory | "">("");
@@ -371,7 +378,6 @@ export default function MyActivitiesPage() {
     useState<MemberFilter>("MEMBER");
   const [draftDateRange, setDraftDateRange] = useState<any | null>(null);
 
-  // fetch /activities once
   useEffect(() => {
     const fetchActivities = async () => {
       try {
@@ -420,6 +426,7 @@ export default function MyActivitiesPage() {
     setDraftExcludePast(excludePast);
     setDraftMemberFilter(memberFilter);
 
+    // we keep the calendar UI, but it won't affect results (no time logic)
     if (activeDateFilter?.from || activeDateFilter?.to) {
       const from = activeDateFilter.from ? new Date(activeDateFilter.from) : null;
       const to = activeDateFilter.to ? new Date(activeDateFilter.to) : null;
@@ -447,6 +454,9 @@ export default function MyActivitiesPage() {
     setDraftExcludePast(true);
     setDraftMemberFilter("MEMBER");
     setDraftDateRange(null);
+
+    // also clear UI state
+    setActiveDateFilter(null);
   };
 
   const handleApplyFilters = () => {
@@ -457,28 +467,9 @@ export default function MyActivitiesPage() {
     // joined page => force MEMBER
     setMemberFilter("MEMBER");
 
-    if (draftDateRange?.start && draftDateRange?.end) {
-      const fromDate = new Date(
-        draftDateRange.start.year,
-        draftDateRange.start.month - 1,
-        draftDateRange.start.day,
-        0, 0, 0, 0
-      );
-
-      const toDate = new Date(
-        draftDateRange.end.year,
-        draftDateRange.end.month - 1,
-        draftDateRange.end.day,
-        23, 59, 59, 999
-      );
-
-      setActiveDateFilter({
-        from: fromDate.toISOString(),
-        to: toDate.toISOString(),
-      });
-    } else {
-      setActiveDateFilter(null);
-    }
+    // ❌ do NOT setActiveDateFilter from calendar (no time logic)
+    // but we can keep it cleared so it doesn't carry around:
+    setActiveDateFilter(null);
 
     setIsFilterSheetOpen(false);
   };
@@ -488,7 +479,7 @@ export default function MyActivitiesPage() {
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200">
         <RehashBackLink href="/map" />
-        
+
         <div>
           <h1 className="text-base font-semibold">فعالیت‌های من</h1>
           <p className="text-[11px] text-gray-500">
@@ -517,7 +508,7 @@ export default function MyActivitiesPage() {
           selectedActivities={selectedActivities}
           selectedType={selectedType}
           excludePast={excludePast}
-          activeDateFilter={activeDateFilter}
+          activeDateFilter={activeDateFilter} // kept but ignored by hook
           limit={20}
         />
       </div>
@@ -543,11 +534,11 @@ export default function MyActivitiesPage() {
 
             <Divider className="my-3" />
 
-            {/* Date range */}
+            {/* Date range (UI only) */}
             <section className="space-y-2">
               <h3 className="text-sm font-semibold">بازه زمانی</h3>
               <p className="text-[11px] text-gray-500">
-                بازه تاریخی مورد نظر برای زمان شروع رویدادها را انتخاب کن.
+                (فقط برای نمایش است و روی لیست اثر ندارد)
               </p>
               <div className="flex justify-center">
                 <I18nProvider locale="fa-IR-u-ca-persian">
