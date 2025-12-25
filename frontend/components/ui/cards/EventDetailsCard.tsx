@@ -5,9 +5,9 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Avatar, Button } from "@heroui/react";
 import { X } from "lucide-react";
+import { useRouter } from "next/navigation";
 
 import RehashButton from "@/components/ui/buttons/RehashButton";
-import RehashBackButton from "@/components/ui/navigation/RehashBackButton";
 import { showRehashToast } from "@/components/ui/feedback/rehashToast";
 import RehashText from "@/components/ui/typography/RehashText";
 import RehashTitle from "@/components/ui/typography/RehashTitle";
@@ -15,14 +15,12 @@ import { apiFetch } from "@/lib/api";
 import { ActivityIcon } from "../icons/Icons";
 import { ActivityId } from "@/data/activities";
 import { EventActivityApi } from "@/lib/api/events";
-import { useRouter } from "next/navigation";
+import RehashBackLink from "@/components/ui/navigation/RehashBackLink";
 
 export type MemberRole = "HOST" | "PARTICIPANT" | "REMOVED";
 
 export type Member = {
-  /** EventMember row id (what /remove and /allow expect) */
   memberId: string;
-  /** User id for linking to profile */
   userId: string;
   name: string;
   avatarUrl?: string;
@@ -34,24 +32,26 @@ export type EventDetailsCardProps = {
   name: string;
   description: string;
   activity: EventActivityApi;
+
+  /** formatted for display (fa-IR) */
   startDateTime: string;
+
+  /** ✅ raw ISO from backend for reliable comparisons */
+  startTimeIso?: string;
+
   capacity: number;
   membersCount: number;
   locationName: string;
   latitude?: number;
   longitude?: number;
 
-  /** active members only */
   members: Member[];
-
-  /** removed members list (role=REMOVED) */
   removedMembers?: Member[];
 
   initialIsMember: boolean;
 
   errorMessage?: string;
   isHost?: boolean;
-  onClose?: () => void;
 };
 
 export default function EventDetailsCard({
@@ -60,6 +60,7 @@ export default function EventDetailsCard({
   description,
   activity,
   startDateTime,
+  startTimeIso,
   capacity,
   membersCount,
   locationName,
@@ -70,30 +71,23 @@ export default function EventDetailsCard({
   initialIsMember,
   errorMessage,
   isHost = false,
-
-  onClose,
 }: EventDetailsCardProps) {
   const [isMember, setIsMember] = useState(initialIsMember);
   const [isJoining, setIsJoining] = useState(false);
-  const router = useRouter(); // ✅ این خط حتماً باید باشه
+  const router = useRouter();
 
-  // ✅ local members state (active + removed)
   const [localMembers, setLocalMembers] = useState<Member[]>(members);
   const [localRemovedMembers, setLocalRemovedMembers] =
     useState<Member[]>(removedMembers);
-
   const [localMembersCount, setLocalMembersCount] =
     useState<number>(membersCount);
 
-  // UI toggles
   const [removeMode, setRemoveMode] = useState(false);
   const [removedListOpen, setRemovedListOpen] = useState(false);
 
-  // loading states for actions
   const [removingMemberId, setRemovingMemberId] = useState<string | null>(null);
   const [allowingMemberId, setAllowingMemberId] = useState<string | null>(null);
 
-  // keep local state in sync ONLY when the event changes
   useEffect(() => {
     setLocalMembers(members);
     setLocalRemovedMembers(removedMembers);
@@ -120,6 +114,17 @@ export default function EventDetailsCard({
     window.open(mapsUrl, "_blank", "noopener,noreferrer");
   }
 
+  // ✅ use ISO (backend) for reliable time gating
+  const canHostDeleteBeforeStart = useMemo(() => {
+    if (!isHost) return false;
+    if (!startTimeIso) return false;
+
+    const d = new Date(startTimeIso);
+    if (Number.isNaN(d.getTime())) return false;
+
+    return Date.now() < d.getTime();
+  }, [isHost, startTimeIso]);
+
   async function handleJoinClick() {
     if (isMember || isJoining) return;
 
@@ -142,7 +147,6 @@ export default function EventDetailsCard({
       if (res.ok) {
         setIsMember(true);
         setLocalMembersCount((prev) => prev + 1);
-
         showRehashToast({
           message: "با موفقیت به فعالیت پیوستید.",
           type: "success",
@@ -163,16 +167,83 @@ export default function EventDetailsCard({
         type: "error",
       });
     } catch {
-      showRehashToast({
-        message: "ارتباط با سرور برقرار نشد.",
-        type: "error",
-      });
+      showRehashToast({ message: "ارتباط با سرور برقرار نشد.", type: "error" });
     } finally {
       setIsJoining(false);
     }
   }
 
-  // ✅ PATCH /events/:id/remove  { memberId: EventMember.id }
+  async function handleLeaveEvent() {
+    if (!isMember || isHost || isJoining) return;
+
+    try {
+      setIsJoining(true);
+
+      const res = await apiFetch(`/events/${id}/leave`, {
+        method: "POST",
+        body: JSON.stringify({}),
+      });
+
+      if (!res.ok) {
+        showRehashToast({
+          message: "خطایی در ترک رویداد رخ داد.",
+          type: "error",
+        });
+        return;
+      }
+
+      setIsMember(false);
+      setLocalMembersCount((prev) => Math.max(0, prev - 1));
+
+      showRehashToast({ message: "از رویداد خارج شدید.", type: "success" });
+    } catch {
+      showRehashToast({ message: "ارتباط با سرور برقرار نشد.", type: "error" });
+    } finally {
+      setIsJoining(false);
+    }
+  }
+
+  async function handleDeleteEvent() {
+    if (!isHost) return;
+
+    if (!canHostDeleteBeforeStart) {
+      showRehashToast({
+        message: "فقط قبل از شروع رویداد می‌توانید آن را حذف کنید.",
+        type: "warning",
+      });
+      return;
+    }
+
+    const ok = window.confirm(
+      "آیا از حذف این رویداد مطمئن هستید؟ این عملیات قابل بازگشت نیست."
+    );
+    if (!ok) return;
+
+    try {
+      setIsJoining(true);
+
+      // NOTE: adjust endpoint if your backend expects a different route
+      const res = await apiFetch(`/events/${id}`, { method: "DELETE" });
+
+      if (!res.ok) {
+        const txt = await res.text().catch(() => "");
+        console.error("delete failed:", res.status, txt);
+        showRehashToast({
+          message: "حذف رویداد با خطا مواجه شد.",
+          type: "error",
+        });
+        return;
+      }
+
+      showRehashToast({ message: "رویداد حذف شد.", type: "success" });
+      router.push("/map");
+    } catch {
+      showRehashToast({ message: "ارتباط با سرور برقرار نشد.", type: "error" });
+    } finally {
+      setIsJoining(false);
+    }
+  }
+
   async function handleRemoveMember(memberId: string) {
     if (!isHost) return;
 
@@ -185,8 +256,6 @@ export default function EventDetailsCard({
       });
 
       if (!res.ok) {
-        const text = await res.text();
-        console.error("remove failed:", res.status, text);
         showRehashToast({
           message: "حذف کاربر از رویداد با خطا مواجه شد.",
           type: "error",
@@ -194,7 +263,6 @@ export default function EventDetailsCard({
         return;
       }
 
-      // move member from active -> removed (soft remove)
       const removed = localMembers.find((m) => m.memberId === memberId);
       setLocalMembers((prev) => prev.filter((m) => m.memberId !== memberId));
       if (removed) {
@@ -203,24 +271,16 @@ export default function EventDetailsCard({
           ...prev,
         ]);
       }
-
       setLocalMembersCount((prev) => Math.max(0, prev - 1));
 
-      showRehashToast({
-        message: "کاربر با موفقیت حذف شد",
-        type: "success",
-      });
+      showRehashToast({ message: "کاربر با موفقیت حذف شد", type: "success" });
     } catch {
-      showRehashToast({
-        message: "ارتباط با سرور برقرار نشد.",
-        type: "error",
-      });
+      showRehashToast({ message: "ارتباط با سرور برقرار نشد.", type: "error" });
     } finally {
       setRemovingMemberId(null);
     }
   }
 
-  // ✅ PATCH /events/:id/allow  { memberId: EventMember.id }
   async function handleAllowRejoin(memberId: string) {
     if (!isHost) return;
 
@@ -233,8 +293,6 @@ export default function EventDetailsCard({
       });
 
       if (!res.ok) {
-        const text = await res.text();
-        console.error("allow failed:", res.status, text);
         showRehashToast({
           message: "خارج کردن کاربر از لیست حذف‌شده‌ها با خطا مواجه شد.",
           type: "error",
@@ -242,7 +300,6 @@ export default function EventDetailsCard({
         return;
       }
 
-      // remove from removed list; user can now join normally again
       setLocalRemovedMembers((prev) =>
         prev.filter((m) => m.memberId !== memberId)
       );
@@ -252,10 +309,7 @@ export default function EventDetailsCard({
         type: "success",
       });
     } catch {
-      showRehashToast({
-        message: "ارتباط با سرور برقرار نشد.",
-        type: "error",
-      });
+      showRehashToast({ message: "ارتباط با سرور برقرار نشد.", type: "error" });
     } finally {
       setAllowingMemberId(null);
     }
@@ -281,51 +335,62 @@ export default function EventDetailsCard({
       : "";
 
   return (
-    <div className="h-full w-full bg-[#F6FBFB] flex flex-col overflow-x-hidden">
-      {/* Top App Bar (like screenshot) */}
-      <div className="sticky top-0 z-10 bg-white">
-        <div className="flex items-center justify-between px-4 py-3">
-          {/* Left side: close/back */}
-          {onClose ? (
-            <button
-              type="button"
-              onClick={onClose}
-              className="h-9 w-9 rounded-full flex items-center justify-center text-gray-700"
-              aria-label="بستن"
-              title="بستن"
-            >
-              ‹
-            </button>
-          ) : (
-            <div className="h-9 w-9" />
-          )}
+    <div
+      className="h-full w-full bg-[#F6FBFB] flex flex-col overflow-x-hidden"
+      dir="rtl"
+    >
+      <div className="sticky top-0 z-20 bg-[#F6FBFB]">
+        <div className="px-4 pt-4 pb-2">
+          <div className="flex items-center justify-between gap-3">
+            <div className="shrink-0">
+              <RehashBackLink href="/map" />
+            </div>
 
-          {/* Right side: placeholder (hamburger in screenshot) */}
-        </div>
-        <div className="h-px bg-gray-100" />
-      </div>
+            <div className="shrink-0">
+              {isMember && isHost && (
+                <button
+                  type="button"
+                  onClick={handleDeleteEvent}
+                  disabled={isJoining || !canHostDeleteBeforeStart}
+                  className="h-9 rounded-full border border-red-300 bg-white px-4 text-sm font-semibold text-red-600 disabled:opacity-50"
+                  title={
+                    canHostDeleteBeforeStart
+                      ? "حذف رویداد"
+                      : "فقط قبل از شروع رویداد"
+                  }
+                >
+                  حذف رویداد
+                </button>
+              )}
 
-      {/* Scrollable content */}
-      <div className="flex-1 overflow-y-auto px-4 pt-3 pb-4 overflow-x-hidden">
-        {/* Optional in-sheet back button (kept for logic, visually minimal) */}
-        {onClose && (
-          <div className="sr-only">
-            <RehashBackButton onClick={onClose} />
-          </div>
-        )}
-        {topStatusText && (
-          <div className="flex justify-end">
-            <div className="w-fit rounded-full bg-[#DFF5EA] px-3 py-1 text-xs text-[#2F7021] border border-[#BFE9CF]">
-              {topStatusText}
+              {isMember && !isHost && (
+                <button
+                  type="button"
+                  onClick={handleLeaveEvent}
+                  disabled={isJoining}
+                  className="h-9 rounded-full border border-red-300 bg-white px-4 text-sm font-semibold text-red-600 disabled:opacity-50"
+                >
+                  ترک رویداد
+                </button>
+              )}
             </div>
           </div>
-        )}
 
-        {/* Header card (mint background) */}
-        <div className="rounded-[28px] bg-[#EAF7F6] p-4 shadow-sm border border-white/60">
-          <div className="justify-start flex items-start justify-between gap-3">
+          {topStatusText && (
+            <div className="mt-2 flex justify-end">
+              <div className="w-fit rounded-full bg-[#DFF5EA] px-3 py-1 text-xs font-semibold text-[#2F7021] border border-[#BFE9CF]">
+                {topStatusText}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="flex-1 overflow-y-auto px-4 pb-4 overflow-x-hidden">
+        <div className="mt-3 rounded-[28px] bg-[#EAF7F6] p-4 shadow-sm border border-white/60">
+          <div className="flex items-start gap-3">
             <div className="shrink-0">
-              <div className="h-14 w-14 rounded-full bg-white/80 border border-[#BFE9CF] flex items-center justify-center text-2xl">
+              <div className="h-14 w-14 rounded-full bg-white/80 border border-[#BFE9CF] flex items-center justify-center">
                 <ActivityIcon
                   type={activity.id}
                   className="w-5 h-5 text-sky-600"
@@ -339,35 +404,17 @@ export default function EventDetailsCard({
               </RehashTitle>
 
               <div className="mt-3 flex flex-wrap items-center gap-2">
-                {/* time pill */}
-                {/* <div className="rounded-full bg-white/70 px-3 py-1 text-xs text-[#0B2B2B]">
-                  <span className="ml-1">🕒</span>
-                  {startDateTime}
-                </div> */}
-
-                {/* activity pill */}
                 <div className="rounded-full bg-[#DFF5EA] px-3 py-1 text-xs text-[#2F7021] border border-[#BFE9CF]">
                   {activity.name}
                 </div>
-
-                {/* capacity pill */}
-                {/* <div className="rounded-full bg-white/70 px-3 py-1 text-xs text-[#0B2B2B]">
-                  <span className="ml-1">👥</span>
-                  {localMembersCount}/{capacity} نفر
-                </div> */}
-
-                {/* host/member pill (only if member) */}
               </div>
             </div>
-
-            {/* Right icon circle */}
           </div>
         </div>
 
-        {/* Info cards (like screenshot: time + capacity) */}
         <div className="mt-4 space-y-3">
           <div className="rounded-[22px] bg-white p-4 shadow-sm border border-gray-100">
-            <div className="justify-start flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
               <div className="h-10 w-10 rounded-full bg-[#E8FAE2] flex items-center justify-center border border-[#CFF3C1]">
                 <span className="text-lg">🕒</span>
               </div>
@@ -384,10 +431,11 @@ export default function EventDetailsCard({
           </div>
 
           <div className="rounded-[22px] bg-white p-4 shadow-sm border border-gray-100">
-            <div className="justify-start flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
               <div className="h-10 w-10 rounded-full bg-[#E8FAE2] flex items-center justify-center border border-[#CFF3C1]">
                 <span className="text-lg">👥</span>
               </div>
+
               <div className="min-w-0">
                 <RehashText className="text-xs text-gray-500">
                   ظرفیت و اعضا
@@ -400,7 +448,6 @@ export default function EventDetailsCard({
           </div>
         </div>
 
-        {/* Description section */}
         {description && (
           <div className="mt-4 rounded-[22px] bg-white p-4 shadow-sm border border-gray-100">
             <RehashText className="text-sm font-semibold text-gray-900">
@@ -412,7 +459,6 @@ export default function EventDetailsCard({
           </div>
         )}
 
-        {/* Location section + map card */}
         <div className="mt-4 rounded-[22px] bg-white p-4 shadow-sm border border-gray-100">
           <RehashText className="text-sm font-semibold text-gray-900">
             مکان فعالیت
@@ -435,7 +481,6 @@ export default function EventDetailsCard({
                   className="h-full w-full"
                   loading="lazy"
                 />
-                <div className="pointer-events-none absolute inset-0 bg-black/0" />
               </div>
               <div className="py-2 text-center text-xs font-semibold text-[#2F7021]">
                 نمایش در نقشه
@@ -444,14 +489,12 @@ export default function EventDetailsCard({
           </div>
         </div>
 
-        {/* Members section (vertical, no horizontal scroll) */}
         <div className="mt-4 rounded-[22px] bg-white p-4 shadow-sm border border-gray-100 overflow-x-hidden">
           <div className="flex items-center justify-between gap-3">
             <RehashText className="text-sm font-semibold text-gray-900">
               اعضای فعالیت
             </RehashText>
 
-            {/* ✅ host-only toggle remove-mode (styled like screenshot) */}
             {isHost && (
               <Button
                 size="sm"
@@ -482,7 +525,6 @@ export default function EventDetailsCard({
                       key={member.memberId}
                       className="relative flex items-center justify-between gap-3 rounded-[14px] bg-white px-3 py-2 overflow-hidden"
                     >
-                      {/* Right side (avatar like screenshot) */}
                       <div className="flex items-center gap-3 min-w-0">
                         <Avatar
                           src={member.avatarUrl}
@@ -500,7 +542,6 @@ export default function EventDetailsCard({
                         </Link>
                       </div>
 
-                      {/* ✅ X icon appears only in removeMode and not for host-self */}
                       {isHost && removeMode && !isHostMember && (
                         <button
                           type="button"
@@ -520,7 +561,6 @@ export default function EventDetailsCard({
             )}
           </div>
 
-          {/* ✅ Removed members management (host-only) */}
           {isHost && (
             <div className="mt-3">
               <Button
@@ -586,28 +626,22 @@ export default function EventDetailsCard({
           )}
         </div>
 
-        {/* spacing for bottom bar */}
         <div className="h-24" />
       </div>
 
-      {/* fixed bottom bar (two buttons like screenshot) */}
       <div className="sticky bottom-0 bg-white border-t border-gray-100 px-4 pb-4 pt-3">
         <div className="space-y-2">
-{isMember && isHost && (
-  <button
-    type="button"
-    className="w-full rounded-full border-2 border-[#40CF11] bg-white py-3 text-sm font-semibold text-[#2F7021]"
-    onClick={() => {
-      if (id) {
-        router.push(`/events/${id}/edit`);
-      }
-    }}
-  >
-    ویرایش این فعالیت
-  </button>
-)}
-
-
+          {isMember && isHost && (
+            <button
+              type="button"
+              className="w-full rounded-full border-2 border-[#40CF11] bg-white py-3 text-sm font-semibold text-[#2F7021]"
+              onClick={() => {
+                if (id) router.push(`/events/${id}/edit`);
+              }}
+            >
+              ویرایش این فعالیت
+            </button>
+          )}
 
           {isMember ? (
             <Link href={`/events/${id}/chat`} className="block">
@@ -628,19 +662,6 @@ export default function EventDetailsCard({
               isLoading={isJoining}
               onClick={handleJoinClick}
             />
-          )}
-
-          {isMember && (
-            <button
-              type="button"
-              className="w-full rounded-full border border-red-300 bg-white py-3 text-sm font-semibold text-red-600 disabled:opacity-50"
-              // no logic change requested; leaving as no-op UI button
-              onClick={() => {
-                // intentionally empty (style-only)
-              }}
-            >
-              ترک رویداد
-            </button>
           )}
         </div>
       </div>

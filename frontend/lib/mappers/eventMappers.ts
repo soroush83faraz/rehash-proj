@@ -32,8 +32,8 @@ function memberFullName(m: EventMemberApi): string {
  */
 function mapMember(m: EventMemberApi, roleOverride?: Member["role"]): Member {
   return {
-    memberId: m.id, // ✅ EventMember row id (also what /remove and /allow expect, based on your payload)
-    userId: m.userId ?? m.id, // ⚠️ fallback until backend provides userId
+    memberId: m.id,
+    userId: m.userId ?? m.id,
     name: memberFullName(m),
     avatarUrl: m.profile?.avatarUrl ?? undefined,
     role: roleOverride ?? (m.role as Member["role"]),
@@ -60,7 +60,6 @@ function formatLocation(event: EventDetailsApi): {
   const loc = event.location;
   if (!loc) return { locationName: "مکان روی نقشه" };
 
-  // be defensive: backend might send nulls
   const lat = loc.latitude ?? undefined;
   const lng = loc.longitude ?? undefined;
 
@@ -75,16 +74,6 @@ function formatLocation(event: EventDetailsApi): {
   return { locationName: "مکان روی نقشه" };
 }
 
-/**
- * ✅ Fix refresh problem:
- * Backend now sends `removedMembers` separately.
- * We treat:
- * - active members = event.members
- * - removed members = event.removedMembers
- *
- * If backend ever also embeds role=REMOVED inside `members`,
- * we still guard against duplicates.
- */
 export function mapEventApiToDetailsProps(
   event: EventDetailsApi
 ): EventDetailsCardProps {
@@ -94,13 +83,11 @@ export function mapEventApiToDetailsProps(
     : [];
 
   const activeMembers = membersRaw
-    // in case backend includes REMOVED in members (older shape)
     .filter((m) => m.role !== "REMOVED")
     .map((m) => mapMember(m));
 
   const removedMembers = removedRaw.map((m) => mapMember(m, "REMOVED"));
 
-  // de-dupe: if someone appears in both lists, keep them removed
   const removedIds = new Set(removedMembers.map((m) => m.memberId));
   const activeMembersDeduped = activeMembers.filter(
     (m) => !removedIds.has(m.memberId)
@@ -112,10 +99,18 @@ export function mapEventApiToDetailsProps(
     id: event.id,
     name: event.name ?? "",
     description: event.description ?? "",
-    activity: event.activity ?? {id: "", name: "", type: "OTHER"},
+    activity: event.activity ?? { id: "", name: "", type: "OTHER" },
+
+    // UI formatted string
     startDateTime: formatStartFa(event.startTime),
+
+    // ✅ IMPORTANT: raw ISO string for delete gating
+    startTimeIso: event.startTime ?? undefined,
+
     capacity: Number(event.maxParticipants ?? 0),
-    membersCount: Number(event.participantCount ?? activeMembersDeduped.length ?? 0),
+    membersCount: Number(
+      event.participantCount ?? activeMembersDeduped.length ?? 0
+    ),
     locationName,
     latitude,
     longitude,
@@ -126,7 +121,9 @@ export function mapEventApiToDetailsProps(
   };
 }
 
-export function mapEventApiToBottomSheetData(event: EventDetailsApi): BottomSheetData {
+export function mapEventApiToBottomSheetData(
+  event: EventDetailsApi
+): BottomSheetData {
   const { locationName } = formatLocation(event);
 
   return {
@@ -134,7 +131,8 @@ export function mapEventApiToBottomSheetData(event: EventDetailsApi): BottomShee
     title: event.name ?? "",
     activityName: event.activity?.name ?? undefined,
     location: locationName,
-    startTime: event.startTime ?? "",    capacity: Number(event.maxParticipants ?? 0),
+    startTime: event.startTime ?? "",
+    capacity: Number(event.maxParticipants ?? 0),
     participantsCount: Number(event.participantCount ?? 0),
     initialIsJoined: Boolean(event.isMember),
     isHost: Boolean(event.isHost),
