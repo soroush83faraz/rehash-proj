@@ -3,7 +3,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { Avatar, Button } from "@heroui/react";
+import { Avatar, Button, Chip } from "@heroui/react";
 import { X } from "lucide-react";
 import { useRouter } from "next/navigation";
 
@@ -16,6 +16,7 @@ import { ActivityIcon } from "../icons/Icons";
 import { ActivityId } from "@/data/activities";
 import { EventActivityApi } from "@/lib/api/events";
 import RehashBackLink from "@/components/ui/navigation/RehashBackLink";
+import RehashBottomSheet from "@/components/ui/drawer/RehashBottomSheet";
 
 export type MemberRole = "HOST" | "PARTICIPANT" | "REMOVED";
 
@@ -33,10 +34,10 @@ export type EventDetailsCardProps = {
   description: string;
   activity: EventActivityApi;
 
-  /** formatted for display (fa-IR) */
+  /** Persian formatted string for UI */
   startDateTime: string;
 
-  /** ✅ raw ISO from backend for reliable comparisons */
+  /** ✅ ISO string from backend for time comparisons (recommended) */
   startTimeIso?: string;
 
   capacity: number;
@@ -72,9 +73,10 @@ export default function EventDetailsCard({
   errorMessage,
   isHost = false,
 }: EventDetailsCardProps) {
+  const router = useRouter();
+
   const [isMember, setIsMember] = useState(initialIsMember);
   const [isJoining, setIsJoining] = useState(false);
-  const router = useRouter();
 
   const [localMembers, setLocalMembers] = useState<Member[]>(members);
   const [localRemovedMembers, setLocalRemovedMembers] =
@@ -87,6 +89,9 @@ export default function EventDetailsCard({
 
   const [removingMemberId, setRemovingMemberId] = useState<string | null>(null);
   const [allowingMemberId, setAllowingMemberId] = useState<string | null>(null);
+
+  // ✅ Confirmation bottom sheet for delete
+  const [deleteSheetOpen, setDeleteSheetOpen] = useState(false);
 
   useEffect(() => {
     setLocalMembers(members);
@@ -114,16 +119,18 @@ export default function EventDetailsCard({
     window.open(mapsUrl, "_blank", "noopener,noreferrer");
   }
 
-  // ✅ use ISO (backend) for reliable time gating
+  // ✅ Host can delete only before start
   const canHostDeleteBeforeStart = useMemo(() => {
     if (!isHost) return false;
-    if (!startTimeIso) return false;
 
-    const d = new Date(startTimeIso);
-    if (Number.isNaN(d.getTime())) return false;
+    // Prefer ISO; fall back to parsing startDateTime only if ISO missing
+    const raw = startTimeIso ?? startDateTime;
+    if (!raw) return false;
 
+    const d = new Date(raw);
+    if (Number.isNaN(d.getTime())) return false; // safest: disable delete if uncertain
     return Date.now() < d.getTime();
-  }, [isHost, startTimeIso]);
+  }, [isHost, startTimeIso, startDateTime]);
 
   async function handleJoinClick() {
     if (isMember || isJoining) return;
@@ -203,7 +210,8 @@ export default function EventDetailsCard({
     }
   }
 
-  async function handleDeleteEvent() {
+  // 🔥 Called only after user confirms in the bottom sheet
+  async function confirmDeleteEvent() {
     if (!isHost) return;
 
     if (!canHostDeleteBeforeStart) {
@@ -214,20 +222,15 @@ export default function EventDetailsCard({
       return;
     }
 
-    const ok = window.confirm(
-      "آیا از حذف این رویداد مطمئن هستید؟ این عملیات قابل بازگشت نیست."
-    );
-    if (!ok) return;
-
     try {
       setIsJoining(true);
 
-      // NOTE: adjust endpoint if your backend expects a different route
       const res = await apiFetch(`/events/${id}`, { method: "DELETE" });
 
       if (!res.ok) {
-        const txt = await res.text().catch(() => "");
-        console.error("delete failed:", res.status, txt);
+        const t = await res.text().catch(() => "");
+        console.error("delete failed:", res.status, t);
+
         showRehashToast({
           message: "حذف رویداد با خطا مواجه شد.",
           type: "error",
@@ -236,6 +239,7 @@ export default function EventDetailsCard({
       }
 
       showRehashToast({ message: "رویداد حذف شد.", type: "success" });
+      setDeleteSheetOpen(false);
       router.push("/map");
     } catch {
       showRehashToast({ message: "ارتباط با سرور برقرار نشد.", type: "error" });
@@ -339,18 +343,21 @@ export default function EventDetailsCard({
       className="h-full w-full bg-[#F6FBFB] flex flex-col overflow-x-hidden"
       dir="rtl"
     >
+      {/* ✅ ONE top bar */}
       <div className="sticky top-0 z-20 bg-[#F6FBFB]">
         <div className="px-4 pt-4 pb-2">
           <div className="flex items-center justify-between gap-3">
+            {/* Right: back */}
             <div className="shrink-0">
               <RehashBackLink href="/map" />
             </div>
 
+            {/* Left: action */}
             <div className="shrink-0">
               {isMember && isHost && (
                 <button
                   type="button"
-                  onClick={handleDeleteEvent}
+                  onClick={() => setDeleteSheetOpen(true)}
                   disabled={isJoining || !canHostDeleteBeforeStart}
                   className="h-9 rounded-full border border-red-300 bg-white px-4 text-sm font-semibold text-red-600 disabled:opacity-50"
                   title={
@@ -376,17 +383,23 @@ export default function EventDetailsCard({
             </div>
           </div>
 
+          {/* ✅ status chip */}
           {topStatusText && (
             <div className="mt-2 flex justify-end">
-              <div className="w-fit rounded-full bg-[#DFF5EA] px-3 py-1 text-xs font-semibold text-[#2F7021] border border-[#BFE9CF]">
-                {topStatusText}
-              </div>
+              <Chip
+                radius="full"
+                className="bg-[#DFF5EA] text-[#2F7021] border border-[#BFE9CF]"
+              >
+                <span className="text-xs font-semibold">{topStatusText}</span>
+              </Chip>
             </div>
           )}
         </div>
       </div>
 
+      {/* Scrollable content */}
       <div className="flex-1 overflow-y-auto px-4 pb-4 overflow-x-hidden">
+        {/* Header card */}
         <div className="mt-3 rounded-[28px] bg-[#EAF7F6] p-4 shadow-sm border border-white/60">
           <div className="flex items-start gap-3">
             <div className="shrink-0">
@@ -412,6 +425,7 @@ export default function EventDetailsCard({
           </div>
         </div>
 
+        {/* Info cards */}
         <div className="mt-4 space-y-3">
           <div className="rounded-[22px] bg-white p-4 shadow-sm border border-gray-100">
             <div className="flex items-center gap-3">
@@ -448,6 +462,7 @@ export default function EventDetailsCard({
           </div>
         </div>
 
+        {/* Description */}
         {description && (
           <div className="mt-4 rounded-[22px] bg-white p-4 shadow-sm border border-gray-100">
             <RehashText className="text-sm font-semibold text-gray-900">
@@ -459,6 +474,7 @@ export default function EventDetailsCard({
           </div>
         )}
 
+        {/* Location */}
         <div className="mt-4 rounded-[22px] bg-white p-4 shadow-sm border border-gray-100">
           <RehashText className="text-sm font-semibold text-gray-900">
             مکان فعالیت
@@ -489,6 +505,7 @@ export default function EventDetailsCard({
           </div>
         </div>
 
+        {/* Members */}
         <div className="mt-4 rounded-[22px] bg-white p-4 shadow-sm border border-gray-100 overflow-x-hidden">
           <div className="flex items-center justify-between gap-3">
             <RehashText className="text-sm font-semibold text-gray-900">
@@ -629,6 +646,7 @@ export default function EventDetailsCard({
         <div className="h-24" />
       </div>
 
+      {/* Bottom bar */}
       <div className="sticky bottom-0 bg-white border-t border-gray-100 px-4 pb-4 pt-3">
         <div className="space-y-2">
           {isMember && isHost && (
@@ -665,6 +683,52 @@ export default function EventDetailsCard({
           )}
         </div>
       </div>
+
+      {/* ✅ Delete confirmation bottom sheet */}
+      <RehashBottomSheet
+        isOpen={deleteSheetOpen}
+        onClose={() => setDeleteSheetOpen(false)}
+        contentClassName="bg-white"
+      >
+        <div className="space-y-3">
+          <RehashTitle className="text-base font-black text-gray-900">
+            حذف رویداد
+          </RehashTitle>
+
+          <RehashText className="text-xs text-gray-600 leading-relaxed">
+            آیا مطمئن هستید که می‌خواهید این رویداد را حذف کنید؟ این عملیات قابل
+            بازگشت نیست.
+          </RehashText>
+
+          {!canHostDeleteBeforeStart && (
+            <div className="rounded-xl border border-yellow-200 bg-yellow-50 p-3">
+              <RehashText className="text-xs text-yellow-800">
+                فقط قبل از شروع رویداد می‌توانید آن را حذف کنید.
+              </RehashText>
+            </div>
+          )}
+
+          <div className="flex gap-2">
+            <button
+              type="button"
+              className="flex-1 rounded-full border border-gray-200 bg-white py-3 text-sm font-semibold text-gray-700"
+              onClick={() => setDeleteSheetOpen(false)}
+              disabled={isJoining}
+            >
+              انصراف
+            </button>
+
+            <button
+              type="button"
+              className="flex-1 rounded-full border border-red-300 bg-white py-3 text-sm font-semibold text-red-600 disabled:opacity-50"
+              onClick={confirmDeleteEvent}
+              disabled={isJoining || !canHostDeleteBeforeStart}
+            >
+              تایید حذف
+            </button>
+          </div>
+        </div>
+      </RehashBottomSheet>
     </div>
   );
 }
