@@ -211,3 +211,63 @@ exports.sendMessage = async ({ userId, chatId, body }) => {
 
   return { message: toMessageDTO(created) };
 };
+
+/**
+ * POST /chat/messages/:messageId/report
+ * body: { reason: MessageReportReason, details?: string }
+ */
+exports.reportMessage = async ({ userId, messageId, body }) => {
+  const reason = cleanReportReason(body?.reason);
+  const details = cleanReportDetails(body?.details);
+
+  const msg = await prisma.message.findUnique({
+    where: { id: String(messageId) },
+    select: {
+      id: true,
+      memberId: true,
+      chat: { select: { eventId: true } },
+    },
+  });
+
+  if (!msg) {
+    throw { status: 404, code: "MESSAGE_NOT_FOUND", message: "Message not found." };
+  }
+
+  const reporter = await requireActiveMember({ userId, eventId: msg.chat.eventId });
+
+  if (reporter.id === msg.memberId) {
+    throw { status: 400, code: "CANNOT_REPORT_OWN_MESSAGE", message: "You cannot report your own message." };
+  }
+
+  try {
+    const created = await prisma.messageReport.create({
+      data: {
+        messageId: msg.id,
+        reporterMemberId: reporter.id,
+        reason,
+        details,
+      },
+      select: {
+        id: true,
+        messageId: true,
+        reporterMemberId: true,
+        reason: true,
+        details: true,
+        status: true,
+        createdAt: true,
+      },
+    });
+
+    return {
+      report: {
+        ...created,
+        createdAt: formatDateTime(created.createdAt),
+      },
+    };
+  } catch (e) {
+    if (e && typeof e === "object" && e.code === "P2002") {
+      throw { status: 409, code: "ALREADY_REPORTED", message: "You have already reported this message." };
+    }
+    throw e;
+  }
+};

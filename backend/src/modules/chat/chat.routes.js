@@ -252,8 +252,81 @@ const controller = require("./chat.controller.js");
  *               $ref: '#/components/schemas/ErrorResponse'
  */
 
+/**
+ * @openapi
+ * /chat/messages/{messageId}/report:
+ *   post:
+ *     tags: [Chat]
+ *     summary: Report a chat message
+ *     description: Creates a report for a message (one report per reporter per message).
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: messageId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Message id to report
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [reason]
+ *             properties:
+ *               reason:
+ *                 type: string
+ *                 enum: [SPAM, ABUSE, HARASSMENT, HATE, SCAM, OTHER]
+ *                 example: ABUSE
+ *               details:
+ *                 type: string
+ *                 nullable: true
+ *                 maxLength: 500
+ *                 example: "User is sending abusive messages."
+ *     responses:
+ *       201:
+ *         description: Report created
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 report:
+ *                   type: object
+ *                   properties:
+ *                     id:
+ *                       type: string
+ *                     messageId:
+ *                       type: string
+ *                     reporterMemberId:
+ *                       type: string
+ *                     reason:
+ *                       type: string
+ *                     details:
+ *                       type: string
+ *                       nullable: true
+ *                     status:
+ *                       type: string
+ *                       enum: [OPEN, REVIEWED, RESOLVED, REJECTED]
+ *                     createdAt:
+ *                       type: string
+ *                       description: "YYYY-MM-DD HH:mm:ss"
+ *       400:
+ *         description: Bad request (invalid reason, reporting own message, etc.)
+ *       401:
+ *         description: Unauthorized
+ *       403:
+ *         description: Forbidden (not an active member of the chat's event)
+ *       404:
+ *         description: Message not found
+ *       409:
+ *         description: Already reported
+ */
+
 // Routes
 router.get("/:chatId/messages", requireAuth, controller.getMessages);
 router.post("/:chatId/messages", requireAuth, controller.sendMessage);
-
+router.post("/messages/:messageId/report", requireAuth, controller.reportMessage);
 module.exports = router;

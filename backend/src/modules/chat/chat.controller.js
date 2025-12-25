@@ -24,3 +24,15 @@ exports.sendMessage = async (req, res, next) => {
     return next(err);
   }
 };
+
+exports.reportMessage = async (req, res, next) => {
+  try {
+    const userId = req.user.id;
+    const messageId = req.params.messageId;
+
+    const result = await chatService.reportMessage({ userId, messageId, body: req.body });
+    return res.status(201).json(result);
+  } catch (err) {
+    return next(err);
+  }
+};
