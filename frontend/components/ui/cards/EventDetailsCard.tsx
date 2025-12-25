@@ -15,6 +15,7 @@ import { apiFetch } from "@/lib/api";
 import { ActivityIcon } from "../icons/Icons";
 import { ActivityId } from "@/data/activities";
 import { EventActivityApi } from "@/lib/api/events";
+import { useRouter } from "next/navigation";
 
 export type MemberRole = "HOST" | "PARTICIPANT" | "REMOVED";
 
@@ -74,6 +75,7 @@ export default function EventDetailsCard({
 }: EventDetailsCardProps) {
   const [isMember, setIsMember] = useState(initialIsMember);
   const [isJoining, setIsJoining] = useState(false);
+  const router = useRouter(); // ✅ این خط حتماً باید باشه
 
   // ✅ local members state (active + removed)
   const [localMembers, setLocalMembers] = useState<Member[]>(members);
@@ -591,19 +593,21 @@ export default function EventDetailsCard({
       {/* fixed bottom bar (two buttons like screenshot) */}
       <div className="sticky bottom-0 bg-white border-t border-gray-100 px-4 pb-4 pt-3">
         <div className="space-y-2">
-          {/* Outline action (design-only; keep logic same: no new behavior) */}
-          {isMember && isHost && (
-            <button
-              type="button"
-              className="w-full rounded-full border-2 border-[#40CF11] bg-white py-3 text-sm font-semibold text-[#2F7021]"
-              // no logic change requested; leaving as no-op UI button
-              onClick={() => {
-                // intentionally empty (style-only)
-              }}
-            >
-              ویرایش این فعالیت
-            </button>
-          )}
+{isMember && isHost && (
+  <button
+    type="button"
+    className="w-full rounded-full border-2 border-[#40CF11] bg-white py-3 text-sm font-semibold text-[#2F7021]"
+    onClick={() => {
+      if (id) {
+        router.push(`/events/${id}/edit`);
+      }
+    }}
+  >
+    ویرایش این فعالیت
+  </button>
+)}
+
+
 
           {isMember ? (
             <Link href={`/events/${id}/chat`} className="block">
