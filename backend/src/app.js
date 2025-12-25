@@ -3,9 +3,10 @@ const cors = require('cors');
 const errorMiddleware = require('./middleware/error.middleware');
 const authRoute = require('./modules/auth/auth.routes.js');
 const cookieParser = require('cookie-parser');
-const profileRoutes = require('./modules/profile/profile.routes.js');
+const profileRoute = require('./modules/profile/profile.routes.js');
 const userRoute = require('./modules/user/user.routes.js');
-
+const eventRoute = require('./modules/event/event.routes.js');
+const activityRoute = require('./modules/activity/activity.routes.js')
 const app = express();
 
 // -------------------------------------------------------
@@ -37,10 +38,28 @@ app.get('/', (req, res) => {
 });
 
 app.use('/auth', authRoute);
-app.use('/profile', profileRoutes);
+app.use('/profile', profileRoute);
 app.use('/user', userRoute);
+app.use('/events', eventRoute);
+app.use('/activities', activityRoute);
+
 
 // -------------------------------------------------------
 app.use(errorMiddleware);
+
+
+// -------------------------------------------------------
+// SWAGGER
+// -------------------------------------------------------
+
+const swaggerUi = require("swagger-ui-express");
+const swaggerSpec = require("./config/swagger");
+
+app.get("/openapi.json", (req, res) => res.json(swaggerSpec));
+app.use("/docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec, {
+  swaggerOptions: {
+    persistAuthorization: true, // keeps token between refreshes
+  },
+}));
 
 module.exports = app;

@@ -4,9 +4,9 @@ import { create } from "zustand";
 interface AuthState {
   accessToken: string | null;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  user: any | null;
+  user?: any | null;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  setAuth: (accessToken: string, user: any) => void;
+  setAuth: (accessToken: string, user?: any) => void;
   clearAuth: () => void;
 }
 

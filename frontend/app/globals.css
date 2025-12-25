@@ -24,7 +24,9 @@ html.dark {
   --font-vazirmatn: var(--font-vazirmatn);
 }
 
-
+.maplibregl-ctrl {
+  display: none !important;
+}
 /* ---- Vazirmatn font faces ---- */
 @font-face {
   font-family: "Vazirmatn";

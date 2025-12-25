@@ -1,13 +1,21 @@
 "use client";
 
 import { Image } from "@heroui/react";
-import { Activity } from "../activitymodel";
+
+// ✅ Match backend shape (id, name, showcaseImageUrl)
+export type Activity = {
+  id: string;
+  name: string;
+  showcaseImageUrl?: string;
+  // optional if you also have category in some places
+  category?: "SPORTS" | "FUN" | "INTELLECTUAL";
+};
 
 export interface ActivityCardProps {
   activity: Activity;
   isSelected: boolean;
   isLoading: boolean;
-  onToggle: () => void;
+  onToggle?: () => void;
 }
 
 export function ActivityCard({
@@ -16,56 +24,49 @@ export function ActivityCard({
   isLoading,
   onToggle,
 }: ActivityCardProps) {
+  // ✅ Use backend field; keep compatibility if some old data still uses imageUrl
+  const src =
+    activity.showcaseImageUrl ||
+    (activity as any).imageUrl ||
+    "https://picsum.photos/500/500";
+
   return (
     <button
       onClick={onToggle}
       disabled={isLoading}
       className={`
-        group relative overflow-hidden rounded-2xl transition-all duration-200 
+        group relative overflow-hidden rounded-2xl transition-all duration-200
         active:scale-[0.97]
-
+        bg-white
         ${isSelected ? "border-[3px] border-[#17C964]" : "border-[1.5px] border-black/10"}
-
       `}
-
     >
       {/* Image wrapper */}
       <div
         className="relative w-full overflow-hidden rounded-2xl"
-        style={{
-          aspectRatio: "1",
-        }}
+        style={{ aspectRatio: "1" }}
       >
-        {/* Actual image */}
         <Image
-          src={activity.imageUrl}
+          src={src}
           alt={activity.name}
           removeWrapper
           radius="none"
           className="
-            w-full h-full object-cover 
-            transition-transform duration-300 
+            w-full h-full object-cover
+            transition-transform duration-300
             group-hover:scale-105
           "
         />
-        <div/>
 
         {/* Selected overlay */}
         {isSelected && (
-          <>
-            <div
-              className="
-                absolute top-2 left-2 rounded-full flex items-center justify-center
-              "
-            />
-            <div/>
-          </>
+          <div className="absolute inset-0 bg-black/10 pointer-events-none" />
         )}
       </div>
 
-      {/* Name */}
-      <div className="px-2 pb-2 pt-1 text-right">
-        <span>
+      {/* Name under image */}
+      <div className="px-2 pb-2 pt-2 text-right">
+        <span className="block text-sm font-semibold text-[#071D1D] leading-5 line-clamp-2">
           {activity.name}
         </span>
       </div>

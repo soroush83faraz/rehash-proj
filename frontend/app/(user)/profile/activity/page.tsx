@@ -1,27 +1,99 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { apiFetch } from "@/lib/api";
 import { showRehashToast } from "@/components/ui/feedback/rehashToast";
-import { ACTIVITIES, CATEGORIES } from "./activitymodel";
 import ActivityCard from "./components/activitycard";
 import RehashButton from "@/components/ui/buttons/RehashButton";
 import RehashBackLink from "@/components/ui/navigation/RehashBackLink";
 
-// =======================
-// Main page component
-// =======================
+type ActivityCategory = "SPORTS" | "FUN" | "INTELLECTUAL";
+
+type BackendActivityItem = {
+  id: string;
+  name: string;
+  showcaseImageUrl?: string;
+};
+
+type ActivitiesApiResponse = {
+  message: string;
+  data: Partial<Record<ActivityCategory, BackendActivityItem[]>>;
+};
+
+// ✅ This is what we pass to ActivityCard (matches backend field names)
+type ActivityForCard = BackendActivityItem & {
+  category: ActivityCategory;
+};
+
+const CATEGORY_LABEL: Record<ActivityCategory, string> = {
+  SPORTS: "ورزشی",
+  FUN: "تفریحی",
+  INTELLECTUAL: "فکری / آموزشی",
+};
 
 export default function ActivitiesPage() {
-  const [selectedActivities, setSelectedActivities] = useState<Set<string>>(
-    new Set()
-  );
+  const [selectedActivities, setSelectedActivities] = useState<Set<string>>(new Set());
   const [isLoading, setIsLoading] = useState(false);
 
-  // Filter activities by category
-  const getActivitiesByCategory = (category: string) =>
-    ACTIVITIES.filter((activity) => activity.category === category);
+  const [activitiesByCategory, setActivitiesByCategory] = useState<
+    Partial<Record<ActivityCategory, BackendActivityItem[]>>
+  >({});
 
-  // Toggle selection of an activity
+  const [isLoadingActivities, setIsLoadingActivities] = useState(true);
+  const [activitiesError, setActivitiesError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const fetchActivities = async () => {
+      try {
+        setIsLoadingActivities(true);
+        setActivitiesError(null);
+
+        const res = await apiFetch("/activities", { method: "GET" });
+        const text = await res.text();
+
+        if (!res.ok) {
+          console.error("GET /activities failed:", res.status, text);
+          if (!cancelled) setActivitiesError("خطا در دریافت لیست فعالیت‌ها");
+          return;
+        }
+
+        const json: ActivitiesApiResponse = JSON.parse(text);
+
+        if (!cancelled) {
+          setActivitiesByCategory(json.data ?? {});
+        }
+      } catch (e) {
+        console.error("GET /activities threw:", e);
+        if (!cancelled) setActivitiesError("خطا در ارتباط با سرور");
+      } finally {
+        if (!cancelled) setIsLoadingActivities(false);
+      }
+    };
+
+    fetchActivities();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const categories = useMemo(() => {
+    const all: ActivityCategory[] = ["SPORTS", "FUN", "INTELLECTUAL"];
+    return all.filter((c) => (activitiesByCategory[c]?.length ?? 0) > 0);
+  }, [activitiesByCategory]);
+
+  // ✅ Build activities for UI with the SAME keys backend sends (name/showcaseImageUrl)
+  const getActivitiesByCategory = (category: ActivityCategory): ActivityForCard[] => {
+    const list = activitiesByCategory[category] ?? [];
+    return list.map((a) => ({
+      id: a.id,
+      name: a.name,
+      showcaseImageUrl: a.showcaseImageUrl,
+      category,
+    }));
+  };
+
   const toggleActivity = (activityId: string) => {
     setSelectedActivities((prev) => {
       const next = new Set(prev);
@@ -31,34 +103,30 @@ export default function ActivitiesPage() {
     });
   };
 
-  // Submit handler (could call an API here)
   const handleSubmit = async () => {
     setIsLoading(true);
-
     try {
-      await new Promise((resolve, reject) => {
-        setTimeout(() => {
-          if (Math.random() > 0.1) {
-            resolve("success");
-          } else {
-            reject(
-              new Error("خطا در ذخیره فعالیت‌ها. لطفاً دوباره تلاش کن")
-            );
-          }
-        }, 1500);
+      const activityIds = Array.from(selectedActivities);
+
+      const res = await apiFetch("/profile/favorites", {
+        method: "POST",
+        body: JSON.stringify({ activityIds }),
       });
 
-      showRehashToast({
-        message: "فعالیت‌ها ذخیره شد",
-        type: "success",
-      });
+      const text = await res.text();
+      if (!res.ok) {
+        console.error("Save activities failed:", res.status, text);
+        throw new Error("خطا در ذخیره فعالیت‌ها. لطفاً دوباره تلاش کن");
+      }
+
+      showRehashToast({ message: "فعالیت‌ها ذخیره شد", type: "success" });
 
       setTimeout(() => {
         window.location.href = "/main-map";
-      }, 2000);
+      }, 800);
     } catch (error: any) {
       showRehashToast({
-        message: "خطا در ارسال",
+        message: error?.message || "خطا در ارسال",
         type: "error",
       });
     } finally {
@@ -68,7 +136,6 @@ export default function ActivitiesPage() {
 
   return (
     <div className="relative flex min-h-screen flex-col" dir="rtl">
-      {/* Background decoration (could be its own component) */}
       <div className="absolute inset-0 z-0 overflow-hidden">
         <div
           className="absolute -top-32 -right-32 rounded-full"
@@ -91,96 +158,79 @@ export default function ActivitiesPage() {
       </div>
 
       <div className="relative z-10 flex w-full max-w-[390px] flex-col mx-auto pb-32">
-        {/* Back button + header (could be its own Header component) */}
         <div className="px-6 pt-6">
-        <RehashBackLink href="/profile/first-login" />
+          <RehashBackLink href="/profile/first-login" />
 
-
-          <h1
-            className="m-0 mb-2 text-right"
-            style={{
-              fontSize: "1.75rem",
-              fontWeight: 700,
-              lineHeight: "1.25",
-            }}
-          >
+          <h1 className="m-0 mb-2 text-right" style={{ fontSize: "1.75rem", fontWeight: 700 }}>
             فعالیت‌های مورد علاقه‌ات را انتخاب کن
           </h1>
-          <p
-            className="m-0 text-right"
-            style={{
-              fontSize: "0.938rem",
-              opacity: 0.6,
-            }}
-          >
+          <p className="m-0 text-right" style={{ fontSize: "0.938rem", opacity: 0.6 }}>
             می‌توانی از هر دسته چند تا انتخاب کنی
           </p>
         </div>
 
-        {/* Activities by category */}
         <div className="px-6 pt-4">
-          {CATEGORIES.map((category) => (
-            <div key={category} className="mb-8">
-              <h2
-                className="m-0 mb-4 text-right"
-                style={{
-                  fontFamily: "'Vazirmatn', sans-serif",
-                  fontSize: "1.125rem",
-                  fontWeight: 700,
-                  color: "#071D1D",
-                }}
-              >
-                {category}
-              </h2>
+          {isLoadingActivities && (
+            <p className="text-sm text-gray-500">در حال دریافت فعالیت‌ها…</p>
+          )}
 
-              <div className="grid grid-cols-2 gap-3">
-                {getActivitiesByCategory(category).map((activity) => (
-                  <ActivityCard
-                    key={activity.id}
-                    activity={activity}
-                    isSelected={selectedActivities.has(activity.id)}
-                    isLoading={isLoading}
-                    onToggle={() => toggleActivity(activity.id)}
-                  />
-                ))}
+          {activitiesError && <p className="text-sm text-red-500">{activitiesError}</p>}
+
+          {!isLoadingActivities && !activitiesError && categories.length === 0 && (
+            <p className="text-sm text-gray-500">فعلاً فعالیتی برای نمایش وجود ندارد.</p>
+          )}
+
+          {categories.map((cat) => {
+            const title = CATEGORY_LABEL[cat];
+            const items = getActivitiesByCategory(cat);
+
+            return (
+              <div key={cat} className="mb-8">
+                <h2
+                  className="m-0 mb-4 text-right"
+                  style={{
+                    fontFamily: "'Vazirmatn', sans-serif",
+                    fontSize: "1.125rem",
+                    fontWeight: 700,
+                    color: "#071D1D",
+                  }}
+                >
+                  {title}
+                </h2>
+
+                <div className="grid grid-cols-2 gap-3">
+                  {items.map((activity) => (
+                    <ActivityCard
+                      key={activity.id}
+                      activity={activity} // ✅ now has name + showcaseImageUrl
+                      isSelected={selectedActivities.has(activity.id)}
+                      isLoading={isLoading}
+                      onToggle={() => toggleActivity(activity.id)}
+                    />
+                  ))}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
-    {selectedActivities.size > 0 && (
-      <div
-        className="fixed bottom-0 left-0 right-0 z-20 flex justify-center"
-        style={{
-          animation: "slideUpButton 0.3s ease-out",
-          paddingBottom: "env(safe-area-inset-bottom, 0px)",
-        }}
-      >
-        <div
-          className="w-full max-w-[390px] px-6 py-6"
-          style={{
-            background:
-              "linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.95) 15%, rgba(255, 255, 255, 1) 30%)",
-          }}
-        >
-          <RehashButton
-            onPress={handleSubmit}
-            isLoading={isLoading}
-            isDisabled={false}
-            text={
-              isLoading
-                ? "در حال ذخیره..."
-                : ` تایید    ${selectedActivities.size}`
-            }
-            customColor="green"
-            customSize="medium"
-            isFullWidth
-            className="rounded-2xl font-[600] text-[1.125rem] shadow-[0_4px_14px_rgba(64,207,17,0.25)]"
-          />
-        </div>
-      </div>
-    )}
 
+      {selectedActivities.size > 0 && (
+        <div className="fixed bottom-0 left-0 right-0 z-20 flex justify-center">
+          <div className="w-full max-w-[390px] px-6 py-6">
+            <RehashButton
+              onPress={handleSubmit}
+              isLoading={isLoading}
+              isDisabled={false}
+              text={isLoading ? "در حال ذخیره..." : ` تایید    ${selectedActivities.size}`}
+              customColor="green"
+              customSize="medium"
+              isFullWidth
+              className="rounded-2xl font-semibold text-[1.125rem]"
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
