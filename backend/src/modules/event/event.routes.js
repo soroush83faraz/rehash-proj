@@ -1,6 +1,9 @@
+// src/modules/event/event.routes.js
+
 const router = require('express').Router();
 const { requireAuth } = require('../../middleware/auth.middleware.js');
 const controller = require('./event.controller.js');
+
 /**
  * @openapi
  * tags:
@@ -12,6 +15,56 @@ const controller = require('./event.controller.js');
  * @openapi
  * components:
  *   schemas:
+ *     EventMemberState:
+ *       type: string
+ *       description: Membership lifecycle state
+ *       enum: [ACTIVE, LEFT, REMOVED]
+ *       example: ACTIVE
+ *
+ *     EventMemberRole:
+ *       type: string
+ *       description: Membership role (permission)
+ *       enum: [HOST, PARTICIPANT]
+ *       example: PARTICIPANT
+ *
+ *     RemoveMemberRequest:
+ *       type: object
+ *       required: [memberId]
+ *       properties:
+ *         memberId:
+ *           type: string
+ *           description: EventMember id of the user to remove
+ *           example: "a9e049d0-0a4c-4185-91af-0d05d233b6ea"
+ *
+ *     AllowRejoinRequest:
+ *       type: object
+ *       required: [memberId]
+ *       properties:
+ *         memberId:
+ *           type: string
+ *           description: EventMember id of the user to allow rejoin (must be REMOVED)
+ *           example: "a9e049d0-0a4c-4185-91af-0d05d233b6ea"
+ *
+ *     MessageResponse:
+ *       type: object
+ *       properties:
+ *         message:
+ *           type: string
+ *           example: "عملیات موفق"
+ *
+ *     ErrorResponse:
+ *       type: object
+ *       properties:
+ *         error:
+ *           type: object
+ *           properties:
+ *             code:
+ *               type: string
+ *               example: "NOT_HOST"
+ *             message:
+ *               type: string
+ *               example: "فقط میزبان قابلیت مدیریت شرکت کننده‌ها را دارد"
+ *
  *     AddEventRequest:
  *       type: object
  *       required:
@@ -80,12 +133,14 @@ const controller = require('./event.controller.js');
  *         chatId:
  *           type: string
  *           example: uuid
- *
+ */
+
+/**
+ * @openapi
  * /events:
  *   post:
  *     summary: Create a new event
- *     tags:
- *       - Events
+ *     tags: [Events]
  *     security:
  *       - bearerAuth: []
  *     requestBody:
@@ -107,8 +162,7 @@ const controller = require('./event.controller.js');
  *         description: Unauthorized
  *       404:
  *         description: Related resource not found
-*/
-
+ */
 router.post('/', requireAuth, controller.addEvent);
 
 /**
@@ -128,10 +182,6 @@ router.post('/', requireAuth, controller.addEvent);
  *     responses:
  *       200:
  *         description: Search results (may be projected with fields)
- *         content:
- *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/SearchEventsResponse'
  *       400:
  *         description: Bad request (e.g., BAD_LOCATION)
  *         content:
@@ -141,9 +191,8 @@ router.post('/', requireAuth, controller.addEvent);
  */
 router.post('/search', requireAuth, controller.searchEvents);
 
-
-
 // Single event operations --------------------------------------------
+
 /**
  * @openapi
  * /events/{id}:
@@ -162,10 +211,6 @@ router.post('/search', requireAuth, controller.searchEvents);
  *     responses:
  *       200:
  *         description: Event details
- *         content:
- *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/EventDetailsResponse'
  *       404:
  *         description: Event not found
  *         content:
@@ -174,10 +219,6 @@ router.post('/search', requireAuth, controller.searchEvents);
  *               $ref: '#/components/schemas/ErrorResponse'
  *       401:
  *         description: Unauthorized
- *         content:
- *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/ErrorResponse'
  */
 router.get('/:id', requireAuth, controller.getEvent);
 
@@ -196,7 +237,6 @@ router.get('/:id', requireAuth, controller.getEvent);
  *         required: true
  *         schema:
  *           type: string
- *         description: Event ID
  *     requestBody:
  *       required: true
  *       content:
@@ -205,11 +245,7 @@ router.get('/:id', requireAuth, controller.getEvent);
  *             $ref: '#/components/schemas/UpdateEventRequest'
  *     responses:
  *       200:
- *         description: Updated event details
- *         content:
- *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/EventDetailsResponse'
+ *         description: Updated
  *       403:
  *         description: Not host / forbidden
  *         content:
@@ -218,16 +254,8 @@ router.get('/:id', requireAuth, controller.getEvent);
  *               $ref: '#/components/schemas/ErrorResponse'
  *       404:
  *         description: Event not found
- *         content:
- *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/ErrorResponse'
  *       401:
  *         description: Unauthorized
- *         content:
- *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/ErrorResponse'
  */
 router.patch('/:id', requireAuth, controller.updateEvent);
 
@@ -245,45 +273,29 @@ router.patch('/:id', requireAuth, controller.updateEvent);
  *         required: true
  *         schema:
  *           type: string
- *         description: Event ID
  *     responses:
  *       200:
- *         description: Joined successfully (or already a member)
- *         content:
- *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/MessageResponse'
+ *         description: Joined successfully
  *       400:
  *         description: Cannot join (full, invalid state, etc.)
- *         content:
- *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/ErrorResponse'
  *       404:
  *         description: Event not found
- *         content:
- *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/ErrorResponse'
  *       401:
  *         description: Unauthorized
- *         content:
- *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/ErrorResponse'
  */
 router.post('/:id/join', requireAuth, controller.joinEvent);
 
-
-
-// Membership management (host only) --------------------------------------------
 /**
  * @openapi
- * /events/{id}/remove:
- *   patch:
+ * /events/{id}/leave:
+ *   post:
  *     tags: [Events]
- *     summary: Remove a member from an event (host only)
- *     description: Only the event host can remove members.
+ *     summary: Leave an event (member only)
+ *     description: |
+ *       Changes the caller's membership state to LEFT.
+ *       - Host cannot leave their own event.
+ *       - REMOVED members cannot leave (they are already inactive).
+ *       - If already LEFT, operation is idempotent (returns success).
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -293,6 +305,47 @@ router.post('/:id/join', requireAuth, controller.joinEvent);
  *         schema:
  *           type: string
  *         description: Event ID
+ *     responses:
+ *       200:
+ *         description: Left successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/MessageResponse'
+ *       403:
+ *         description: Forbidden (host leaving, removed member, etc.)
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       404:
+ *         description: Event or membership not found
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       401:
+ *         description: Unauthorized
+ */
+router.post('/:id/leave', requireAuth, controller.leaveEvent);
+
+// Membership management (host only) --------------------------------------------
+
+/**
+ * @openapi
+ * /events/{id}/remove:
+ *   patch:
+ *     tags: [Events]
+ *     summary: Remove a member from an event (host only)
+ *     description: Sets the member state to REMOVED (does NOT delete membership row).
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - name: id
+ *         in: path
+ *         required: true
+ *         schema:
+ *           type: string
  *     requestBody:
  *       required: true
  *       content:
@@ -308,25 +361,12 @@ router.post('/:id/join', requireAuth, controller.joinEvent);
  *               $ref: '#/components/schemas/MessageResponse'
  *       403:
  *         description: Not host / forbidden
- *         content:
- *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/ErrorResponse'
  *       404:
  *         description: Event or member not found
- *         content:
- *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/ErrorResponse'
  *       401:
  *         description: Unauthorized
- *         content:
- *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/ErrorResponse'
  */
 router.patch('/:id/remove', requireAuth, controller.removeMember);
-
 
 /**
  * @openapi
@@ -334,7 +374,7 @@ router.patch('/:id/remove', requireAuth, controller.removeMember);
  *   patch:
  *     tags: [Events]
  *     summary: Allow a removed member to rejoin (host only)
- *     description: Only the event host can allow rejoin.
+ *     description: Changes the member state from REMOVED to LEFT (membership row preserved).
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -343,7 +383,6 @@ router.patch('/:id/remove', requireAuth, controller.removeMember);
  *         required: true
  *         schema:
  *           type: string
- *         description: Event ID
  *     requestBody:
  *       required: true
  *       content:
@@ -359,24 +398,11 @@ router.patch('/:id/remove', requireAuth, controller.removeMember);
  *               $ref: '#/components/schemas/MessageResponse'
  *       403:
  *         description: Not host / forbidden
- *         content:
- *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/ErrorResponse'
  *       404:
  *         description: Event or member not found
- *         content:
- *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/ErrorResponse'
  *       401:
  *         description: Unauthorized
- *         content:
- *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/ErrorResponse'
  */
 router.patch('/:id/allow', requireAuth, controller.allowRejoin);
-
 
 module.exports = router;

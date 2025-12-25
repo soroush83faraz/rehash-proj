@@ -1,6 +1,6 @@
 const { message } = require('../../config/prisma.js');
 const eventService = require('./event.service.js');
-const removeMemberService = require("./member.service.js")
+const memberService = require("./member.service.js")
 
 module.exports.addEvent = async (req, res, next) => {
     try {
@@ -93,13 +93,26 @@ module.exports.updateEvent = async (req, res, next) => {
 };
 
 
+exports.leaveEvent = async (req, res, next) => {
+  try {
+    const userId = req.user.id;
+    const eventId = req.params.id;
+
+    const result = await eventService.leaveEvent(eventId, userId);
+    return res.status(200).json(result);
+  } catch (err) {
+    return next(err);
+  }
+};
+
+
 module.exports.removeMember = async (req, res, next)=>{
   try{
     const eventId = req.params.id;
     const { memberId } = req.body
     const userId = req.user.id;
 
-    const result = await removeMemberService.removeMember(eventId, userId, memberId);
+    const result = await memberService.removeMember(eventId, userId, memberId);
 
     res.status(200).json(
       result
@@ -117,7 +130,7 @@ module.exports.allowRejoin = async (req, res, next) => {
     const { memberId } = req.body
     const userId = req.user.id; // host
 
-    const result = await removeMemberService.allowRejoin(eventId, userId, memberId);
+    const result = await memberService.allowRejoin(eventId, userId, memberId);
 
     res.status(200).json(result);
   } catch (err) {
