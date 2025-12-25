@@ -1,0 +1,213 @@
+// src/modules/chat/chat.service.js
+//
+// Updated per your requirements:
+// - Chat users are shown using ONLY nickname (plus avatar if you want)
+// - reply preview contains ONLY:
+//    - repliedToMessageId
+//    - repliedToMessageSnippet (first N chars)
+//    - repliedToMessageDeletedAt (optional, helpful for UI)
+// - No profile object in reply preview
+//
+// Endpoints you’ll map to these:
+// - GET  /chat/:chatId/messages
+// - POST /chat/:chatId/messages  (or /chat/:chatId/sendMessage if you prefer)
+const prisma = require("../../config/prisma");
+
+const MAX_MESSAGE_LEN = 2000;
+const DEFAULT_LIMIT = 30;
+const MAX_LIMIT = 100;
+
+// Reply preview snippet length
+const REPLY_SNIPPET_LEN = 80;
+
+function formatDateTime(date) {
+  const d = date instanceof Date ? date : new Date(date);
+  const iso = d.toISOString();              // 2025-12-24T12:01:48.042Z
+  return iso.slice(0, 19).replace("T", " "); // 2025-12-24 12:01:48
+}
+
+function cleanContent(content) {
+  if (typeof content !== "string") {
+    throw { status: 400, code: "INVALID_CONTENT", message: "content must be a string." };
+  }
+  const text = content.trim();
+  if (!text) {
+    throw { status: 400, code: "EMPTY_MESSAGE", message: "Message content cannot be empty." };
+  }
+  if (text.length > MAX_MESSAGE_LEN) {
+    throw { status: 400, code: "MESSAGE_TOO_LONG", message: `Message too long (max ${MAX_MESSAGE_LEN}).` };
+  }
+  return text;
+}
+
+function parseLimit(raw) {
+  if (raw == null) return DEFAULT_LIMIT;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n <= 0) {
+    throw { status: 400, code: "INVALID_LIMIT", message: "limit must be a positive number." };
+  }
+  return Math.min(n, MAX_LIMIT);
+}
+
+function makeSnippet(text) {
+  if (typeof text !== "string") return "";
+  const trimmed = text.trim();
+  if (!trimmed) return "";
+  if (trimmed.length <= REPLY_SNIPPET_LEN) return trimmed;
+  return trimmed.slice(0, REPLY_SNIPPET_LEN);
+}
+
+async function requireChat(chatId) {
+  const chat = await prisma.chat.findUnique({
+    where: { id: chatId },
+    select: { id: true, eventId: true },
+  });
+
+  if (!chat) {
+    throw { status: 404, code: "CHAT_NOT_FOUND", message: "Chat not found." };
+  }
+  return chat;
+}
+
+async function requireActiveMember({ userId, eventId }) {
+  const member = await prisma.eventMember.findFirst({
+    where: {
+      eventId,
+      userId,
+      role: { in: ["HOST", "PARTICIPANT"] },
+    },
+    select: { id: true, role: true },
+  });
+
+  if (!member) {
+    throw { status: 403, code: "NOT_CHAT_MEMBER", message: "You are not an active member of this chat." };
+  }
+  return member;
+}
+
+// DTO: sender only shows nickname (and avatar if needed)
+function toMessageDTO(m) {
+  const senderProfile = m.member?.user?.profile;
+
+  return {
+    id: m.id,
+    // chatId: m.chatId,
+    memberId: m.memberId,
+
+    content: m.deletedAt ? null : m.content,
+    createdAt: formatDateTime(m.createdAt),
+    deleted: m.deletedAt ? true : false,
+
+    // so frontend can know this is a reply even if preview isn't expanded
+    replyToId: m.replyToId ?? null,
+
+    sender: {
+      nickname: senderProfile?.nickname ?? null,
+      avatarUrl: senderProfile?.avatarUrl ?? null,
+    },
+
+    // Reply preview (minimal)
+    replyTo: m.replyTo
+      ? {
+          id: m.replyTo.id, // replied-to message id,
+          nickname: m.member?.user?.profile?.nickname,
+          snippet: m.replyTo.deletedAt ? null : makeSnippet(m.replyTo.content),
+          deleted: m.replyTo.deletedAt ? true : false,
+        }
+      : null,
+  };
+}
+
+/**
+ * GET /chat/:chatId/messages?limit=30&cursor=<messageId>
+ * Newest-first cursor pagination.
+ */
+exports.getMessages = async ({ userId, chatId, query }) => {
+  const chat = await requireChat(chatId);
+  await requireActiveMember({ userId, eventId: chat.eventId });
+
+  const limit = parseLimit(query?.limit);
+  const cursor = query?.cursor ? String(query.cursor) : null;
+
+  const messages = await prisma.message.findMany({
+    where: { chatId: chat.id },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: limit + 1,
+    ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+    include: {
+      member: {
+        select: {
+          user: { select: { profile: true } }, // for sender nickname/avatar
+        },
+      },
+      replyTo: {
+        select: {
+          id: true,
+          content: true,
+          deletedAt: true,
+        },
+      },
+    },
+  });
+
+  const hasMore = messages.length > limit;
+  const slice = hasMore ? messages.slice(0, limit) : messages;
+  const nextCursor = hasMore ? slice[slice.length - 1].id : null;
+
+  return {
+    messages: slice.map(toMessageDTO),
+    nextCursor,
+  };
+};
+
+/**
+ * POST /chat/:chatId/messages
+ * body: { content: string, replyToId?: string }
+ */
+exports.sendMessage = async ({ userId, chatId, body }) => {
+  const chat = await requireChat(chatId);
+  const member = await requireActiveMember({ userId, eventId: chat.eventId });
+
+  const content = cleanContent(body?.content);
+  const replyToId = body?.replyToId ? String(body.replyToId) : null;
+
+  if (replyToId) {
+    const target = await prisma.message.findFirst({
+      where: { id: replyToId, chatId: chat.id },
+      select: { id: true },
+    });
+
+    if (!target) {
+      throw {
+        status: 400,
+        code: "INVALID_REPLY_TO",
+        message: "replyToId is invalid or does not belong to this chat.",
+      };
+    }
+  }
+
+  const created = await prisma.message.create({
+    data: {
+      chatId: chat.id,
+      memberId: member.id,
+      content,
+      replyToId,
+    },
+    include: {
+      member: {
+        select: {
+          user: { select: { profile: true } }, // sender nickname/avatar
+        },
+      },
+      replyTo: {
+        select: {
+          id: true,
+          content: true,
+          deletedAt: true,
+        },
+      },
+    },
+  });
+
+  return { message: toMessageDTO(created) };
+};

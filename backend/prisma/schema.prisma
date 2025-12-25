@@ -21,6 +21,22 @@ enum ActivityType {
   INTELLECTUAL
 }
 
+enum MessageReportReason {
+  SPAM
+  ABUSE
+  HARASSMENT
+  HATE
+  SCAM
+  OTHER
+}
+
+enum MessageReportStatus {
+  OPEN
+  REVIEWED
+  RESOLVED
+  REJECTED
+}
+
 /* -------------------- AUTH & USER -------------------- */
 
 model PendingUser {
@@ -142,7 +158,10 @@ model EventMember {
   event Event @relation(fields: [eventId], references: [id])
   user  User  @relation(fields: [userId], references: [id])
 
-  messages Message[]
+  sentMessages    Message[] @relation("MessageSender")
+  deletedMessages Message[] @relation("MessageDeletedBy")
+
+  reports           MessageReport[]
 
   @@unique([eventId, userId])  // user can't join the same event twice
   @@index([userId])
@@ -160,14 +179,56 @@ model Chat {
 }
 
 model Message {
-  id            String       @id @default(uuid())
-  chatId        String
-  eventMemberId String
-  content       String
-  sentAt        DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
-  deletedAt     DateTime?
+  id        String   @id @default(cuid())
 
-  chat        Chat        @relation(fields: [chatId], references: [id])
-  eventMember EventMember @relation(fields: [eventMemberId], references: [id])
+  chatId    String
+  memberId  String
+
+  content   String
+  createdAt DateTime @default(now())
+
+  // --------------------
+  // Reply (self relation)
+  // --------------------
+  replyToId String?
+  replyTo   Message?  @relation("MessageReplies", fields: [replyToId], references: [id])
+  replies   Message[] @relation("MessageReplies")
+
+  // --------------------
+  // Soft delete
+  // --------------------
+  deletedAt         DateTime?
+  deletedByMemberId String?
+  deletedByMember   EventMember? @relation("MessageDeletedBy",fields: [deletedByMemberId],references: [id])
+
+  // --------------------
+  // Relations
+  // --------------------
+  chat   Chat        @relation(fields: [chatId], references: [id])
+  member EventMember @relation("MessageSender", fields: [memberId], references: [id])
+
+  reports MessageReport[]
+
+  @@index([chatId, createdAt])
+  @@index([memberId, createdAt])
+  @@index([replyToId])
+  @@index([deletedByMemberId])
+}
+
+/* -------------------- REPORT -------------------- */
+model MessageReport {
+  id               String              @id @default(cuid())
+  messageId        String
+  reporterMemberId String
+  reason           MessageReportReason
+  details          String?
+  status           MessageReportStatus @default(OPEN)
+  createdAt        DateTime            @default(now())
+  resolvedAt       DateTime?
+
+  message          Message     @relation(fields: [messageId], references: [id])
+  reporterMember   EventMember @relation(fields: [reporterMemberId], references: [id])
+
+  @@unique([messageId, reporterMemberId])
+  @@index([messageId])
 }
