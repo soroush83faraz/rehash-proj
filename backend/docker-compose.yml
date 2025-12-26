@@ -11,8 +11,7 @@ services:
       - "5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ./docker/init-postgis.sql:/docker-entrypoint-initdb.d/init-postgis.sql
-      # - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql
+      # - ./docker/init-postgis.sql:/docker-entrypoint-initdb.d/init-postgis.sql
     
   prisma-studio:
     image: node:20
@@ -41,7 +40,6 @@ services:
     restart: unless-stopped
     depends_on:
       - postgres
-      - redis
     env_file:
       - ./.env
     ports:
