@@ -1,5 +1,6 @@
 // src/modules/chat/chat.controller.js
 const chatService = require("./chat.service.js");
+const { setExportSessionCookie } = require("../../middleware/exportSession.middleware");
 
 exports.getMessages = async (req, res, next) => {
   try {
@@ -32,6 +33,36 @@ exports.reportMessage = async (req, res, next) => {
 
     const result = await chatService.reportMessage({ userId, messageId, body: req.body });
     return res.status(201).json(result);
+  } catch (err) {
+    return next(err);
+  }
+};
+
+exports.createExportSession = async (req, res, next) => {
+  try {
+    const { expiresAt } = setExportSessionCookie(res);
+    return res.status(200).json({ ok: true, expiresAt });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+exports.exportMessageReports = async (req, res, next) => {
+  try {
+    const { status, reason, from, to } = req.query;
+
+    const { workbook, count } = await chatService.buildMessageReportsXlsx({
+      filters: { status, reason, from, to },
+    });
+
+    const filename = `message_reports_${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.xlsx`;
+
+    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+    res.setHeader("X-Export-Count", String(count));
+
+    await workbook.xlsx.write(res);
+    return res.end();
   } catch (err) {
     return next(err);
   }

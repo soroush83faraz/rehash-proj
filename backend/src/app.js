@@ -17,7 +17,7 @@ const corsOptions = {
   origin: 'http://localhost:3000',      // your frontend origin
   credentials: true,                    // allow cookies
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'x-internal-key'],
 };
 
 // Apply CORS globally (handles preflight automatically)

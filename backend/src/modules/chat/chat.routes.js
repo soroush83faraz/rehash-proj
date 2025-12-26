@@ -3,7 +3,7 @@
 const router = require("express").Router();
 const { requireAuth } = require("../../middleware/auth.middleware.js");
 const controller = require("./chat.controller.js");
-
+const { requireInternalKey, requireExportSession } = require("../../middleware/exportSession.middleware.js");
 /**
  * @openapi
  * tags:
@@ -120,18 +120,6 @@ const controller = require("./chat.controller.js");
  *         message:
  *           $ref: '#/components/schemas/ChatMessage'
  *
- *     ErrorResponse:
- *       type: object
- *       properties:
- *         error:
- *           type: object
- *           properties:
- *             code:
- *               type: string
- *               example: "NOT_CHAT_MEMBER"
- *             message:
- *               type: string
- *               example: "You are not an active member of this chat."
  */
 
 /**
@@ -325,8 +313,90 @@ const controller = require("./chat.controller.js");
  *         description: Already reported
  */
 
+/**
+ * @openapi
+ * /chat/reports/export/session:
+ *   post:
+ *     tags: [Chat]
+ *     summary: Create export session (sets httpOnly cookie)
+ *     description: Internal-only. Requires x-internal-key header. Sets an export session cookie used for downloading XLSX without exposing the key in URL.
+ *     parameters:
+ *       - in: header
+ *         name: x-internal-key
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Internal export key
+ *     responses:
+ *       200:
+ *         description: Session created
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 ok:
+ *                   type: boolean
+ *                   example: true
+ *                 expiresAt:
+ *                   type: string
+ *                   example: "2025-12-26T12:34:56.000Z"
+ *       403:
+ *         description: Forbidden
+ *       500:
+ *         description: Server misconfiguration
+ */
+
+/**
+ * @openapi
+ * /chat/reports/export:
+ *   get:
+ *     tags: [Chat]
+ *     summary: Export message reports (xlsx)
+ *     description: Downloads XLSX. Requires export session cookie (created via /chat/reports/export/session).
+ *     parameters:
+ *       - in: query
+ *         name: status
+ *         required: false
+ *         schema:
+ *           type: string
+ *           enum: [OPEN, REVIEWED, RESOLVED, REJECTED]
+ *       - in: query
+ *         name: reason
+ *         required: false
+ *         schema:
+ *           type: string
+ *           enum: [SPAM, ABUSE, HARASSMENT, HATE, SCAM, OTHER]
+ *       - in: query
+ *         name: from
+ *         required: false
+ *         schema:
+ *           type: string
+ *           description: ISO datetime
+ *       - in: query
+ *         name: to
+ *         required: false
+ *         schema:
+ *           type: string
+ *           description: ISO datetime
+ *     responses:
+ *       200:
+ *         description: XLSX file
+ *         content:
+ *           application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+ *             schema:
+ *               type: string
+ *               format: binary
+ *       401:
+ *         description: Missing/expired export session
+ *       500:
+ *         description: Server error
+ */
+
 // Routes
 router.get("/:chatId/messages", requireAuth, controller.getMessages);
 router.post("/:chatId/messages", requireAuth, controller.sendMessage);
 router.post("/messages/:messageId/report", requireAuth, controller.reportMessage);
+router.post("/reports/export/session", requireInternalKey, controller.createExportSession);
+router.get("/reports/export", requireExportSession, controller.exportMessageReports);
 module.exports = router;

@@ -276,3 +276,15 @@ Authorization: Bearer ***REMOVED-JWT***
 {
   "activityIds": []
 }
+
+###
+# Report a message
+###
+POST http://localhost:3004/chat/messages/<messageId>/report
+Content_Type: application/json
+Autorization: Bearer <access token>
+
+{
+  "reason": "ABUSE",
+  "details": "This message contains harassment."
+}

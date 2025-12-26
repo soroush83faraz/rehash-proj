@@ -1,8 +1,17 @@
 function middlewareErrorHandler(err, req, res, next) {
   console.error(err);
-  res.status(err.status || 500).json({
-    error:  err.message || 'Internal Server Error'
+
+  const status = err.status || 500;
+
+  //We throw this form in the whole code { status, code, message }
+  const code = err.code || "INTERNAL_ERROR";
+  const message = err.message || "Internal Server Error";
+
+  return res.status(status).json({
+    code,
+    message,
+    error: message,
   });
-};
+}
 
 module.exports = middlewareErrorHandler;
