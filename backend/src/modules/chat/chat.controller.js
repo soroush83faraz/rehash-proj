@@ -2,7 +2,7 @@
 const chatService = require("./chat.service.js");
 const { setExportSessionCookie } = require("../../middleware/exportSession.middleware");
 
-exports.getMessages = async (req, res, next) => {
+module.exports.getMessages = async (req, res, next) => {
   try {
     const userId = req.user.id;
     const chatId = req.params.chatId;
@@ -14,7 +14,7 @@ exports.getMessages = async (req, res, next) => {
   }
 };
 
-exports.sendMessage = async (req, res, next) => {
+module.exports.sendMessage = async (req, res, next) => {
   try {
     const userId = req.user.id;
     const chatId = req.params.chatId;
@@ -65,5 +65,16 @@ exports.exportMessageReports = async (req, res, next) => {
     return res.end();
   } catch (err) {
     return next(err);
+  }
+};
+module.exports.deleteMessage = async (req, res, next) => {
+  try {
+    const userId = req.user.id;
+    const {chatId, messageId} = req.params;
+
+    const result = await chatService.deleteMessage({userId, chatId, messageId});
+    return res.status(200).json(result);
+  } catch (err) {
+    return next (err);
   }
 };

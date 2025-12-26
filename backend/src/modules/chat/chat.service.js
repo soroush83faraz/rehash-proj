@@ -75,13 +75,13 @@ async function requireActiveMember({ userId, eventId }) {
     where: {
       eventId,
       userId,
-      role: { in: ["HOST", "PARTICIPANT"] },
+      state: "ACTIVE",
     },
-    select: { id: true, role: true },
+    select: { id: true, role: true , state:true},
   });
 
   if (!member) {
-    throw { status: 403, code: "NOT_CHAT_MEMBER", message: "You are not an active member of this chat." };
+    throw { status: 403, code: "NOT_CHAT_MEMBER", message: "شما عضو این رویداد نیستید" };
   }
   return member;
 }
@@ -95,9 +95,8 @@ function toMessageDTO(m) {
     // chatId: m.chatId,
     memberId: m.memberId,
 
-    content: m.deletedAt ? null : m.content,
+    content: m.content,
     createdAt: formatDateTime(m.createdAt),
-    deleted: m.deletedAt ? true : false,
 
     // so frontend can know this is a reply even if preview isn't expanded
     replyToId: m.replyToId ?? null,
@@ -110,28 +109,24 @@ function toMessageDTO(m) {
     // Reply preview (minimal)
     replyTo: m.replyTo
       ? {
-          id: m.replyTo.id, // replied-to message id,
-          nickname: m.member?.user?.profile?.nickname,
-          snippet: m.replyTo.deletedAt ? null : makeSnippet(m.replyTo.content),
-          deleted: m.replyTo.deletedAt ? true : false,
+          id: m.replyTo.id,
+          deleted: Boolean(m.replyTo.deletedAt),
+
+          ...(m.replyTo.deletedAt ? 
+            {} :
+            {
+              content: makeSnippet(m.replyTo.content),
+              nickname: m.replyTo?.member?.user?.profile?.nickname ?? null,
+            }
+          )
         }
       : null,
   };
 }
 
-/**
- * GET /chat/:chatId/messages?limit=30&cursor=<messageId>
- * Newest-first cursor pagination.
- */
-exports.getMessages = async ({ userId, chatId, query }) => {
-  const chat = await requireChat(chatId);
-  await requireActiveMember({ userId, eventId: chat.eventId });
-
-  const limit = parseLimit(query?.limit);
-  const cursor = query?.cursor ? String(query.cursor) : null;
-
+async function requireMessages(chatId, cursor, limit) {
   const messages = await prisma.message.findMany({
-    where: { chatId: chat.id },
+    where: { chatId , deletedAt:null},
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: limit + 1,
     ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
@@ -146,10 +141,50 @@ exports.getMessages = async ({ userId, chatId, query }) => {
           id: true,
           content: true,
           deletedAt: true,
+          member: {
+            select: {
+              user: { select: { profile: true } },
+            },
+          },
         },
       },
     },
   });
+
+  return messages
+}
+
+async function checkCursor({ cursorId, chatId }) {
+  if (!cursorId) return;
+
+  const exists = await prisma.message.findFirst({
+    where: { id: cursorId, chatId, deletedAt: null },
+    select: { id: true },
+  });
+
+  if (!exists) {
+    throw {
+      status: 404,
+      code: "INVALID_CURSOR",
+      message: "cursor is not found or is pointing to a deleted message",
+    };
+  }
+}
+
+/**
+ * GET /chat/:chatId/messages?limit=30&cursor=<messageId>
+ * Newest-first cursor pagination.
+ */
+exports.getMessages = async ({ userId, chatId, query }) => {
+  const chat = await requireChat(chatId);
+  await requireActiveMember({ userId, eventId: chat.eventId });
+
+  const limit = parseLimit(query?.limit);
+  const cursor = query?.cursor ? String(query.cursor) : null;
+
+  await checkCursor({ cursorId: cursor, chatId: chat.id });
+  
+  const messages = await requireMessages(chat.id, cursor, limit)
 
   const hasMore = messages.length > limit;
   const slice = hasMore ? messages.slice(0, limit) : messages;
@@ -165,7 +200,7 @@ exports.getMessages = async ({ userId, chatId, query }) => {
  * POST /chat/:chatId/messages
  * body: { content: string, replyToId?: string }
  */
-exports.sendMessage = async ({ userId, chatId, body }) => {
+module.exports.sendMessage = async ({ userId, chatId, body }) => {
   const chat = await requireChat(chatId);
   const member = await requireActiveMember({ userId, eventId: chat.eventId });
 
@@ -377,3 +412,39 @@ exports.buildMessageReportsXlsx = async ({ filters }) => {
 
   return { workbook: wb, count: reports.length };
 };
+async function requireMessage (messageId, chatId) {
+  const message = await prisma.message.findFirst({
+    where : {
+      id : messageId,
+      chatId,
+      deletedAt : null
+    }, select : {
+      memberId : true
+    }
+  })
+
+  if (!message) throw { status: 404, code: "MESSAGE_NOT_FOUND", message: "message not found or already deleted" };
+
+  return message
+}
+
+module.exports.deleteMessage = async ({userId, chatId, messageId}) => {
+  const chat = await requireChat(chatId);
+  const member = await requireActiveMember({userId, eventId: chat.eventId});
+  const message = await requireMessage(messageId, chatId)
+
+  const canDelete = member.role === "HOST" || member.id === message.memberId;
+  if (!canDelete) throw {status: 403, code: "CANNOT_DELETE", message: "شما اجازه حذف این پیام را ندارید"}
+
+  const deleted = await prisma.message.update({
+    where : {
+      id: messageId
+    },
+    data: {
+      deletedAt: new Date(),
+      deletedByMemberId : member.id,
+    }
+  })
+
+  return {message: "پیام با موفقیت حذف شد"}
+}

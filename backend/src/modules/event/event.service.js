@@ -75,6 +75,7 @@ module.exports.addEvent = async (data) => {
             eventId: event.id,
             userId: hostId,
             role: "HOST",
+            state: "ACTIVE",
             joinedAt: new Date()
         }
     });
@@ -111,27 +112,24 @@ module.exports.getEvent = async (eventId, userId) => {
           }
         },
         members: {
-          where:{
-            role:{
-            not:"REMOVED"
-          }},
-            select: {
-                id: true,
-                role: true,
-                user: {
-                    select: {
-                      profile: {
-                        select: {
-                          firstName: true,
-                          lastName: true,
-                          avatarUrl: true
-                        }
-                    }  
+          select: {
+            id: true,
+            role: true,
+            state: true,
+            user: {
+              select: {
+                profile: {
+                  select: {
+                    firstName: true,
+                    lastName: true,
+                    avatarUrl: true
+                  }
                 }
+              }
             }
-        }     
+          }
+        }  
       }
-    }
     });
 
     if (!event) {
@@ -160,7 +158,7 @@ module.exports.getEvent = async (eventId, userId) => {
     const participantCount = await prisma.eventMember.count({
         where: { 
           eventId,
-          role : {not : "REMOVED"}
+          state : "ACTIVE"
          }
     });
 
@@ -178,17 +176,18 @@ module.exports.getEvent = async (eventId, userId) => {
     const members = event.members.map(m => ({
       id: m.id,
       role: m.role,
+      state: m.state,
       profile: m.user.profile   // <-- flatten user.profile
     }));
 
     // If membership exists but is REMOVED, treat it as "no active membership"
-    const activeMembership = membership && membership.role !== 'REMOVED' ? membership : null;
+    const activeMembership = membership && membership.state === 'ACTIVE' ? membership : null;
     
     const isHost = event.host.id === userId;
     let removedMembers;
     if (isHost) {
       const removed = await prisma.eventMember.findMany({
-        where: { eventId, role: "REMOVED" },
+        where: { eventId, state: "REMOVED" },
         select: {
           id: true,
           role: true, // will be "REMOVED"
@@ -210,6 +209,7 @@ module.exports.getEvent = async (eventId, userId) => {
       removedMembers = removed.map((m) => ({
         id: m.id,
         role: m.role,
+        state: m.state,
         profile: m.user.profile,
       }));
     }
@@ -298,7 +298,7 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
       FROM "EventMember" m_removed
       WHERE m_removed."eventId" = e.id
         AND m_removed."userId" = '${userId}'
-        AND m_removed."role" = 'REMOVED'
+        AND m_removed."state" = 'REMOVED'
     )
   `);
 
@@ -350,7 +350,7 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
           FROM "EventMember" m
           WHERE m."eventId" = e.id
             AND m."userId" = '${userId}'
-            AND m."role" <> 'REMOVED'
+            AND m."state" = 'ACTIVE'
         )
       `);
     } else if (is_member === false) {
@@ -360,7 +360,7 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
           FROM "EventMember" m
           WHERE m."eventId" = e.id
             AND m."userId" = '${userId}'
-            AND m."role" <> 'REMOVED'
+            AND m."state" = 'ACTIVE'
         )
       `);
     }
@@ -412,7 +412,7 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
         SELECT COUNT(*)::int
         FROM "EventMember" em
         WHERE em."eventId" = e.id
-          AND em."role" <> 'REMOVED'
+          AND em."state" = 'ACTIVE'
       ) AS "participantCount",
 
       -- Is user a member?
@@ -421,7 +421,7 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
         FROM "EventMember" em2
         WHERE em2."eventId" = e.id
           AND em2."userId" = '${userId}'
-          AND em2."role" <> 'REMOVED'
+          AND em2."state" = 'ACTIVE'
       ) AS "isMember"
 
     FROM "Event" e
@@ -496,12 +496,7 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
 module.exports.joinEvent = async (eventId, userId) => {
   // 1. Ensure event exists
   const event = await prisma.event.findFirst({
-  where: { id: eventId, deletedAt: null },
-    include: {
-      members: {
-        where: { role: { not: "REMOVED" } }
-      }
-    }
+    where: { id: eventId, deletedAt: null },
   });
 
 
@@ -523,7 +518,10 @@ module.exports.joinEvent = async (eventId, userId) => {
   }
 
   // 3. Check capacity
-  const participantCount = event.members.length;
+  const participantCount = await prisma.eventMember.count({
+    where: { eventId, state: "ACTIVE" }
+  });
+
   if (participantCount >= event.maxParticipants) {
     throw {
       status: 400,
@@ -543,7 +541,7 @@ module.exports.joinEvent = async (eventId, userId) => {
 
   if (existing) {
 
-    if (existing.role === "REMOVED") {
+    if (existing.state === "REMOVED") {
       throw {
         status: 403,
         code: "REMOVED_FROM_EVENT",
@@ -551,10 +549,29 @@ module.exports.joinEvent = async (eventId, userId) => {
       };
     }
 
-    throw {
-      status: 400,
-      code: "ALREADY_JOINED",
-      message: "You already joined this event."
+    if (existing.state === "ACTIVE") {
+      throw {
+        status: 400,
+        code: "ALREADY_JOINED",
+        message: "شما در این رویداد حضور دارید"
+      };
+    }
+
+    const member = await prisma.eventMember.update({
+      where: { eventId_userId: { eventId, userId } },
+      data: {
+        state: "ACTIVE",
+        role: "PARTICIPANT",
+        joinedAt: new Date(),
+        leftAt: null,
+        removedAt: null
+      }
+    });
+
+    return {
+      joined: true,
+      id: member.id,
+      participantCount: participantCount + 1
     };
   }
 
@@ -563,6 +580,7 @@ module.exports.joinEvent = async (eventId, userId) => {
     data: {
       eventId,
       userId,
+      state: "ACTIVE",
       role: "PARTICIPANT",
       joinedAt: new Date()
     }
@@ -649,4 +667,54 @@ module.exports.updateEvent = async (eventId, userId, data) => {
   }
 
   return { message: "رویداد با موفقیت ویرایش شد" };
+};
+
+module.exports.leaveEvent = async (eventId, userId) => {
+  // 1) Ensure event exists
+  const event = await prisma.event.findUnique({
+    where: { id: eventId },
+    select: { id: true, hostId: true },
+  });
+
+  if (!event) {
+    throw { status: 404, code: 'EVENT_NOT_FOUND', message: 'رویداد یافت نشد' };
+  }
+
+  // 2) Host cannot leave their own event (you can change this rule later if you implement host transfer)
+  if (event.hostId === userId) {
+    throw { status: 403, code: 'HOST_CANNOT_LEAVE', message: 'میزبان نمی‌تواند از رویداد خودش خارج شود' };
+  }
+
+  // 3) Find membership row (it should exist even if LEFT/REMOVED from earlier)
+  const member = await prisma.eventMember.findUnique({
+    where: { eventId_userId: { eventId, userId } },
+    select: { id: true, state: true },
+  });
+
+  if (!member) {
+    throw { status: 404, code: 'MEMBERSHIP_NOT_FOUND', message: 'شما عضو این رویداد نیستید' };
+  }
+
+  // 4) REMOVED members cannot "leave"
+  if (member.state === 'REMOVED') {
+    throw { status: 403, code: 'REMOVED_FROM_EVENT', message: 'شما از این رویداد حذف شده‌اید' };
+  }
+
+  // 5) Idempotent: already LEFT
+  if (member.state === 'LEFT') {
+    return { message: 'شما قبلاً از رویداد خارج شده‌اید' };
+  }
+
+  // 6) ACTIVE -> LEFT
+  await prisma.eventMember.update({
+    where: { id: member.id },
+    data: {
+      state: 'LEFT',
+      leftAt: new Date(),
+      // keep removedAt untouched (should already be null in normal flow)
+      removedAt: null,
+    },
+  });
+
+  return { message: 'با موفقیت از رویداد خارج شدید' };
 };

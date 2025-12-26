@@ -8,7 +8,7 @@ const { requireInternalKey, requireExportSession } = require("../../middleware/e
  * @openapi
  * tags:
  *   - name: Chat
- *     description: Chat messages (list + send)
+ *     description: Chat messages (list + send + delete)
  */
 
 /**
@@ -40,30 +40,31 @@ const { requireInternalKey, requireExportSession } = require("../../middleware/e
  *         id:
  *           type: string
  *           description: Replied-to message id
- *           example: "msg_abc123"
- *         snippet:
+ *           example: "cmjmx0d360001mt2fbas66l6u"
+ *         deleted:
+ *           type: boolean
+ *           description: True if replied-to message is deleted
+ *           example: false
+ *         content:
  *           type: string
  *           nullable: true
- *           description: First N characters of replied-to message content (null if replied-to message is deleted)
+ *           description: Present only if replied-to message is NOT deleted (snippet)
  *           example: "Hey, are we meeting at 7?"
- *         deletedAt:
+ *         nickname:
  *           type: string
- *           format: date-time
  *           nullable: true
- *           example: null
+ *           description: Present only if replied-to message is NOT deleted
+ *           example: "user9"
  *
  *     ChatMessage:
  *       type: object
  *       properties:
  *         id:
  *           type: string
- *           example: "msg_def456"
- *         chatId:
- *           type: string
- *           example: "chat_001"
+ *           example: "cmjmx1qos0003mt2fir0xmj5x"
  *         memberId:
  *           type: string
- *           example: "mem_001"
+ *           example: "45d813cc-3a88-4834-9ad3-3a9d782448c2"
  *         content:
  *           type: string
  *           nullable: true
@@ -71,18 +72,16 @@ const { requireInternalKey, requireExportSession } = require("../../middleware/e
  *           example: "Hello everyone!"
  *         createdAt:
  *           type: string
- *           format: date-time
- *           example: "2026-05-04T19:30:00.000Z"
- *         deletedAt:
- *           type: string
- *           format: date-time
- *           nullable: true
- *           example: null
+ *           description: "YYYY-MM-DD HH:mm:ss"
+ *           example: "2025-12-26 13:37:18"
+ *         deleted:
+ *           type: boolean
+ *           example: false
  *         replyToId:
  *           type: string
  *           nullable: true
  *           description: Replied-to message id (null if not a reply)
- *           example: "msg_abc123"
+ *           example: "cmjmx0d360001mt2fbas66l6u"
  *         sender:
  *           $ref: '#/components/schemas/ChatSender'
  *         replyTo:
@@ -99,7 +98,7 @@ const { requireInternalKey, requireExportSession } = require("../../middleware/e
  *           type: string
  *           nullable: true
  *           description: Use this as ?cursor=... to fetch older messages
- *           example: "msg_def456"
+ *           example: "cmjmx1qos0003mt2fir0xmj5x"
  *
  *     SendChatMessageRequest:
  *       type: object
@@ -112,7 +111,7 @@ const { requireInternalKey, requireExportSession } = require("../../middleware/e
  *           type: string
  *           nullable: true
  *           description: If provided, message will be a reply to this message id (must belong to same chat)
- *           example: "msg_abc123"
+ *           example: "cmjmx0d360001mt2fbas66l6u"
  *
  *     SendChatMessageResponse:
  *       type: object
@@ -120,6 +119,25 @@ const { requireInternalKey, requireExportSession } = require("../../middleware/e
  *         message:
  *           $ref: '#/components/schemas/ChatMessage'
  *
+ *     DeleteMessageResponse:
+ *       type: object
+ *       properties:
+ *         message:
+ *           type: string
+ *           example: "پیام با موفقیت حذف شد"
+ *
+ *     ErrorResponse:
+ *       type: object
+ *       properties:
+ *         error:
+ *           type: object
+ *           properties:
+ *             code:
+ *               type: string
+ *               example: "NOT_CHAT_MEMBER"
+ *             message:
+ *               type: string
+ *               example: "You are not an active member of this chat."
  */
 
 /**
@@ -128,7 +146,7 @@ const { requireInternalKey, requireExportSession } = require("../../middleware/e
  *   get:
  *     tags: [Chat]
  *     summary: List messages in a chat
- *     description: Returns newest-first messages with cursor pagination.
+ *     description: Returns newest-first messages with cursor pagination. Cursor must point to a non-deleted message.
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -138,7 +156,7 @@ const { requireInternalKey, requireExportSession } = require("../../middleware/e
  *         schema:
  *           type: string
  *         description: Chat id
- *         example: "chat_001"
+ *         example: "13b18fda-0654-40f8-887e-d340480bffa2"
  *       - in: query
  *         name: limit
  *         required: false
@@ -153,7 +171,7 @@ const { requireInternalKey, requireExportSession } = require("../../middleware/e
  *         required: false
  *         schema:
  *           type: string
- *         description: Message id cursor for fetching older messages
+ *         description: Message id cursor for fetching older messages (must exist and not be deleted)
  *     responses:
  *       200:
  *         description: Messages fetched successfully
@@ -174,7 +192,7 @@ const { requireInternalKey, requireExportSession } = require("../../middleware/e
  *             schema:
  *               $ref: '#/components/schemas/ErrorResponse'
  *       404:
- *         description: Chat not found
+ *         description: Chat not found / invalid cursor
  *         content:
  *           application/json:
  *             schema:
@@ -192,7 +210,7 @@ const { requireInternalKey, requireExportSession } = require("../../middleware/e
  *         schema:
  *           type: string
  *         description: Chat id
- *         example: "chat_001"
+ *         example: "13b18fda-0654-40f8-887e-d340480bffa2"
  *     requestBody:
  *       required: true
  *       content:
@@ -206,7 +224,7 @@ const { requireInternalKey, requireExportSession } = require("../../middleware/e
  *             reply:
  *               value:
  *                 content: "Sounds good!"
- *                 replyToId: "msg_abc123"
+ *                 replyToId: "cmjmx0d360001mt2fbas66l6u"
  *     responses:
  *       201:
  *         description: Message sent successfully
@@ -247,9 +265,23 @@ const { requireInternalKey, requireExportSession } = require("../../middleware/e
  *     tags: [Chat]
  *     summary: Report a chat message
  *     description: Creates a report for a message (one report per reporter per message).
+ * /chat/{chatId}/messages/{messageId}:
+ *   delete:
+ *     tags: [Chat]
+ *     summary: Delete a message (sender or host only)
+ *     description: |
+ *       Soft-deletes a message by setting deletedAt and deletedByMemberId.
+ *       Only the message sender or the event host can delete a message.
  *     security:
  *       - bearerAuth: []
  *     parameters:
+ *       - in: path
+ *         name: chatId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Chat id
+ *         example: "13b18fda-0654-40f8-887e-d340480bffa2"
  *       - in: path
  *         name: messageId
  *         required: true
@@ -391,6 +423,33 @@ const { requireInternalKey, requireExportSession } = require("../../middleware/e
  *         description: Missing/expired export session
  *       500:
  *         description: Server error
+ *         description: Message id
+ *         example: "cmjmx0d360001mt2fbas66l6u"
+ *     responses:
+ *       200:
+ *         description: Message deleted successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/DeleteMessageResponse'
+ *       401:
+ *         description: Unauthorized
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       403:
+ *         description: Forbidden (not sender/host or not an active member)
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       404:
+ *         description: Chat or message not found (or already deleted)
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
  */
 
 // Routes
@@ -399,4 +458,6 @@ router.post("/:chatId/messages", requireAuth, controller.sendMessage);
 router.post("/messages/:messageId/report", requireAuth, controller.reportMessage);
 router.post("/reports/export/session", requireInternalKey, controller.createExportSession);
 router.get("/reports/export", requireExportSession, controller.exportMessageReports);
+router.delete("/:chatId/messages/:messageId", requireAuth, controller.deleteMessage);
+
 module.exports = router;

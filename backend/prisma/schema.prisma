@@ -37,6 +37,18 @@ enum MessageReportStatus {
   REJECTED
 }
 
+enum EventMemberRole {
+  HOST
+  PARTICIPANT
+}
+
+enum EventMemberState {
+  ACTIVE
+  LEFT
+  REMOVED
+}
+
+
 /* -------------------- AUTH & USER -------------------- */
 
 model PendingUser {
@@ -153,7 +165,12 @@ model EventMember {
   eventId  String
   userId   String
   joinedAt DateTime?
-  role     String?
+
+  role  EventMemberRole @default(PARTICIPANT)
+  state EventMemberState @default(ACTIVE)
+
+  leftAt   DateTime?
+  removedAt DateTime?
 
   event Event @relation(fields: [eventId], references: [id])
   user  User  @relation(fields: [userId], references: [id])
