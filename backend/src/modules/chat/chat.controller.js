@@ -1,7 +1,7 @@
 // src/modules/chat/chat.controller.js
 const chatService = require("./chat.service.js");
 
-exports.getMessages = async (req, res, next) => {
+module.exports.getMessages = async (req, res, next) => {
   try {
     const userId = req.user.id;
     const chatId = req.params.chatId;
@@ -13,7 +13,7 @@ exports.getMessages = async (req, res, next) => {
   }
 };
 
-exports.sendMessage = async (req, res, next) => {
+module.exports.sendMessage = async (req, res, next) => {
   try {
     const userId = req.user.id;
     const chatId = req.params.chatId;
@@ -22,5 +22,17 @@ exports.sendMessage = async (req, res, next) => {
     return res.status(201).json(result);
   } catch (err) {
     return next(err);
+  }
+};
+
+module.exports.deleteMessage = async (req, res, next) => {
+  try {
+    const userId = req.user.id;
+    const {chatId, messageId} = req.params;
+
+    const result = await chatService.deleteMessage({userId, chatId, messageId});
+    return res.status(200).json(result);
+  } catch (err) {
+    return next (err);
   }
 };
