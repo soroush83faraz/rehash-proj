@@ -74,13 +74,13 @@ async function requireActiveMember({ userId, eventId }) {
     where: {
       eventId,
       userId,
-      role: { in: ["HOST", "PARTICIPANT"] },
+      state: "ACTIVE",
     },
     select: { id: true, role: true },
   });
 
   if (!member) {
-    throw { status: 403, code: "NOT_CHAT_MEMBER", message: "You are not an active member of this chat." };
+    throw { status: 403, code: "NOT_CHAT_MEMBER", message: "شما عضو این رویداد نیستید" };
   }
   return member;
 }
