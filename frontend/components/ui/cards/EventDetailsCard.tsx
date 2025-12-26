@@ -382,24 +382,22 @@ export default function EventDetailsCard({
               )}
             </div>
           </div>
-
-          {/* ✅ status chip */}
-          {topStatusText && (
-            <div className="mt-2 flex justify-end">
-              <Chip
-                radius="full"
-                className="bg-[#DFF5EA] text-[#2F7021] border border-[#BFE9CF]"
-              >
-                <span className="text-xs font-semibold">{topStatusText}</span>
-              </Chip>
-            </div>
-          )}
         </div>
       </div>
 
       {/* Scrollable content */}
       <div className="flex-1 overflow-y-auto px-4 pb-4 overflow-x-hidden">
         {/* Header card */}
+        {topStatusText && (
+          <div className="mt-2 flex justify-end">
+            <Chip
+              radius="full"
+              className="bg-[#DFF5EA] text-[#2F7021] border border-[#BFE9CF]"
+            >
+              <span className="text-xs font-semibold">{topStatusText}</span>
+            </Chip>
+          </div>
+        )}
         <div className="mt-3 rounded-[28px] bg-[#EAF7F6] p-4 shadow-sm border border-white/60">
           <div className="flex items-start gap-3">
             <div className="shrink-0">
