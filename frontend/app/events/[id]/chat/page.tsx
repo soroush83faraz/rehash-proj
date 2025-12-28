@@ -4,7 +4,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/api";
-
+import { useChatRealtime } from "@/hooks/useChatRealtime";
 import RehashButton from "@/components/ui/buttons/RehashButton";
 import RehashBackButton from "@/components/ui/navigation/RehashBackButton";
 
@@ -150,6 +150,11 @@ function sortAscByTimeThenId(list: ChatMessage[]) {
 function mergeUniqueByIdKeepAsc(older: ChatMessage[], newer: ChatMessage[]) {
   const map = new Map<string, ChatMessage>();
   for (const m of [...older, ...newer]) map.set(m.id, m);
+  return sortAscByTimeThenId(Array.from(map.values()));
+}
+function dedupKeepAsc(list: ChatMessage[]) {
+  const map = new Map<string, ChatMessage>();
+  for (const m of list) map.set(m.id, m);
   return sortAscByTimeThenId(Array.from(map.values()));
 }
 
@@ -332,6 +337,65 @@ export default function EventChatPage() {
 
   const [sendError, setSendError] = useState<string | null>(null);
 
+  async function resyncLatest() {
+    if (!chatId) return;
+    try {
+      const page = await fetchMessagesPage({
+        chatId,
+        limit: PAGE_SIZE,
+        cursor: null,
+      });
+      setMessages(page.messages);
+      setCursor(page.nextCursor);
+
+      requestAnimationFrame(() => {
+        const el = listRef.current;
+        if (!el) return;
+        el.scrollTop = el.scrollHeight;
+        shouldStickToBottomRef.current = true;
+      });
+    } catch (e) {
+      console.error(e);
+    }
+  }
+
+  function handleSocketNewMessage(payload: any) {
+    // طبق داک: payload شامل chatId و message است
+    if (!payload || payload.chatId !== chatId) return;
+    const apiMsg = payload.message as ApiMessage | undefined;
+    if (!apiMsg?.id) return;
+
+    const mapped = mapApiMessage(chatId, apiMsg);
+
+    setMessages((prev) => {
+      // اگر optimistic را با saved replace کرده باشید، ممکن است اینجا دوباره بیاید => dedup
+      if (prev.some((m) => m.id === mapped.id)) return prev;
+      const merged = sortAscByTimeThenId([...prev, mapped]);
+      return merged;
+    });
+
+    // اگر کاربر نزدیک پایین است، به پایین بچسبان
+    requestAnimationFrame(() => {
+      if (!shouldStickToBottomRef.current) return;
+      const el = listRef.current;
+      if (!el) return;
+      el.scrollTop = el.scrollHeight;
+    });
+  }
+
+  function handleSocketDeleted(payload: any) {
+    if (!payload || payload.chatId !== chatId) return;
+    const messageId = payload.messageId as string | undefined;
+    if (!messageId) return;
+
+    // شما در UI حذف را با deleted=true نمایش می‌دهید، پس همین را ست می‌کنیم
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.id === messageId ? { ...m, deleted: true, content: "" } : m
+      )
+    );
+  }
+
   const listRef = useRef<HTMLDivElement | null>(null);
   const shouldStickToBottomRef = useRef(true);
 
@@ -403,6 +467,13 @@ export default function EventChatPage() {
       cancelled = true;
     };
   }, [chatId]);
+
+  useChatRealtime({
+    chatId,
+    onNewMessage: handleSocketNewMessage,
+    onDeleted: handleSocketDeleted,
+    onNeedResync: resyncLatest, // در reconnect
+  });
 
   async function loadOlder() {
     if (!cursor || isLoadingOlder || !chatId) return;
@@ -591,14 +662,16 @@ export default function EventChatPage() {
   }
 
   const rendered = useMemo(() => {
+    const clean = dedupKeepAsc(messages);
+
     const out: Array<
       ChatMessage & { shape: "single" | "first" | "middle" | "last" }
     > = [];
 
-    for (let i = 0; i < messages.length; i++) {
-      const m = messages[i];
-      const prev = messages[i - 1];
-      const next = messages[i + 1];
+    for (let i = 0; i < clean.length; i++) {
+      const m = clean[i];
+      const prev = clean[i - 1];
+      const next = clean[i + 1];
 
       const sameAsPrev =
         prev && prev.memberId === m.memberId && prev.deleted === m.deleted;
@@ -818,10 +891,10 @@ export default function EventChatPage() {
                             ) : null}
 
                             {/* Optional dev hint (uncomment to debug mine detection)
-                            <div className="mt-1 text-[10px] text-zinc-400" dir="ltr">
-                              my={currentMemberId} | msg={m.memberId}
-                            </div>
-                            */}
+                              <div className="mt-1 text-[10px] text-zinc-400" dir="ltr">
+                                my={currentMemberId} | msg={m.memberId}
+                              </div>
+                              */}
                           </div>
                         </div>
                       );
