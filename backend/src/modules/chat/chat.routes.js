@@ -12,6 +12,8 @@ const {
  * tags:
  *   - name: Chat
  *     description: Chat messages (list + send + delete + report + export)
+ *   - name: Realtime
+ *     description: Socket.IO realtime events for chat
  */
 
 /**
@@ -79,6 +81,7 @@ const {
  *           example: "2025-12-26 13:37:18"
  *         deleted:
  *           type: boolean
+ *           description: True if message is deleted (soft delete). Note: deleted messages are NOT returned in list endpoints.
  *           example: false
  *         replyToId:
  *           type: string
@@ -141,6 +144,84 @@ const {
  *             message:
  *               type: string
  *               example: "You are not an active member of this chat."
+ *
+ *     # -----------------------------
+ *     # Realtime (Socket.IO) schemas
+ *     # -----------------------------
+ *
+ *     RealtimeJoinChatRequest:
+ *       type: object
+ *       required: [chatId]
+ *       properties:
+ *         chatId:
+ *           type: string
+ *           description: Chat id to join (server joins Socket.IO room chat:{chatId})
+ *           example: "513a87d9-6749-4466-b877-162cc5ea7278"
+ *
+ *     RealtimeAck:
+ *       type: object
+ *       properties:
+ *         ok:
+ *           type: boolean
+ *           example: true
+ *         error:
+ *           type: string
+ *           nullable: true
+ *           example: null
+ *
+ *     RealtimeNewMessageEvent:
+ *       type: object
+ *       properties:
+ *         chatId:
+ *           type: string
+ *           example: "513a87d9-6749-4466-b877-162cc5ea7278"
+ *         message:
+ *           $ref: '#/components/schemas/ChatMessage'
+ *
+ *     RealtimeMessageDeletedEvent:
+ *       type: object
+ *       properties:
+ *         chatId:
+ *           type: string
+ *           example: "513a87d9-6749-4466-b877-162cc5ea7278"
+ *         messageId:
+ *           type: string
+ *           example: "cmjmx1qos0003mt2fir0xmj5x"
+ */
+
+/**
+ * @openapi
+ * # -------------------------------------------
+ * # Realtime (Socket.IO) – Chat subscription
+ * # -------------------------------------------
+ *
+ * # Base URL:
+ * #   Socket.IO server runs on the same backend origin/port as REST:
+ * #     http://localhost:3004
+ * #   Default path:
+ * #     /socket.io
+ *
+ * # Authentication:
+ * #   Socket.IO connections MUST be authenticated using the same Access Token as REST.
+ * #   The server accepts token either via:
+ * #   - handshake auth payload: socket.handshake.auth.token
+ * #   - OR Authorization header: "Bearer <token>" (useful for non-browser clients)
+ *
+ * # Room model:
+ * #   Each chat has one Socket.IO room:
+ * #     room name = "chat:{chatId}"
+ * #
+ * # Client emits:
+ * #   - "chat:join"   (payload: RealtimeJoinChatRequest, ack: RealtimeAck)
+ * #   - "chat:leave"  (payload: RealtimeJoinChatRequest, ack: RealtimeAck)
+ * #
+ * # Server broadcasts to room members:
+ * #   - "chat:new_message"      (payload: RealtimeNewMessageEvent)
+ * #   - "chat:message_deleted"  (payload: RealtimeMessageDeletedEvent)
+ * #
+ * # Important (Option 1 / Hybrid):
+ * #   Messages are created/deleted via REST.
+ * #   After REST writes to DB, server broadcasts realtime events to the room.
  */
 
 /**
@@ -202,7 +283,7 @@ const {
  *   post:
  *     tags: [Chat]
  *     summary: Send a message to a chat
- *     description: Creates a new message. If replyToId is provided, message becomes a reply.
+ *     description: Creates a new message. If replyToId is provided, message becomes a reply. After creation, server broadcasts Socket.IO event "chat:new_message" to room "chat:{chatId}".
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -257,7 +338,7 @@ const {
  *   delete:
  *     tags: [Chat]
  *     summary: Delete a message (sender or host only)
- *     description: Soft-deletes a message by setting deletedAt and deletedByMemberId.
+ *     description: Soft-deletes a message by setting deletedAt and deletedByMemberId. After deletion, server broadcasts Socket.IO event "chat:message_deleted" to room "chat:{chatId}".
  *     security:
  *       - bearerAuth: []
  *     parameters:

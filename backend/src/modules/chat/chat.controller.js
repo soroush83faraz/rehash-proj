@@ -1,6 +1,10 @@
 // src/modules/chat/chat.controller.js
 const chatService = require("./chat.service.js");
 const { setExportSessionCookie } = require("../../middleware/exportSession.middleware");
+const {
+  emitNewMessage,
+  emitMessageDeleted,
+} = require("../../realtime/chat.publisher");
 
 module.exports.getMessages = async (req, res, next) => {
   try {
@@ -20,7 +24,9 @@ module.exports.sendMessage = async (req, res, next) => {
     const chatId = req.params.chatId;
 
     const result = await chatService.sendMessage({ userId, chatId, body: req.body });
-    return res.status(201).json(result);
+
+    emitNewMessage(chatId, result.message);
+    res.status(201).json(result);
   } catch (err) {
     return next(err);
   }
@@ -73,7 +79,9 @@ module.exports.deleteMessage = async (req, res, next) => {
     const {chatId, messageId} = req.params;
 
     const result = await chatService.deleteMessage({userId, chatId, messageId});
-    return res.status(200).json(result);
+
+    emitMessageDeleted(req.params.chatId, req.params.messageId);
+    return res.status(200).json(result.message);
   } catch (err) {
     return next (err);
   }

@@ -448,3 +448,9 @@ module.exports.deleteMessage = async ({userId, chatId, messageId}) => {
 
   return {message: "پیام با موفقیت حذف شد"}
 }
+
+module.exports.assertCanJoinChat = async ({ userId, chatId }) => {
+  const chat = await requireChat(chatId);
+  await requireActiveMember({ userId, eventId: chat.eventId });
+  return true;
+};
