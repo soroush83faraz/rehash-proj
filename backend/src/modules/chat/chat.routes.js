@@ -1,4 +1,5 @@
 // src/modules/chat/chat.routes.js
+
 const router = require("express").Router();
 const { requireAuth } = require("../../middleware/auth.middleware.js");
 const controller = require("./chat.controller.js");
@@ -12,12 +13,7 @@ const {
  * tags:
  *   - name: Chat
  *     description: Chat messages (list + send + delete + report + export)
- *   - name: Realtime
- *     description: Socket.IO realtime events for chat
- */
-
-/**
- * @openapi
+ *
  * components:
  *   securitySchemes:
  *     bearerAuth:
@@ -29,6 +25,10 @@ const {
  *     ChatSender:
  *       type: object
  *       properties:
+ *         profileId:
+ *           type: string
+ *           nullable: true
+ *           example: "cma_profile_123"
  *         nickname:
  *           type: string
  *           nullable: true
@@ -70,6 +70,10 @@ const {
  *         memberId:
  *           type: string
  *           example: "45d813cc-3a88-4834-9ad3-3a9d782448c2"
+ *         isMine:
+ *           type: boolean
+ *           description: True if this message was sent by the authenticated user
+ *           example: true
  *         content:
  *           type: string
  *           nullable: true
@@ -79,10 +83,6 @@ const {
  *           type: string
  *           description: "YYYY-MM-DD HH:mm:ss"
  *           example: "2025-12-26 13:37:18"
- *         deleted:
- *           type: boolean
- *           description: True if message is deleted (soft delete). Note: deleted messages are NOT returned in list endpoints.
- *           example: false
  *         replyToId:
  *           type: string
  *           nullable: true
@@ -112,7 +112,7 @@ const {
  *       properties:
  *         content:
  *           type: string
- *           example: "Hello everyone!"
+ *           example: "سلام خوبی؟"
  *         replyToId:
  *           type: string
  *           nullable: true
@@ -132,6 +132,54 @@ const {
  *           type: string
  *           example: "پیام با موفقیت حذف شد"
  *
+ *     ReportMessageRequest:
+ *       type: object
+ *       required: [reason]
+ *       properties:
+ *         reason:
+ *           type: string
+ *           enum: [SPAM, ABUSE, HARASSMENT, HATE, SCAM, OTHER]
+ *           example: ABUSE
+ *         details:
+ *           type: string
+ *           nullable: true
+ *           maxLength: 500
+ *           example: "User is sending abusive messages."
+ *
+ *     ReportMessageResponse:
+ *       type: object
+ *       properties:
+ *         report:
+ *           type: object
+ *           properties:
+ *             id:
+ *               type: string
+ *             messageId:
+ *               type: string
+ *             reporterMemberId:
+ *               type: string
+ *             reason:
+ *               type: string
+ *             details:
+ *               type: string
+ *               nullable: true
+ *             status:
+ *               type: string
+ *               enum: [OPEN, REVIEWED, RESOLVED, REJECTED]
+ *             createdAt:
+ *               type: string
+ *               description: "YYYY-MM-DD HH:mm:ss"
+ *
+ *     ExportSessionResponse:
+ *       type: object
+ *       properties:
+ *         ok:
+ *           type: boolean
+ *           example: true
+ *         expiresAt:
+ *           type: string
+ *           example: "2025-12-26T12:34:56.000Z"
+ *
  *     ErrorResponse:
  *       type: object
  *       properties:
@@ -144,84 +192,6 @@ const {
  *             message:
  *               type: string
  *               example: "You are not an active member of this chat."
- *
- *     # -----------------------------
- *     # Realtime (Socket.IO) schemas
- *     # -----------------------------
- *
- *     RealtimeJoinChatRequest:
- *       type: object
- *       required: [chatId]
- *       properties:
- *         chatId:
- *           type: string
- *           description: Chat id to join (server joins Socket.IO room chat:{chatId})
- *           example: "513a87d9-6749-4466-b877-162cc5ea7278"
- *
- *     RealtimeAck:
- *       type: object
- *       properties:
- *         ok:
- *           type: boolean
- *           example: true
- *         error:
- *           type: string
- *           nullable: true
- *           example: null
- *
- *     RealtimeNewMessageEvent:
- *       type: object
- *       properties:
- *         chatId:
- *           type: string
- *           example: "513a87d9-6749-4466-b877-162cc5ea7278"
- *         message:
- *           $ref: '#/components/schemas/ChatMessage'
- *
- *     RealtimeMessageDeletedEvent:
- *       type: object
- *       properties:
- *         chatId:
- *           type: string
- *           example: "513a87d9-6749-4466-b877-162cc5ea7278"
- *         messageId:
- *           type: string
- *           example: "cmjmx1qos0003mt2fir0xmj5x"
- */
-
-/**
- * @openapi
- * # -------------------------------------------
- * # Realtime (Socket.IO) – Chat subscription
- * # -------------------------------------------
- *
- * # Base URL:
- * #   Socket.IO server runs on the same backend origin/port as REST:
- * #     http://localhost:3004
- * #   Default path:
- * #     /socket.io
- *
- * # Authentication:
- * #   Socket.IO connections MUST be authenticated using the same Access Token as REST.
- * #   The server accepts token either via:
- * #   - handshake auth payload: socket.handshake.auth.token
- * #   - OR Authorization header: "Bearer <token>" (useful for non-browser clients)
- *
- * # Room model:
- * #   Each chat has one Socket.IO room:
- * #     room name = "chat:{chatId}"
- * #
- * # Client emits:
- * #   - "chat:join"   (payload: RealtimeJoinChatRequest, ack: RealtimeAck)
- * #   - "chat:leave"  (payload: RealtimeJoinChatRequest, ack: RealtimeAck)
- * #
- * # Server broadcasts to room members:
- * #   - "chat:new_message"      (payload: RealtimeNewMessageEvent)
- * #   - "chat:message_deleted"  (payload: RealtimeMessageDeletedEvent)
- * #
- * # Important (Option 1 / Hybrid):
- * #   Messages are created/deleted via REST.
- * #   After REST writes to DB, server broadcasts realtime events to the room.
  */
 
 /**
@@ -230,7 +200,7 @@ const {
  *   get:
  *     tags: [Chat]
  *     summary: List messages in a chat
- *     description: Returns newest-first messages with cursor pagination. Cursor must point to a non-deleted message.
+ *     description: "Returns newest-first messages with cursor pagination. Cursor must point to an existing non-deleted message."
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -263,27 +233,25 @@ const {
  *             schema:
  *               $ref: '#/components/schemas/GetChatMessagesResponse'
  *       401:
- *         description: Unauthorized (missing/invalid token)
+ *         description: Unauthorized
  *         content:
  *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/ErrorResponse'
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
  *       403:
- *         description: Forbidden (not an active member of the chat)
+ *         description: Forbidden (not an active member)
  *         content:
  *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/ErrorResponse'
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
  *       404:
  *         description: Chat not found or invalid cursor
  *         content:
  *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/ErrorResponse'
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+ *
  *   post:
  *     tags: [Chat]
  *     summary: Send a message to a chat
- *     description: Creates a new message. If replyToId is provided, message becomes a reply. After creation, server broadcasts Socket.IO event "chat:new_message" to room "chat:{chatId}".
+ *     description: "Creates a new message. Content-Type must be application/json. If replyToId is provided, it must belong to the same chat."
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -299,6 +267,14 @@ const {
  *         application/json:
  *           schema:
  *             $ref: '#/components/schemas/SendChatMessageRequest'
+ *           examples:
+ *             normal:
+ *               value:
+ *                 content: "سلام خوبی؟"
+ *             reply:
+ *               value:
+ *                 content: "اوکی"
+ *                 replyToId: "cmjmx0d360001mt2fbas66l6u"
  *     responses:
  *       201:
  *         description: Message sent successfully
@@ -310,26 +286,22 @@ const {
  *         description: Bad request (empty content, invalid replyToId, etc.)
  *         content:
  *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/ErrorResponse'
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
  *       401:
  *         description: Unauthorized
  *         content:
  *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/ErrorResponse'
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
  *       403:
  *         description: Forbidden (not an active member)
  *         content:
  *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/ErrorResponse'
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
  *       404:
  *         description: Chat not found
  *         content:
  *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/ErrorResponse'
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
  */
 
 /**
@@ -338,7 +310,7 @@ const {
  *   delete:
  *     tags: [Chat]
  *     summary: Delete a message (sender or host only)
- *     description: Soft-deletes a message by setting deletedAt and deletedByMemberId. After deletion, server broadcasts Socket.IO event "chat:message_deleted" to room "chat:{chatId}".
+ *     description: "Soft-deletes a message by setting deletedAt and deletedByMemberId. Only the message sender or the event host can delete."
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -347,36 +319,34 @@ const {
  *         required: true
  *         schema:
  *           type: string
+ *         description: Chat id
  *       - in: path
  *         name: messageId
  *         required: true
  *         schema:
  *           type: string
+ *         description: Message id
  *     responses:
  *       200:
  *         description: Message deleted successfully
  *         content:
  *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/DeleteMessageResponse'
+ *             schema: { $ref: '#/components/schemas/DeleteMessageResponse' }
  *       401:
  *         description: Unauthorized
  *         content:
  *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/ErrorResponse'
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
  *       403:
  *         description: Forbidden (not sender/host or not active member)
  *         content:
  *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/ErrorResponse'
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
  *       404:
  *         description: Chat or message not found (or already deleted)
  *         content:
  *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/ErrorResponse'
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
  */
 
 /**
@@ -385,7 +355,7 @@ const {
  *   post:
  *     tags: [Chat]
  *     summary: Report a chat message
- *     description: Creates a report for a message (one report per reporter per message).
+ *     description: "Creates a report for a message. Only active members of the message's event can report. You cannot report your own message. One report per reporter per message."
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -400,56 +370,39 @@ const {
  *       content:
  *         application/json:
  *           schema:
- *             type: object
- *             required: [reason]
- *             properties:
- *               reason:
- *                 type: string
- *                 enum: [SPAM, ABUSE, HARASSMENT, HATE, SCAM, OTHER]
- *                 example: ABUSE
- *               details:
- *                 type: string
- *                 nullable: true
- *                 maxLength: 500
- *                 example: "User is sending abusive messages."
+ *             $ref: '#/components/schemas/ReportMessageRequest'
  *     responses:
  *       201:
  *         description: Report created
  *         content:
  *           application/json:
  *             schema:
- *               type: object
- *               properties:
- *                 report:
- *                   type: object
- *                   properties:
- *                     id:
- *                       type: string
- *                     messageId:
- *                       type: string
- *                     reporterMemberId:
- *                       type: string
- *                     reason:
- *                       type: string
- *                     details:
- *                       type: string
- *                       nullable: true
- *                     status:
- *                       type: string
- *                       enum: [OPEN, REVIEWED, RESOLVED, REJECTED]
- *                     createdAt:
- *                       type: string
- *                       description: "YYYY-MM-DD HH:mm:ss"
+ *               $ref: '#/components/schemas/ReportMessageResponse'
  *       400:
  *         description: Bad request (invalid reason, reporting own message, etc.)
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
  *       401:
  *         description: Unauthorized
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
  *       403:
  *         description: Forbidden (not an active member of the event)
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
  *       404:
  *         description: Message not found
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
  *       409:
  *         description: Already reported
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
  */
 
 /**
@@ -458,7 +411,7 @@ const {
  *   post:
  *     tags: [Chat]
  *     summary: Create export session (sets httpOnly cookie)
- *     description: Internal-only. Requires x-internal-key header. Sets an export session cookie used for downloading XLSX.
+ *     description: "Internal-only. Requires x-internal-key header. Sets an export-session cookie used for downloading XLSX without exposing key in URL."
  *     parameters:
  *       - in: header
  *         name: x-internal-key
@@ -472,14 +425,7 @@ const {
  *         content:
  *           application/json:
  *             schema:
- *               type: object
- *               properties:
- *                 ok:
- *                   type: boolean
- *                   example: true
- *                 expiresAt:
- *                   type: string
- *                   example: "2025-12-26T12:34:56.000Z"
+ *               $ref: '#/components/schemas/ExportSessionResponse'
  *       403:
  *         description: Forbidden
  *       500:
@@ -492,7 +438,7 @@ const {
  *   get:
  *     tags: [Chat]
  *     summary: Export message reports (xlsx)
- *     description: Downloads XLSX. Requires export session cookie (created via /chat/reports/export/session).
+ *     description: "Downloads XLSX. Requires export-session cookie created via /chat/reports/export/session."
  *     parameters:
  *       - in: query
  *         name: status

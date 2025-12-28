@@ -87,42 +87,40 @@ async function requireActiveMember({ userId, eventId }) {
 }
 
 // DTO: sender only shows nickname (and avatar if needed)
-function toMessageDTO(m) {
+function toMessageDTO(m, currentUserId) {
   const senderProfile = m.member?.user?.profile;
 
   return {
     id: m.id,
-    // chatId: m.chatId,
     memberId: m.memberId,
-
     content: m.content,
     createdAt: formatDateTime(m.createdAt),
 
-    // so frontend can know this is a reply even if preview isn't expanded
+    isMine: m.member?.userId === currentUserId, // ✅ best
+
     replyToId: m.replyToId ?? null,
 
     sender: {
+      profileId: senderProfile?.id ?? null,
       nickname: senderProfile?.nickname ?? null,
       avatarUrl: senderProfile?.avatarUrl ?? null,
     },
 
-    // Reply preview (minimal)
     replyTo: m.replyTo
       ? {
           id: m.replyTo.id,
           deleted: Boolean(m.replyTo.deletedAt),
-
-          ...(m.replyTo.deletedAt ? 
-            {} :
-            {
-              content: makeSnippet(m.replyTo.content),
-              nickname: m.replyTo?.member?.user?.profile?.nickname ?? null,
-            }
-          )
+          ...(m.replyTo.deletedAt
+            ? {}
+            : {
+                content: makeSnippet(m.replyTo.content),
+                nickname: m.replyTo?.member?.user?.profile?.nickname ?? null,
+              }),
         }
       : null,
   };
 }
+
 
 async function requireMessages(chatId, cursor, limit) {
   const messages = await prisma.message.findMany({
@@ -133,6 +131,7 @@ async function requireMessages(chatId, cursor, limit) {
     include: {
       member: {
         select: {
+          userId: true,
           user: { select: { profile: true } }, // for sender nickname/avatar
         },
       },
@@ -191,7 +190,7 @@ exports.getMessages = async ({ userId, chatId, query }) => {
   const nextCursor = hasMore ? slice[slice.length - 1].id : null;
 
   return {
-    messages: slice.map(toMessageDTO),
+    messages: slice.map(m => toMessageDTO(m, userId)),
     nextCursor,
   };
 };
@@ -245,7 +244,7 @@ module.exports.sendMessage = async ({ userId, chatId, body }) => {
     },
   });
 
-  return { message: toMessageDTO(created) };
+  return { message: toMessageDTO(created, userId) };
 };
 
 /**

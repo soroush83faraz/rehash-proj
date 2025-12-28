@@ -32,7 +32,7 @@ module.exports.sendMessage = async (req, res, next) => {
   }
 };
 
-exports.reportMessage = async (req, res, next) => {
+module.exports.reportMessage = async (req, res, next) => {
   try {
     const userId = req.user.id;
     const messageId = req.params.messageId;
@@ -44,7 +44,7 @@ exports.reportMessage = async (req, res, next) => {
   }
 };
 
-exports.createExportSession = async (req, res, next) => {
+module.exports.createExportSession = async (req, res, next) => {
   try {
     const { expiresAt } = setExportSessionCookie(res);
     return res.status(200).json({ ok: true, expiresAt });
@@ -53,7 +53,7 @@ exports.createExportSession = async (req, res, next) => {
   }
 };
 
-exports.exportMessageReports = async (req, res, next) => {
+module.exports.exportMessageReports = async (req, res, next) => {
   try {
     const { status, reason, from, to } = req.query;
 
@@ -73,6 +73,7 @@ exports.exportMessageReports = async (req, res, next) => {
     return next(err);
   }
 };
+
 module.exports.deleteMessage = async (req, res, next) => {
   try {
     const userId = req.user.id;
