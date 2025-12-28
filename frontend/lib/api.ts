@@ -2,7 +2,7 @@
 
 import { useAuthStore } from "@/store/auth";
 
-const API_BASE_URL = process.env.API_BASE_URL || "http://localhost:3004";
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:3004";
 
 async function refreshToken() {
   const res = await fetch(`${API_BASE_URL}/auth/refresh`, {
