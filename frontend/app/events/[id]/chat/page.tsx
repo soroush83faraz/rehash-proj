@@ -2,30 +2,14 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/api";
 import { useChatRealtime } from "@/hooks/useChatRealtime";
 import RehashButton from "@/components/ui/buttons/RehashButton";
 import RehashBackButton from "@/components/ui/navigation/RehashBackButton";
 
-/**
- * IMPORTANT FIX #1:
- * Your MessageBubble file you showed is at:
- *   app/components/chat/MessageBubble.tsx
- *
- * But you were importing:
- *   "@/components/ui/chat/MessageBubble"
- *
- * That means you were likely rendering a different (older) component,
- * which is why bubbles weren't green and alignment didn't match.
- *
- * ✅ Import the exact file you edited:
- * If you placed it under src/components/chat/MessageBubble.tsx, keep it as:
- *   "@/components/chat/MessageBubble"
- *
- * If your file is truly under app/components/chat/MessageBubble.tsx,
- * move it to src/components/chat/MessageBubble.tsx (recommended), then use the import below.
- */
+// ✅ make sure this is the SAME MessageBubble you edited (green + alignment rules)
 import { MessageBubble } from "@/components/ui/chat/MessageBubble";
 
 /**
@@ -36,7 +20,7 @@ import { MessageBubble } from "@/components/ui/chat/MessageBubble";
  * - POST   /chat/messages/{messageId}/report
  *
  * Pagination:
- * Assumes support for: GET /chat/{chatId}/messages?limit=30&cursor=<nextCursor>
+ * GET /chat/{chatId}/messages?limit=30&cursor=<nextCursor>
  */
 
 type EventDetailsApiMinimal = {
@@ -44,14 +28,24 @@ type EventDetailsApiMinimal = {
   chatId: string;
 };
 
+type ApiSender = {
+  profileId: string;
+  nickname: string;
+  avatarUrl: string | null;
+};
+
 type ApiMessage = {
   id: string;
   memberId: string;
+  isMine: boolean;
   content: string;
-  createdAt: string; // "2025-12-26 13:37:18"
-  deleted: boolean;
+  createdAt: string; // "YYYY-MM-DD HH:mm:ss"
   replyToId: string | null;
-  sender: { nickname: string; avatarUrl: string | null };
+  deleted: boolean;
+
+  // NOTE: backend returns this, but be defensive in case of older rows
+  sender?: ApiSender;
+
   replyTo: null | {
     id: string;
     deleted: boolean;
@@ -69,18 +63,25 @@ type ApiPostMessageResponse = {
   message: ApiMessage;
 };
 
+type ChatSender = {
+  profileId: string;
+  nickname: string;
+  avatarUrl: string | null;
+};
+
 type ChatMessage = {
   id: string;
   chatId: string;
 
   memberId: string;
-  nickname: string;
-  avatarUrl: string | null;
-
-  createdAtMs: number;
+  isMine: boolean;
 
   content: string;
   deleted: boolean;
+
+  createdAt: string; // backend string
+  createdAtMs: number; // deterministic parse
+  optimisticCreatedAtMs?: number; // for optimistic only
 
   replyToId: string | null;
   replyTo: null | {
@@ -89,6 +90,8 @@ type ChatMessage = {
     content: string;
     nickname: string;
   };
+
+  sender: ChatSender;
 
   status?: "sending" | "sent" | "failed"; // local UI only
 };
@@ -108,40 +111,58 @@ type ReplyTarget = {
 const PAGE_SIZE = 30;
 const TOP_LOAD_THRESHOLD_PX = 120;
 
+// dropdown sizing
+const MENU_HEIGHT_PX = 120;
+const MENU_MARGIN_PX = 8;
+
+// avatar sizing/spacing
+const AVATAR_SIZE = 32; // px
+const AVATAR_GUTTER = 10; // px outside bubble
+const SIDE_PADDING = AVATAR_SIZE + AVATAR_GUTTER + 8;
+
+const FALLBACK_AVATAR = "https://i.ibb.co/pSJGX2H/person.png";
+
 function makeId(prefix = "m") {
   return `${prefix}_${Math.random().toString(16).slice(2)}_${Date.now()}`;
 }
 
-function parseBackendDateToMs(s: string): number {
-  const isoish = s.includes("T") ? s : s.replace(" ", "T");
-  const t = Date.parse(isoish);
-  return Number.isFinite(t) ? t : Date.now();
+/**
+ * Deterministic parsing for "YYYY-MM-DD HH:mm:ss"
+ * Treat backend time as UTC (no timezone in string) to avoid browser drift.
+ * If your backend is NOT UTC, adjust accordingly.
+ */
+function parseBackendDateToUtcMs(s: string): number {
+  const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})$/.exec(
+    (s || "").trim()
+  );
+  if (!m) return NaN;
+
+  const year = Number(m[1]);
+  const month = Number(m[2]) - 1;
+  const day = Number(m[3]);
+  const hour = Number(m[4]);
+  const minute = Number(m[5]);
+  const second = Number(m[6]);
+
+  const ms = Date.UTC(year, month, day, hour, minute, second);
+  return Number.isFinite(ms) ? ms : NaN;
 }
 
-function formatTimeFa(ms: number) {
+function formatTimeFaFromMs(ms: number) {
   const d = new Date(ms);
   return d.toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit" });
 }
 
-function mapApiMessage(chatId: string, m: ApiMessage): ChatMessage {
-  return {
-    id: m.id,
-    chatId,
-    memberId: m.memberId,
-    nickname: m.sender?.nickname ?? "کاربر",
-    avatarUrl: m.sender?.avatarUrl ?? null,
-    createdAtMs: parseBackendDateToMs(m.createdAt),
-    content: m.content,
-    deleted: m.deleted,
-    replyToId: m.replyToId,
-    replyTo: m.replyTo ?? null,
-    status: "sent",
-  };
-}
-
 function sortAscByTimeThenId(list: ChatMessage[]) {
   return [...list].sort((a, b) => {
-    const dt = a.createdAtMs - b.createdAtMs;
+    const aMs = Number.isFinite(a.createdAtMs)
+      ? a.createdAtMs
+      : a.optimisticCreatedAtMs ?? 0;
+    const bMs = Number.isFinite(b.createdAtMs)
+      ? b.createdAtMs
+      : b.optimisticCreatedAtMs ?? 0;
+
+    const dt = aMs - bMs;
     if (dt !== 0) return dt;
     return a.id.localeCompare(b.id);
   });
@@ -152,14 +173,44 @@ function mergeUniqueByIdKeepAsc(older: ChatMessage[], newer: ChatMessage[]) {
   for (const m of [...older, ...newer]) map.set(m.id, m);
   return sortAscByTimeThenId(Array.from(map.values()));
 }
+
 function dedupKeepAsc(list: ChatMessage[]) {
   const map = new Map<string, ChatMessage>();
   for (const m of list) map.set(m.id, m);
   return sortAscByTimeThenId(Array.from(map.values()));
 }
 
-function safeTrim(s: unknown) {
-  return typeof s === "string" ? s.trim() : "";
+function normalizeSender(sender?: ApiSender): ChatSender {
+  // ✅ NEVER return undefined; prevents your runtime crash
+  return {
+    profileId: sender?.profileId ?? "",
+    nickname: sender?.nickname ?? "کاربر",
+    avatarUrl: sender?.avatarUrl ?? null,
+  };
+}
+
+function mapApiMessage(chatId: string, m: ApiMessage): ChatMessage {
+  const ms = parseBackendDateToUtcMs(m.createdAt);
+  return {
+    id: m.id,
+    chatId,
+
+    memberId: m.memberId,
+    isMine: Boolean(m.isMine),
+
+    content: m.content,
+    deleted: m.deleted,
+
+    createdAt: m.createdAt,
+    createdAtMs: Number.isFinite(ms) ? ms : Date.now(),
+
+    replyToId: m.replyToId,
+    replyTo: m.replyTo ?? null,
+
+    sender: normalizeSender(m.sender),
+
+    status: "sent",
+  };
 }
 
 /** ---------------------------
@@ -198,15 +249,11 @@ async function fetchMessagesPage(args: {
 
   const data = (await res.json()) as ApiListMessagesResponse;
 
-  // Normalize order to oldest -> newest
   const normalized = sortAscByTimeThenId(
     (data.messages ?? []).map((m) => mapApiMessage(chatId, m))
   );
 
-  return {
-    messages: normalized,
-    nextCursor: data.nextCursor ?? null,
-  };
+  return { messages: normalized, nextCursor: data.nextCursor ?? null };
 }
 
 async function sendMessageToServer(args: {
@@ -216,7 +263,7 @@ async function sendMessageToServer(args: {
 }): Promise<ChatMessage> {
   const { chatId, content, replyToId } = args;
 
-  const body: any = { content };
+  const body: any = { content, isMine: true };
   if (replyToId) body.replyToId = replyToId;
 
   const res = await apiFetch(`/chat/${chatId}/messages`, {
@@ -232,7 +279,7 @@ async function sendMessageToServer(args: {
   }
 
   const data = (await res.json()) as ApiPostMessageResponse;
-  return mapApiMessage(chatId, data.message);
+  return { ...mapApiMessage(chatId, data.message), isMine: true };
 }
 
 async function deleteMessageOnServer(args: {
@@ -280,23 +327,6 @@ async function reportMessageOnServer(args: {
   }
 }
 
-function getCurrentMemberIdFallback() {
-  /**
-   * IMPORTANT FIX #2:
-   * If currentMemberId doesn't match backend memberId, messages won't be "mine",
-   * so they'll appear left + white and "حذف" won't show.
-   *
-   * For dev: set it once:
-   * localStorage.setItem("memberId", "<your backend memberId>") then refresh.
-   */
-  try {
-    const v = localStorage.getItem("memberId");
-    if (v && v.trim()) return v.trim();
-  } catch {}
-  // fallback (replace once auth wired)
-  return "45d813cc-3a88-4834-9ad3-3a9d782448c2";
-}
-
 /** ---------------------------
  * Page
  * -------------------------- */
@@ -305,14 +335,10 @@ export default function EventChatPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
 
+  const myMessageIdsRef = useRef<Set<string>>(new Set());
+
   const eventId = String(params?.id ?? "");
-
-  const [currentMemberId, setCurrentMemberId] = useState<string>("");
-  const currentNickname = useMemo(() => "شما", []);
-
-  useEffect(() => {
-    setCurrentMemberId(getCurrentMemberIdFallback());
-  }, []);
+  const [currentMemberId] = useState<string>(""); // kept only for potential future use
 
   const [chatId, setChatId] = useState<string>("");
   const [eventLoading, setEventLoading] = useState(true);
@@ -327,8 +353,8 @@ export default function EventChatPage() {
   const [cursor, setCursor] = useState<string | null>(null);
 
   const [replyTo, setReplyTo] = useState<ReplyTarget | null>(null);
-
   const [menuForId, setMenuForId] = useState<string | null>(null);
+  const [menuOpenUpForId, setMenuOpenUpForId] = useState<string | null>(null);
 
   const [reportOpenFor, setReportOpenFor] = useState<string | null>(null);
   const [reportReason, setReportReason] = useState("");
@@ -336,6 +362,9 @@ export default function EventChatPage() {
   const [isReporting, setIsReporting] = useState(false);
 
   const [sendError, setSendError] = useState<string | null>(null);
+
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const shouldStickToBottomRef = useRef(true);
 
   async function resyncLatest() {
     if (!chatId) return;
@@ -360,21 +389,40 @@ export default function EventChatPage() {
   }
 
   function handleSocketNewMessage(payload: any) {
-    // طبق داک: payload شامل chatId و message است
     if (!payload || payload.chatId !== chatId) return;
+
     const apiMsg = payload.message as ApiMessage | undefined;
     if (!apiMsg?.id) return;
 
-    const mapped = mapApiMessage(chatId, apiMsg);
+    const mapped0 = mapApiMessage(chatId, apiMsg);
+
+    const mapped: ChatMessage = myMessageIdsRef.current.has(mapped0.id)
+      ? { ...mapped0, isMine: true }
+      : mapped0;
 
     setMessages((prev) => {
-      // اگر optimistic را با saved replace کرده باشید، ممکن است اینجا دوباره بیاید => dedup
-      if (prev.some((m) => m.id === mapped.id)) return prev;
-      const merged = sortAscByTimeThenId([...prev, mapped]);
-      return merged;
+      const existing = prev.find((m) => m.id === mapped.id);
+
+      if (existing) {
+        return sortAscByTimeThenId(
+          prev.map((m) =>
+            m.id === mapped.id
+              ? {
+                  ...existing,
+                  ...mapped,
+                  sender: normalizeSender(mapped.sender), // ✅ keep safe
+                  isMine: existing.isMine || mapped.isMine,
+                  status:
+                    existing.status === "sending" ? "sent" : existing.status,
+                }
+              : m
+          )
+        );
+      }
+
+      return sortAscByTimeThenId([...prev, mapped]);
     });
 
-    // اگر کاربر نزدیک پایین است، به پایین بچسبان
     requestAnimationFrame(() => {
       if (!shouldStickToBottomRef.current) return;
       const el = listRef.current;
@@ -388,16 +436,12 @@ export default function EventChatPage() {
     const messageId = payload.messageId as string | undefined;
     if (!messageId) return;
 
-    // شما در UI حذف را با deleted=true نمایش می‌دهید، پس همین را ست می‌کنیم
     setMessages((prev) =>
       prev.map((m) =>
         m.id === messageId ? { ...m, deleted: true, content: "" } : m
       )
     );
   }
-
-  const listRef = useRef<HTMLDivElement | null>(null);
-  const shouldStickToBottomRef = useRef(true);
 
   // Fetch event -> chatId
   useEffect(() => {
@@ -446,7 +490,7 @@ export default function EventChatPage() {
 
         if (cancelled) return;
 
-        setMessages(page.messages); // normalized oldest->newest
+        setMessages(page.messages);
         setCursor(page.nextCursor);
 
         requestAnimationFrame(() => {
@@ -472,7 +516,7 @@ export default function EventChatPage() {
     chatId,
     onNewMessage: handleSocketNewMessage,
     onDeleted: handleSocketDeleted,
-    onNeedResync: resyncLatest, // در reconnect
+    onNeedResync: resyncLatest,
   });
 
   async function loadOlder() {
@@ -519,6 +563,33 @@ export default function EventChatPage() {
     }
   }
 
+  function toggleMenu(e: React.MouseEvent, messageId: string) {
+    e.stopPropagation();
+
+    const next = menuForId === messageId ? null : messageId;
+    setMenuForId(next);
+
+    if (!next) {
+      setMenuOpenUpForId(null);
+      return;
+    }
+
+    const btn = e.currentTarget as HTMLElement;
+    const list = listRef.current;
+    if (!list) {
+      setMenuOpenUpForId(messageId);
+      return;
+    }
+
+    const btnRect = btn.getBoundingClientRect();
+    const listRect = list.getBoundingClientRect();
+
+    const spaceBelow = listRect.bottom - btnRect.bottom;
+    const shouldOpenUp = spaceBelow < MENU_HEIGHT_PX + MENU_MARGIN_PX;
+
+    setMenuOpenUpForId(shouldOpenUp ? messageId : null);
+  }
+
   async function sendMessage() {
     const content = draft.trim();
     if (!content || isSending || !chatId) return;
@@ -528,16 +599,21 @@ export default function EventChatPage() {
     setSendError(null);
 
     const optimisticId = makeId("optim");
+    const nowMs = Date.now();
 
     const optimistic: ChatMessage = {
       id: optimisticId,
       chatId,
       memberId: currentMemberId,
-      nickname: currentNickname,
-      avatarUrl: null,
-      createdAtMs: Date.now(),
+      isMine: true,
+
       content,
       deleted: false,
+
+      createdAt: "",
+      createdAtMs: NaN,
+      optimisticCreatedAtMs: nowMs,
+
       replyToId: replyTo?.id ?? null,
       replyTo: replyTo
         ? {
@@ -547,11 +623,14 @@ export default function EventChatPage() {
             nickname: replyTo.nickname,
           }
         : null,
+
+      // ✅ keep sender ALWAYS defined (prevents crash)
+      sender: { profileId: "", nickname: "شما", avatarUrl: null },
+
       status: "sending",
     };
 
     setReplyTo(null);
-
     setMessages((prev) => sortAscByTimeThenId([...prev, optimistic]));
 
     requestAnimationFrame(() => {
@@ -568,10 +647,14 @@ export default function EventChatPage() {
         replyToId: optimistic.replyToId,
       });
 
+      myMessageIdsRef.current.add(saved.id);
+
       setMessages((prev) =>
         sortAscByTimeThenId(
           prev.map((m) =>
-            m.id === optimisticId ? { ...saved, status: "sent" } : m
+            m.id === optimisticId
+              ? { ...saved, isMine: true, status: "sent" }
+              : m
           )
         )
       );
@@ -599,21 +682,20 @@ export default function EventChatPage() {
     if (m.deleted) return;
     setReplyTo({
       id: m.id,
-      nickname: m.nickname,
+      nickname: m.sender.nickname,
       preview: m.content,
       deleted: m.deleted,
     });
     setMenuForId(null);
+    setMenuOpenUpForId(null);
   }
 
   async function doDelete(m: ChatMessage) {
-    const mine =
-      safeTrim(m.memberId) !== "" &&
-      safeTrim(m.memberId) === safeTrim(currentMemberId);
-
+    const mine = Boolean(m.isMine);
     if (!mine || m.deleted || !chatId) return;
 
     setMenuForId(null);
+    setMenuOpenUpForId(null);
 
     const snapshot = m;
 
@@ -633,6 +715,7 @@ export default function EventChatPage() {
 
   function openReport(m: ChatMessage) {
     setMenuForId(null);
+    setMenuOpenUpForId(null);
     setReportOpenFor(m.id);
     setReportReason("");
     setReportDetails("");
@@ -674,9 +757,16 @@ export default function EventChatPage() {
       const next = clean[i + 1];
 
       const sameAsPrev =
-        prev && prev.memberId === m.memberId && prev.deleted === m.deleted;
+        prev &&
+        prev.memberId === m.memberId &&
+        prev.deleted === m.deleted &&
+        prev.isMine === m.isMine;
+
       const sameAsNext =
-        next && next.memberId === m.memberId && next.deleted === m.deleted;
+        next &&
+        next.memberId === m.memberId &&
+        next.deleted === m.deleted &&
+        next.isMine === m.isMine;
 
       let shape: "single" | "first" | "middle" | "last" = "single";
       if (!sameAsPrev && sameAsNext) shape = "first";
@@ -685,6 +775,7 @@ export default function EventChatPage() {
 
       out.push({ ...m, shape });
     }
+
     return out;
   }, [messages]);
 
@@ -705,8 +796,17 @@ export default function EventChatPage() {
           <div
             ref={listRef}
             onScroll={handleScroll}
-            className="min-h-0 flex-1 overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-3 shadow-sm"
-            onClick={() => setMenuForId(null)}
+            className="min-h-0 flex-1 overflow-y-auto rounded-2xl border border-zinc-200 bg-white shadow-sm"
+            style={{
+              paddingTop: 12,
+              paddingBottom: 12,
+              paddingLeft: SIDE_PADDING,
+              paddingRight: SIDE_PADDING,
+            }}
+            onClick={() => {
+              setMenuForId(null);
+              setMenuOpenUpForId(null);
+            }}
           >
             {eventLoading ? (
               <div className="flex h-[60%] items-center justify-center text-sm text-zinc-500">
@@ -743,38 +843,62 @@ export default function EventChatPage() {
                     هنوز پیامی نیست. سلام کن 👋
                   </div>
                 ) : (
-                  <div className="space-y-2">
+                  <div className="space-y-2 px-3">
                     {rendered.map((m) => {
-                      // ✅ HARDENED "mine" detection (trim + string)
-                      const isMine =
-                        safeTrim(m.memberId) !== "" &&
-                        safeTrim(m.memberId) === safeTrim(currentMemberId);
-
+                      const isMine = Boolean(m.isMine);
                       const status = m.status ?? "sent";
 
-                      const showAuthorLabel =
-                        !isMine &&
-                        (m.shape === "single" || m.shape === "first");
+                      const timeMs = Number.isFinite(m.createdAtMs)
+                        ? m.createdAtMs
+                        : m.optimisticCreatedAtMs ?? Date.now();
 
                       const canDelete = isMine && !m.deleted;
+                      const openUp = menuOpenUpForId === m.id;
+
+                      const sender = m.sender ?? normalizeSender(undefined);
+                      const profileId = sender.profileId || "";
+                      const profileHref = profileId
+                        ? `/profile/${profileId}`
+                        : "#";
 
                       return (
                         <div key={m.id} className="relative">
-                          {showAuthorLabel ? (
+                          {/* Avatar + nickname */}
+                          {!m.deleted ? (
                             <div
-                              className="w-full flex justify-start"
+                              className={`absolute bottom-1 ${
+                                isMine ? "-right-[48px]" : "-left-[48px]"
+                              }`}
+                              style={{ width: 46 }}
                               dir="ltr"
                             >
-                              <div
-                                className="max-w-[75%] px-2 pt-1 text-xs text-zinc-500"
-                                dir="rtl"
-                              >
-                                {m.nickname}
+                              <div className="flex flex-col items-center gap-1">
+                                <Link
+                                  href={profileHref}
+                                  className="block"
+                                  aria-label={`Open ${sender.nickname} profile`}
+                                >
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img
+                                    src={sender.avatarUrl || FALLBACK_AVATAR}
+                                    alt={sender.nickname}
+                                    width={AVATAR_SIZE}
+                                    height={AVATAR_SIZE}
+                                    className="h-8 w-8 rounded-full border border-zinc-200 object-cover"
+                                  />
+                                </Link>
+
+                                <div
+                                  className="max-w-[70px] truncate text-[10px] text-zinc-500"
+                                  dir="rtl"
+                                  title={sender.nickname}
+                                >
+                                  {sender.nickname}
+                                </div>
                               </div>
                             </div>
                           ) : null}
 
-                          {/* Message bubble (MessageBubble itself aligns sent to right) */}
                           <div className="relative">
                             <MessageBubble
                               variant={isMine ? "sent" : "received"}
@@ -784,9 +908,10 @@ export default function EventChatPage() {
                               }
                               dimmed={status === "sending"}
                               tone={status === "failed" ? "danger" : "default"}
+                              className="pb-9"
                               meta={
                                 <div className="flex items-center gap-2">
-                                  <span>{formatTimeFa(m.createdAtMs)}</span>
+                                  <span>{formatTimeFaFromMs(timeMs)}</span>
 
                                   {isMine ? (
                                     <span className="text-[11px]">
@@ -832,32 +957,36 @@ export default function EventChatPage() {
                               )}
                             </MessageBubble>
 
-                            {/* Menu button pinned to the bubble side */}
+                            {/* ⋯ button + dropdown */}
                             {!m.deleted ? (
                               <div
-                                className={`absolute top-1 ${
-                                  isMine ? "right-2" : "left-2"
+                                className={`absolute bottom-2 ${
+                                  isMine ? "right-3" : "left-3"
                                 }`}
                                 dir="ltr"
                               >
                                 <button
                                   type="button"
-                                  className="rounded-lg border border-zinc-200 bg-white px-2 py-1 text-xs text-zinc-600 hover:bg-zinc-50"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setMenuForId((prev) =>
-                                      prev === m.id ? null : m.id
-                                    );
-                                  }}
+                                  className={
+                                    "rounded-lg px-2 py-1 text-xs shadow-sm " +
+                                    (isMine
+                                      ? "border border-white/30 bg-white/20 text-white hover:bg-white/30"
+                                      : "border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50")
+                                  }
+                                  onClick={(e) => toggleMenu(e, m.id)}
                                 >
                                   ⋯
                                 </button>
 
                                 {menuForId === m.id ? (
                                   <div
-                                    className={`absolute z-30 mt-1 w-36 rounded-xl border border-zinc-200 bg-white p-1 text-xs shadow-lg ${
-                                      isMine ? "right-0" : "left-0"
-                                    }`}
+                                    className={
+                                      "absolute z-30 w-36 rounded-xl border border-zinc-200 bg-white p-1 text-xs shadow-lg " +
+                                      (isMine ? "right-0 " : "left-0 ") +
+                                      (openUp
+                                        ? "bottom-full mb-1"
+                                        : "top-full mt-1")
+                                    }
                                     onClick={(e) => e.stopPropagation()}
                                   >
                                     <button
@@ -889,12 +1018,6 @@ export default function EventChatPage() {
                                 ) : null}
                               </div>
                             ) : null}
-
-                            {/* Optional dev hint (uncomment to debug mine detection)
-                              <div className="mt-1 text-[10px] text-zinc-400" dir="ltr">
-                                my={currentMemberId} | msg={m.memberId}
-                              </div>
-                              */}
                           </div>
                         </div>
                       );
