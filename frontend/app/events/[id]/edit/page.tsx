@@ -30,7 +30,7 @@ export type EditActivityState = {
   subcategory: string; // activityId
   name: string;
   description: string;
-  startTime: string; // UI string (your Jalali sheet)
+  startTime: string; // "۱۴۰۳/۱۰/۵ - ۱۸:۳۰"
   capacity: string;
   lat: number | null;
   lng: number | null;
@@ -90,13 +90,45 @@ async function safeJson(res: Response) {
   }
 }
 
-function normalizeBackendDate(input: string): string {
-  // backend: "YYYY-MM-DD HH:mm:ss"
-  if (!input) return input;
-  return input;
+/** ===================== Jalali UI formatting (IN THIS FILE) ===================== **/
+
+function parseBackendDate(input: string): Date | null {
+  if (!input) return null;
+
+  const isoLike = input.includes("T") ? input : input.replace(" ", "T");
+
+  // اگر ساعتت جابجا میشه این true باشه
+  const ASSUME_UTC = true;
+
+  const normalized = ASSUME_UTC ? (isoLike.endsWith("Z") ? isoLike : `${isoLike}Z`) : isoLike;
+
+  const d = new Date(normalized);
+  return Number.isNaN(d.getTime()) ? null : d;
 }
 
-// Resolve category by activityId from activities list
+function backendToJalaliUiString(input: string): string {
+  if (!input) return "";
+
+  const d = parseBackendDate(input);
+  if (!d) return input;
+
+  const parts = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(d);
+
+  const get = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((p) => p.type === type)?.value ?? "";
+
+  return `${get("year")}/${get("month")}/${get("day")} - ${get("hour")}:${get("minute")}`;
+}
+
+/** ============================================================================== **/
+
 function categoryFromActivityId(activityId: string, activities: OptionsState): ActivityCategory | "" {
   if (!activityId) return "";
   if (activities.sports.some((a) => a.id === activityId)) return "sports";
@@ -114,9 +146,12 @@ export default function EditEventPage() {
     typeof rawId === "string" ? rawId : Array.isArray(rawId) ? rawId[0] : undefined;
 
   const searchParams = useSearchParams();
-  const fromPicker = searchParams.get("fromPicker");
+  const fromPicker = searchParams.get("fromPicker"); // "1"
   const latQuery = searchParams.get("lat");
   const lngQuery = searchParams.get("lng");
+
+  // ✅ اگر کاربر لوکیشن رو تغییر بده، دیگه از بک overwrite نمی‌کنیم
+  const [locationTouched, setLocationTouched] = useState(false);
 
   const form = useEditEventDraftStore((s) => s.form);
   const setForm = useEditEventDraftStore((s) => s.setForm);
@@ -136,6 +171,11 @@ export default function EditEventPage() {
 
   const [loadingEvent, setLoadingEvent] = useState(true);
   const [eventError, setEventError] = useState<string | null>(null);
+
+  // ✅ اگر با fromPicker برگشتی، از همین ابتدا touched حسابش کن
+  useEffect(() => {
+    if (fromPicker) setLocationTouched(true);
+  }, [fromPicker]);
 
   // Load activities list
   useEffect(() => {
@@ -174,6 +214,19 @@ export default function EditEventPage() {
     };
   }, []);
 
+  // ✅ Sync location from picker (جلوگیری از NaN)
+  useEffect(() => {
+    if (!fromPicker) return;
+
+    const lat = Number(latQuery);
+    const lng = Number(lngQuery);
+
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+
+    setLocationTouched(true);
+    setForm((p) => ({ ...p, lat, lng }));
+  }, [fromPicker, latQuery, lngQuery, setForm]);
+
   // Load event and prefill form
   useEffect(() => {
     if (!eventId) return;
@@ -201,20 +254,23 @@ export default function EditEventPage() {
 
         const data = (await res.json()) as EventDetailsApi;
 
-        // Prefill based on backend schema
         const patch: Partial<EditActivityState> = {
-          subcategory: data.activity?.id ?? undefined, // activityId
+          subcategory: data.activity?.id ?? "",
           name: data.name ?? "",
           description: data.description ?? "",
-          startTime: normalizeBackendDate(data.startTime),
+          startTime: backendToJalaliUiString(data.startTime),
           capacity: String(data.maxParticipants ?? ""),
-          lat: data.location?.latitude ?? null,
-          lng: data.location?.longitude ?? null,
         };
 
-        if (!cancelled) {
-          setForm((p) => ({ ...p, ...patch }));
+        // ✅ فقط وقتی کاربر لوکیشن رو تغییر نداده و از picker هم نیومده
+        const shouldSetLocationFromBackend = !fromPicker && !locationTouched;
+
+        if (shouldSetLocationFromBackend) {
+          patch.lat = data.location?.latitude ?? null;
+          patch.lng = data.location?.longitude ?? null;
         }
+
+        if (!cancelled) setForm((p) => ({ ...p, ...patch }));
       } catch {
         if (!cancelled) setEventError("ارتباط با سرور برقرار نشد.");
       } finally {
@@ -226,7 +282,7 @@ export default function EditEventPage() {
     return () => {
       cancelled = true;
     };
-  }, [eventId, setForm]);
+  }, [eventId, setForm, fromPicker, locationTouched]);
 
   // After activities loaded, set category based on prefilled activityId
   useEffect(() => {
@@ -235,21 +291,19 @@ export default function EditEventPage() {
     if (form.category) return;
 
     const cat = categoryFromActivityId(form.subcategory, activities);
-    if (cat) {
-      setForm((p) => ({ ...p, category: cat }));
-    }
+    if (cat) setForm((p) => ({ ...p, category: cat }));
   }, [activitiesLoaded, activities, form.subcategory, form.category, setForm]);
 
-  // Sync location from picker
-  useEffect(() => {
-    if (fromPicker && latQuery && lngQuery) {
-      setForm((p) => ({
-        ...p,
-        lat: Number(latQuery),
-        lng: Number(lngQuery),
-      }));
+  // ✅ picker url: برگرد به همین صفحه ادیت
+  const pickerUrl = useMemo(() => {
+    const qs = new URLSearchParams();
+    qs.set("to", `/events/${eventId}/edit`);
+    if (form.lat != null && form.lng != null && Number.isFinite(form.lat) && Number.isFinite(form.lng)) {
+      qs.set("lat", String(form.lat));
+      qs.set("lng", String(form.lng));
     }
-  }, [fromPicker, latQuery, lngQuery, setForm]);
+    return `/AddEvent/location-picker?${qs.toString()}`;
+  }, [eventId, form.lat, form.lng]);
 
   const validActivityIds = useMemo(() => {
     const s = new Set<string>();
@@ -265,30 +319,24 @@ export default function EditEventPage() {
 
     if (!form.category) e.category = "نوع فعالیت الزامی است";
 
-    if (!form.subcategory) {
-      e.subcategory = "نوع فعالیت را مشخص کن";
-    } else if (!activitiesLoaded) {
-      e.subcategory = "در حال دریافت فعالیت‌ها... کمی بعد تلاش کن";
-    } else if (validActivityIds.size > 0 && !validActivityIds.has(form.subcategory)) {
+    if (!form.subcategory) e.subcategory = "نوع فعالیت را مشخص کن";
+    else if (!activitiesLoaded) e.subcategory = "در حال دریافت فعالیت‌ها... کمی بعد تلاش کن";
+    else if (validActivityIds.size > 0 && !validActivityIds.has(form.subcategory))
       e.subcategory = "این فعالیت معتبر نیست (از لیست انتخاب کن)";
-    }
 
     if (!form.name.trim()) e.name = "نام فعالیت را وارد کن";
     if (!form.startTime) e.startTime = "زمان شروع را انتخاب کن";
 
-    if (!form.capacity || Number.isNaN(Number(form.capacity)) || Number(form.capacity) <= 0) {
+    if (!form.capacity || Number.isNaN(Number(form.capacity)) || Number(form.capacity) <= 0)
       e.capacity = "ظرفیت عددی معتبر وارد کن";
-    }
 
-    if (form.lat === null || form.lng === null) {
+    if (form.lat === null || form.lng === null || !Number.isFinite(form.lat) || !Number.isFinite(form.lng))
       e.location = "موقعیت را انتخاب کن";
-    }
 
     setErrors(e);
     return Object.keys(e).length === 0;
   };
 
-  // Submit => PATCH /events/:id
   const handleSubmit = async () => {
     if (!eventId) return;
 
@@ -300,37 +348,47 @@ export default function EditEventPage() {
     setIsSubmitting(true);
 
     try {
+      const gregorianStart = jalaliToGregorian(form.startTime);
+      if (!gregorianStart) throw new Error("فرمت تاریخ/ساعت معتبر نیست.");
+
       const payload = {
         activityId: form.subcategory,
         name: form.name.trim(),
         description: form.description?.trim() || undefined,
         latitude: form.lat!,
         longitude: form.lng!,
-        startTime: jalaliToGregorian(form.startTime),
+        startTime: gregorianStart,
         maxParticipants: Number(form.capacity),
       };
 
       const res = await apiFetch(`/events/${eventId}`, {
-          method: "PATCH",
-          body: JSON.stringify(payload),
-        });
-        
-        const errBody = await res.json().catch(() => null);
-        if (!res.ok) {
-          console.log("PATCH /events/:id failed", {
-            status: res.status,
-            statusText: res.statusText,
-            payload,
-            errBody,
-          });
-        if (errBody === "NOT_HOST") throw new Error("فقط میزبان می‌تواند ویرایش کند.");
-        if (errBody === "INVALID_START") throw new Error("زمان شروع باید در آینده باشد.");
-        if (errBody === "BAD_CAPACITY") throw new Error("ظرفیت باید بزرگ‌تر از صفر باشد.");
-        if (errBody === "NO_COORDS") throw new Error("برای تغییر مکان، طول و عرض جغرافیایی هر دو لازم است.");
-        if (errBody === "ACTIVITY_NOT_FOUND") throw new Error("نوع فعالیت معتبر نیست.");
-        if (errBody === "EVENT_NOT_FOUND") throw new Error("رویداد یافت نشد.");
-        }
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
 
+      const body = await safeJson(res);
+
+      if (!res.ok) {
+        const code = body?.code ?? body;
+        const message =
+          body?.message ||
+          (code === "NOT_HOST"
+            ? "فقط میزبان می‌تواند ویرایش کند."
+            : code === "INVALID_START"
+            ? "زمان شروع باید در آینده باشد."
+            : code === "BAD_CAPACITY"
+            ? "ظرفیت باید بزرگ‌تر از صفر باشد."
+            : code === "NO_COORDS"
+            ? "برای تغییر مکان، طول و عرض جغرافیایی هر دو لازم است."
+            : code === "ACTIVITY_NOT_FOUND"
+            ? "نوع فعالیت معتبر نیست."
+            : code === "EVENT_NOT_FOUND"
+            ? "رویداد یافت نشد."
+            : "ویرایش ناموفق بود.");
+
+        throw new Error(message);
+      }
 
       showRehashToast({ type: "success", message: "رویداد با موفقیت ویرایش شد" });
       router.push(`/events/${eventId}`);
@@ -364,13 +422,7 @@ export default function EditEventPage() {
         <CategoryField
           value={form.category}
           error={errors.category}
-          onChange={(v) =>
-            setForm((p) => ({
-              ...p,
-              category: v,
-              subcategory: "",
-            }))
-          }
+          onChange={(v) => setForm((p) => ({ ...p, category: v, subcategory: "" }))}
         />
 
         <SubcategoryField
@@ -388,19 +440,11 @@ export default function EditEventPage() {
           onChangeDescription={(description) => setForm((p) => ({ ...p, description }))}
         />
 
-        <DateTimeField
-          value={form.startTime}
-          error={errors.startTime}
-          onOpen={() => setIsDateModalOpen(true)}
-        />
+        <DateTimeField value={form.startTime} error={errors.startTime} onOpen={() => setIsDateModalOpen(true)} />
 
-        <CapacityField
-          value={form.capacity}
-          error={errors.capacity}
-          onChange={(capacity) => setForm((p) => ({ ...p, capacity }))}
-        />
+        <CapacityField value={form.capacity} error={errors.capacity} onChange={(capacity) => setForm((p) => ({ ...p, capacity }))} />
 
-        <LocationPicker lat={form.lat} lng={form.lng} error={errors.location} />
+        <LocationPicker lat={form.lat} lng={form.lng} error={errors.location} url={pickerUrl} />
       </div>
 
       <SubmitBar isLoading={isSubmitting} onSubmit={handleSubmit} texte="ادیت فعالیت" />
@@ -408,6 +452,7 @@ export default function EditEventPage() {
       <JalaliDateTimeSheet
         isOpen={isDateModalOpen}
         onClose={() => setIsDateModalOpen(false)}
+        initialValue={form.startTime || undefined}
         onConfirm={(date) => {
           setForm((p) => ({ ...p, startTime: date }));
           setErrors((p) => ({ ...p, startTime: undefined }));
