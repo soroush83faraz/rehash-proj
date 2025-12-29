@@ -106,7 +106,7 @@ exports.setExportSessionCookie = (res) => {
     sameSite: "lax",
     secure: false,        // اگر HTTPS داشتی true کن
     maxAge: DEFAULT_TTL_SECONDS * 1000,
-    path: "/chat/reports/export",
+    path: "/report",
   });
 
   const expiresAt = new Date(Date.now() + DEFAULT_TTL_SECONDS * 1000).toISOString();

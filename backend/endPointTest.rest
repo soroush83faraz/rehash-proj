@@ -62,7 +62,7 @@ POST http://localhost:3004/auth/login
 Content-Type: application/json
 
 {
-  "identifier": "b2c2d58f7141@test.com",
+  "identifier": "2a1ff243a518@test.com",
   "password": "password"
 }
 
@@ -280,9 +280,9 @@ Authorization: Bearer ***REMOVED-JWT***
 ###
 # Report a message
 ###
-POST http://localhost:3004/chat/messages/<messageId>/report
-Content_Type: application/json
-Autorization: Bearer <access token>
+POST http://localhost:3004/chat/cmjr5pz3c000ht8ckf84gurt1/report
+Content-Type: application/json
+Authorization: Bearer ***REMOVED-JWT***
 
 {
   "reason": "ABUSE",

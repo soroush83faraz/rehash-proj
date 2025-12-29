@@ -12,7 +12,6 @@
 // - GET  /chat/:chatId/messages
 // - POST /chat/:chatId/messages  (or /chat/:chatId/sendMessage if you prefer)
 const prisma = require("../../config/prisma");
-const ExcelJS = require("exceljs");
 
 const MAX_MESSAGE_LEN = 2000;
 const DEFAULT_LIMIT = 30;
@@ -251,9 +250,66 @@ module.exports.sendMessage = async ({ userId, chatId, body }) => {
  * POST /chat/messages/:messageId/report
  * body: { reason: MessageReportReason, details?: string }
  */
+
+// Report validation
+const ALLOWED_REPORT_REASONS = new Set([
+  "SPAM",
+  "ABUSE",
+  "HARASSMENT",
+  "HATE",
+  "SCAM",
+  "OTHER",
+]);
+
+const MAX_REPORT_DETAILS_LEN = 500;
+
+function cleanReportReason(reason) {
+  if (typeof reason !== "string") {
+    throw { status: 400, code: "INVALID_REASON", message: "reason must be a string." };
+  }
+
+  const r = reason.trim().toUpperCase();
+
+  if (!ALLOWED_REPORT_REASONS.has(r)) {
+    throw {
+      status: 400,
+      code: "INVALID_REASON",
+      message: "Invalid report reason. Allowed: SPAM, ABUSE, HARASSMENT, HATE, SCAM, OTHER.",
+    };
+  }
+
+  return r;
+}
+
+function cleanReportDetails(details) {
+  if (details == null) return null;
+
+  if (typeof details !== "string") {
+    throw { status: 400, code: "INVALID_DETAILS", message: "details must be a string." };
+  }
+
+  const d = details.trim();
+  if (!d) return null;
+
+  if (d.length > MAX_REPORT_DETAILS_LEN) {
+    throw {
+      status: 400,
+      code: "DETAILS_TOO_LONG",
+      message: `details too long (max ${MAX_REPORT_DETAILS_LEN}).`,
+    };
+  }
+
+  return d;
+}
+
+
 exports.reportMessage = async ({ userId, messageId, body }) => {
-  const reason = cleanReportReason(body?.reason);
-  const details = cleanReportDetails(body?.details);
+  if (!body || typeof body !== "object") {
+    throw { status: 400, code: "INVALID_BODY", message: "Request body must be a JSON object." };
+  }
+
+  const reason = cleanReportReason(body.reason);
+  const details = cleanReportDetails(body.details);
 
   const msg = await prisma.message.findUnique({
     where: { id: String(messageId) },
@@ -271,7 +327,11 @@ exports.reportMessage = async ({ userId, messageId, body }) => {
   const reporter = await requireActiveMember({ userId, eventId: msg.chat.eventId });
 
   if (reporter.id === msg.memberId) {
-    throw { status: 400, code: "CANNOT_REPORT_OWN_MESSAGE", message: "You cannot report your own message." };
+    throw {
+      status: 400,
+      code: "CANNOT_REPORT_OWN_MESSAGE",
+      message: "You cannot report your own message.",
+    };
   }
 
   try {
@@ -307,110 +367,8 @@ exports.reportMessage = async ({ userId, messageId, body }) => {
   }
 };
 
-function isoToString(d) {
-  const dt = d instanceof Date ? d : new Date(d);
-  return dt.toISOString().slice(0, 19).replace("T", " ");
-}
 
-exports.buildMessageReportsXlsx = async ({ filters }) => {
-  const where = {};
 
-  if (filters?.status) where.status = String(filters.status).toUpperCase();
-  if (filters?.reason) where.reason = String(filters.reason).toUpperCase();
-
-  if (filters?.from || filters?.to) {
-    where.createdAt = {};
-    if (filters.from) where.createdAt.gte = new Date(filters.from);
-    if (filters.to) where.createdAt.lte = new Date(filters.to);
-  }
-
-  const reports = await prisma.messageReport.findMany({
-    where,
-    orderBy: { createdAt: "desc" },
-    include: {
-      message: {
-        select: {
-          id: true,
-          content: true,
-          createdAt: true,
-          deletedAt: true,
-          chat: { select: { id: true, eventId: true } },
-          member: {
-            select: {
-              id: true,
-              userId: true,
-              user: { select: { profile: true } },
-            },
-          },
-        },
-      },
-      reporterMember: {
-        select: {
-          id: true,
-          userId: true,
-          user: { select: { profile: true } },
-        },
-      },
-    },
-  });
-
-  const wb = new ExcelJS.Workbook();
-  const ws = wb.addWorksheet("message_reports");
-
-  ws.columns = [
-    { header: "reportId", key: "reportId", width: 28 },
-    { header: "status", key: "status", width: 12 },
-    { header: "reason", key: "reason", width: 14 },
-    { header: "details", key: "details", width: 40 },
-    { header: "reportedAt", key: "reportedAt", width: 20 },
-
-    { header: "messageId", key: "messageId", width: 28 },
-    { header: "messageCreatedAt", key: "messageCreatedAt", width: 20 },
-    { header: "messageDeleted", key: "messageDeleted", width: 14 },
-    { header: "messageContent", key: "messageContent", width: 60 },
-
-    { header: "chatId", key: "chatId", width: 28 },
-    { header: "eventId", key: "eventId", width: 28 },
-
-    { header: "senderUserId", key: "senderUserId", width: 28 },
-    { header: "senderNickname", key: "senderNickname", width: 18 },
-
-    { header: "reporterUserId", key: "reporterUserId", width: 28 },
-    { header: "reporterNickname", key: "reporterNickname", width: 18 },
-  ];
-
-  ws.getRow(1).font = { bold: true };
-
-  for (const r of reports) {
-    const msg = r.message;
-    const senderProfile = msg?.member?.user?.profile;
-    const reporterProfile = r.reporterMember?.user?.profile;
-
-    ws.addRow({
-      reportId: r.id,
-      status: r.status,
-      reason: r.reason,
-      details: r.details || "",
-      reportedAt: isoToString(r.createdAt),
-
-      messageId: msg?.id || "",
-      messageCreatedAt: msg?.createdAt ? isoToString(msg.createdAt) : "",
-      messageDeleted: msg?.deletedAt ? "YES" : "NO",
-      messageContent: msg?.deletedAt ? "" : (msg?.content || ""),
-
-      chatId: msg?.chat?.id || "",
-      eventId: msg?.chat?.eventId || "",
-
-      senderUserId: msg?.member?.userId || "",
-      senderNickname: senderProfile?.nickname || "",
-
-      reporterUserId: r.reporterMember?.userId || "",
-      reporterNickname: reporterProfile?.nickname || "",
-    });
-  }
-
-  return { workbook: wb, count: reports.length };
-};
 async function requireMessage (messageId, chatId) {
   const message = await prisma.message.findFirst({
     where : {
