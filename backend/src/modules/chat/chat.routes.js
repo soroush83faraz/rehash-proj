@@ -351,7 +351,7 @@ const {
 
 /**
  * @openapi
- * /chat/messages/{messageId}/report:
+ * /chat/{messageId}/report:
  *   post:
  *     tags: [Chat]
  *     summary: Report a chat message
@@ -405,87 +405,10 @@ const {
  *             schema: { $ref: '#/components/schemas/ErrorResponse' }
  */
 
-/**
- * @openapi
- * /chat/reports/export/session:
- *   post:
- *     tags: [Chat]
- *     summary: Create export session (sets httpOnly cookie)
- *     description: "Internal-only. Requires x-internal-key header. Sets an export-session cookie used for downloading XLSX without exposing key in URL."
- *     parameters:
- *       - in: header
- *         name: x-internal-key
- *         required: true
- *         schema:
- *           type: string
- *         description: Internal export key
- *     responses:
- *       200:
- *         description: Session created
- *         content:
- *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/ExportSessionResponse'
- *       403:
- *         description: Forbidden
- *       500:
- *         description: Server misconfiguration
- */
-
-/**
- * @openapi
- * /chat/reports/export:
- *   get:
- *     tags: [Chat]
- *     summary: Export message reports (xlsx)
- *     description: "Downloads XLSX. Requires export-session cookie created via /chat/reports/export/session."
- *     parameters:
- *       - in: query
- *         name: status
- *         required: false
- *         schema:
- *           type: string
- *           enum: [OPEN, REVIEWED, RESOLVED, REJECTED]
- *       - in: query
- *         name: reason
- *         required: false
- *         schema:
- *           type: string
- *           enum: [SPAM, ABUSE, HARASSMENT, HATE, SCAM, OTHER]
- *       - in: query
- *         name: from
- *         required: false
- *         schema:
- *           type: string
- *           description: ISO datetime
- *       - in: query
- *         name: to
- *         required: false
- *         schema:
- *           type: string
- *           description: ISO datetime
- *     responses:
- *       200:
- *         description: XLSX file
- *         content:
- *           application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
- *             schema:
- *               type: string
- *               format: binary
- *       401:
- *         description: Missing/expired export session
- *       500:
- *         description: Server error
- */
 
 // Routes
 router.get("/:chatId/messages", requireAuth, controller.getMessages);
 router.post("/:chatId/messages", requireAuth, controller.sendMessage);
 router.delete("/:chatId/messages/:messageId", requireAuth, controller.deleteMessage);
-
-router.post("/messages/:messageId/report", requireAuth, controller.reportMessage);
-
-router.post("/reports/export/session", requireInternalKey, controller.createExportSession);
-router.get("/reports/export", requireExportSession, controller.exportMessageReports);
-
+router.post("/:messageId/report", requireAuth, controller.reportMessage);
 module.exports = router;
