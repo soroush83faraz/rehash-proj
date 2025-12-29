@@ -12,7 +12,7 @@ export type Event = {
     type: string;
   };
 
-  location: {
+  location?: {
     lat: number;
     long: number;
     distance?: number;
