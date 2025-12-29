@@ -26,7 +26,6 @@ import { MessageBubble } from "@/components/ui/chat/MessageBubble";
 type EventDetailsApiMinimal = {
   id: string;
   chatId: string;
-  // ✅ NEW: backend should return this (or an equivalent flag) for current user in this event
   isHost?: boolean;
 };
 
@@ -57,7 +56,6 @@ type ApiMessage = {
 
 type ApiListMessagesResponse = {
   messages: ApiMessage[];
-  // ✅ NOTE: backend uses nextCursor (not nextCurser)
   nextCursor: string | null;
 };
 
@@ -123,6 +121,11 @@ const AVATAR_GUTTER = 10; // px outside bubble
 const SIDE_PADDING = AVATAR_SIZE + AVATAR_GUTTER + 8;
 
 const FALLBACK_AVATAR = "https://i.ibb.co/pSJGX2H/person.png";
+
+// ✅ used for DOM ids
+function domIdForMessage(messageId: string) {
+  return `msg_${messageId}`;
+}
 
 function makeId(prefix = "m") {
   return `${prefix}_${Math.random().toString(16).slice(2)}_${Date.now()}`;
@@ -232,7 +235,6 @@ async function fetchEventDetails(
   return data;
 }
 
-// ✅ uses nextCursor exactly as backend returns it
 async function fetchMessagesPage(args: {
   chatId: string;
   limit: number; // must be 30
@@ -257,10 +259,7 @@ async function fetchMessagesPage(args: {
     (data.messages ?? []).map((m) => mapApiMessage(chatId, m))
   );
 
-  return {
-    messages: normalized,
-    nextCursor: data.nextCursor ?? null,
-  };
+  return { messages: normalized, nextCursor: data.nextCursor ?? null };
 }
 
 async function sendMessageToServer(args: {
@@ -348,11 +347,16 @@ export default function EventChatPage() {
   const [currentMemberId] = useState<string>(""); // kept only for potential future use
 
   const [chatId, setChatId] = useState<string>("");
-  const [isHost, setIsHost] = useState<boolean>(false); // ✅ NEW
+  const [isHost, setIsHost] = useState<boolean>(false);
   const [eventLoading, setEventLoading] = useState(true);
   const [eventError, setEventError] = useState<string | null>(null);
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const messagesRef = useRef<ChatMessage[]>([]);
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
+
   const [draft, setDraft] = useState("");
   const [isSending, setIsSending] = useState(false);
 
@@ -361,6 +365,10 @@ export default function EventChatPage() {
 
   // ✅ IMPORTANT: store backend nextCursor here
   const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const nextCursorRef = useRef<string | null>(null);
+  useEffect(() => {
+    nextCursorRef.current = nextCursor;
+  }, [nextCursor]);
 
   const [replyTo, setReplyTo] = useState<ReplyTarget | null>(null);
   const [menuForId, setMenuForId] = useState<string | null>(null);
@@ -376,12 +384,83 @@ export default function EventChatPage() {
   const listRef = useRef<HTMLDivElement | null>(null);
   const shouldStickToBottomRef = useRef(true);
 
+  // ✅ highlight flashed message (Telegram-ish)
+  const [flashMessageId, setFlashMessageId] = useState<string | null>(null);
+  const flashTimerRef = useRef<number | null>(null);
+
+  function flashMessage(messageId: string) {
+    setFlashMessageId(messageId);
+    if (flashTimerRef.current) window.clearTimeout(flashTimerRef.current);
+    flashTimerRef.current = window.setTimeout(() => {
+      setFlashMessageId(null);
+      flashTimerRef.current = null;
+    }, 900);
+  }
+
+  function tryScrollToMessage(messageId: string): boolean {
+    const el = document.getElementById(domIdForMessage(messageId));
+    if (!el) return false;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    flashMessage(messageId);
+    return true;
+  }
+
+  // ✅ If reply target isn't loaded, keep fetching older pages until found (or exhausted)
+  async function jumpToMessage(messageId: string) {
+    // Close any menu for cleanliness
+    setMenuForId(null);
+    setMenuOpenUpForId(null);
+
+    // 1) If already in DOM, done.
+    if (tryScrollToMessage(messageId)) return;
+
+    // 2) If not in current data, fetch older pages progressively.
+    if (!chatId) return;
+
+    // prevent double fetch loop
+    if (isLoadingOlder) return;
+
+    let cursor = nextCursorRef.current;
+
+    // If we already loaded everything, can't find it.
+    if (!cursor) return;
+
+    setIsLoadingOlder(true);
+
+    try {
+      // safety cap (avoid infinite loops)
+      for (let i = 0; i < 25; i++) {
+        const page = await fetchMessagesPage({
+          chatId,
+          limit: PAGE_SIZE,
+          cursor,
+        });
+
+        // prepend older
+        setMessages((prev) => mergeUniqueByIdKeepAsc(page.messages, prev));
+        cursor = page.nextCursor ?? null;
+        setNextCursor(cursor);
+
+        // Wait a tick for React to paint, then try scrolling
+        await new Promise((r) => requestAnimationFrame(() => r(null)));
+
+        if (tryScrollToMessage(messageId)) return;
+
+        if (!cursor) break;
+      }
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setIsLoadingOlder(false);
+    }
+  }
+
   async function resyncLatest() {
     if (!chatId) return;
     try {
       const page = await fetchMessagesPage({
         chatId,
-        limit: PAGE_SIZE, // ✅ 30
+        limit: PAGE_SIZE,
         cursor: null,
       });
       setMessages(page.messages);
@@ -470,7 +549,7 @@ export default function EventChatPage() {
         if (cancelled) return;
 
         setChatId(ev.chatId);
-        setIsHost(Boolean(ev.isHost)); // ✅ enable host permissions in UI
+        setIsHost(Boolean(ev.isHost));
       } catch (e) {
         console.error(e);
         if (!cancelled) setEventError("چت این رویداد پیدا نشد.");
@@ -497,7 +576,7 @@ export default function EventChatPage() {
 
         const page = await fetchMessagesPage({
           chatId,
-          limit: PAGE_SIZE, // ✅ 30
+          limit: PAGE_SIZE,
           cursor: null,
         });
 
@@ -532,7 +611,7 @@ export default function EventChatPage() {
     onNeedResync: resyncLatest,
   });
 
-  // ✅ Fetch older messages using nextCursor
+  // Fetch older messages using nextCursor
   async function loadOlder() {
     if (!nextCursor || isLoadingOlder || !chatId) return;
 
@@ -547,7 +626,7 @@ export default function EventChatPage() {
     try {
       const page = await fetchMessagesPage({
         chatId,
-        limit: PAGE_SIZE, // ✅ 30
+        limit: PAGE_SIZE,
         cursor: nextCursor,
       });
 
@@ -705,11 +784,7 @@ export default function EventChatPage() {
   }
 
   async function doDelete(m: ChatMessage) {
-    // ✅ NEW: allow delete if:
-    // - message is mine OR
-    // - current user isHost
     const canDelete = (m.isMine || isHost) && !m.deleted;
-
     if (!canDelete || !chatId) return;
 
     setMenuForId(null);
@@ -870,9 +945,7 @@ export default function EventChatPage() {
                         ? m.createdAtMs
                         : m.optimisticCreatedAtMs ?? Date.now();
 
-                      // ✅ NEW: host can delete anyone
                       const canDelete = (isMine || isHost) && !m.deleted;
-
                       const openUp = menuOpenUpForId === m.id;
 
                       const sender = m.sender ?? normalizeSender(undefined);
@@ -881,8 +954,14 @@ export default function EventChatPage() {
                         ? `/profile/${profileId}`
                         : "#";
 
+                      const isFlashed = flashMessageId === m.id;
+
                       return (
-                        <div key={m.id} className="relative">
+                        <div
+                          key={m.id}
+                          className="relative"
+                          id={domIdForMessage(m.id)} // ✅ anchor id
+                        >
                           {/* Avatar + nickname */}
                           {!m.deleted ? (
                             <div
@@ -928,7 +1007,12 @@ export default function EventChatPage() {
                               }
                               dimmed={status === "sending"}
                               tone={status === "failed" ? "danger" : "default"}
-                              className="pb-9"
+                              className={
+                                "pb-9 " +
+                                (isFlashed
+                                  ? "ring-2 ring-sky-300/60 shadow-[0_0_0_6px_rgba(56,189,248,0.10)]"
+                                  : "")
+                              }
                               meta={
                                 <div className="flex items-center gap-2">
                                   <span>{formatTimeFaFromMs(timeMs)}</span>
@@ -955,8 +1039,16 @@ export default function EventChatPage() {
                                 </div>
                               }
                             >
+                              {/* ✅ clickable reply preview -> jump */}
                               {m.replyTo ? (
-                                <div className="mb-2 rounded-lg border border-zinc-200 bg-zinc-50 px-2 py-1 text-xs text-zinc-700">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    jumpToMessage(m.replyTo!.id);
+                                  }}
+                                  className="mb-2 block w-full rounded-lg border border-zinc-200 bg-zinc-50 px-2 py-1 text-start text-xs text-zinc-700 hover:bg-zinc-100"
+                                >
                                   <div className="font-medium text-zinc-800">
                                     پاسخ به {m.replyTo.nickname}
                                   </div>
@@ -965,7 +1057,7 @@ export default function EventChatPage() {
                                       ? "این پیام حذف شده است."
                                       : m.replyTo.content}
                                   </div>
-                                </div>
+                                </button>
                               ) : null}
 
                               {m.deleted ? (
