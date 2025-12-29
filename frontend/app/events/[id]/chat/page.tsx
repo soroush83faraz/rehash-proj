@@ -26,6 +26,8 @@ import { MessageBubble } from "@/components/ui/chat/MessageBubble";
 type EventDetailsApiMinimal = {
   id: string;
   chatId: string;
+  // ✅ NEW: backend should return this (or an equivalent flag) for current user in this event
+  isHost?: boolean;
 };
 
 type ApiSender = {
@@ -43,7 +45,6 @@ type ApiMessage = {
   replyToId: string | null;
   deleted: boolean;
 
-  // NOTE: backend returns this, but be defensive in case of older rows
   sender?: ApiSender;
 
   replyTo: null | {
@@ -56,6 +57,7 @@ type ApiMessage = {
 
 type ApiListMessagesResponse = {
   messages: ApiMessage[];
+  // ✅ NOTE: backend uses nextCursor (not nextCurser)
   nextCursor: string | null;
 };
 
@@ -181,7 +183,6 @@ function dedupKeepAsc(list: ChatMessage[]) {
 }
 
 function normalizeSender(sender?: ApiSender): ChatSender {
-  // ✅ NEVER return undefined; prevents your runtime crash
   return {
     profileId: sender?.profileId ?? "",
     nickname: sender?.nickname ?? "کاربر",
@@ -217,7 +218,9 @@ function mapApiMessage(chatId: string, m: ApiMessage): ChatMessage {
  * Backend handlers
  * -------------------------- */
 
-async function fetchEventChatId(eventId: string): Promise<string> {
+async function fetchEventDetails(
+  eventId: string
+): Promise<EventDetailsApiMinimal> {
   const res = await apiFetch(`/events/${eventId}`);
   if (!res.ok) {
     const t = await res.text().catch(() => "");
@@ -226,13 +229,14 @@ async function fetchEventChatId(eventId: string): Promise<string> {
   }
   const data = (await res.json()) as EventDetailsApiMinimal;
   if (!data?.chatId) throw new Error("Missing chatId on event");
-  return data.chatId;
+  return data;
 }
 
+// ✅ uses nextCursor exactly as backend returns it
 async function fetchMessagesPage(args: {
   chatId: string;
-  limit: number;
-  cursor: string | null;
+  limit: number; // must be 30
+  cursor: string | null; // nextCursor from previous page
 }): Promise<MessagesPage> {
   const { chatId, limit, cursor } = args;
 
@@ -253,7 +257,10 @@ async function fetchMessagesPage(args: {
     (data.messages ?? []).map((m) => mapApiMessage(chatId, m))
   );
 
-  return { messages: normalized, nextCursor: data.nextCursor ?? null };
+  return {
+    messages: normalized,
+    nextCursor: data.nextCursor ?? null,
+  };
 }
 
 async function sendMessageToServer(args: {
@@ -341,6 +348,7 @@ export default function EventChatPage() {
   const [currentMemberId] = useState<string>(""); // kept only for potential future use
 
   const [chatId, setChatId] = useState<string>("");
+  const [isHost, setIsHost] = useState<boolean>(false); // ✅ NEW
   const [eventLoading, setEventLoading] = useState(true);
   const [eventError, setEventError] = useState<string | null>(null);
 
@@ -350,7 +358,9 @@ export default function EventChatPage() {
 
   const [isInitialLoading, setIsInitialLoading] = useState(false);
   const [isLoadingOlder, setIsLoadingOlder] = useState(false);
-  const [cursor, setCursor] = useState<string | null>(null);
+
+  // ✅ IMPORTANT: store backend nextCursor here
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
 
   const [replyTo, setReplyTo] = useState<ReplyTarget | null>(null);
   const [menuForId, setMenuForId] = useState<string | null>(null);
@@ -371,11 +381,11 @@ export default function EventChatPage() {
     try {
       const page = await fetchMessagesPage({
         chatId,
-        limit: PAGE_SIZE,
+        limit: PAGE_SIZE, // ✅ 30
         cursor: null,
       });
       setMessages(page.messages);
-      setCursor(page.nextCursor);
+      setNextCursor(page.nextCursor);
 
       requestAnimationFrame(() => {
         const el = listRef.current;
@@ -410,7 +420,7 @@ export default function EventChatPage() {
               ? {
                   ...existing,
                   ...mapped,
-                  sender: normalizeSender(mapped.sender), // ✅ keep safe
+                  sender: normalizeSender(mapped.sender),
                   isMine: existing.isMine || mapped.isMine,
                   status:
                     existing.status === "sending" ? "sent" : existing.status,
@@ -443,7 +453,7 @@ export default function EventChatPage() {
     );
   }
 
-  // Fetch event -> chatId
+  // Fetch event -> chatId (+ isHost)
   useEffect(() => {
     if (!eventId) return;
 
@@ -456,8 +466,11 @@ export default function EventChatPage() {
         setChatId("");
         setSendError(null);
 
-        const cid = await fetchEventChatId(eventId);
-        if (!cancelled) setChatId(cid);
+        const ev = await fetchEventDetails(eventId);
+        if (cancelled) return;
+
+        setChatId(ev.chatId);
+        setIsHost(Boolean(ev.isHost)); // ✅ enable host permissions in UI
       } catch (e) {
         console.error(e);
         if (!cancelled) setEventError("چت این رویداد پیدا نشد.");
@@ -484,14 +497,14 @@ export default function EventChatPage() {
 
         const page = await fetchMessagesPage({
           chatId,
-          limit: PAGE_SIZE,
+          limit: PAGE_SIZE, // ✅ 30
           cursor: null,
         });
 
         if (cancelled) return;
 
         setMessages(page.messages);
-        setCursor(page.nextCursor);
+        setNextCursor(page.nextCursor);
 
         requestAnimationFrame(() => {
           const el = listRef.current;
@@ -519,8 +532,10 @@ export default function EventChatPage() {
     onNeedResync: resyncLatest,
   });
 
+  // ✅ Fetch older messages using nextCursor
   async function loadOlder() {
-    if (!cursor || isLoadingOlder || !chatId) return;
+    if (!nextCursor || isLoadingOlder || !chatId) return;
+
     const el = listRef.current;
     if (!el) return;
 
@@ -532,12 +547,12 @@ export default function EventChatPage() {
     try {
       const page = await fetchMessagesPage({
         chatId,
-        limit: PAGE_SIZE,
-        cursor,
+        limit: PAGE_SIZE, // ✅ 30
+        cursor: nextCursor,
       });
 
       setMessages((prev) => mergeUniqueByIdKeepAsc(page.messages, prev));
-      setCursor(page.nextCursor);
+      setNextCursor(page.nextCursor);
 
       requestAnimationFrame(() => {
         const el2 = listRef.current;
@@ -624,7 +639,6 @@ export default function EventChatPage() {
           }
         : null,
 
-      // ✅ keep sender ALWAYS defined (prevents crash)
       sender: { profileId: "", nickname: "شما", avatarUrl: null },
 
       status: "sending",
@@ -691,8 +705,12 @@ export default function EventChatPage() {
   }
 
   async function doDelete(m: ChatMessage) {
-    const mine = Boolean(m.isMine);
-    if (!mine || m.deleted || !chatId) return;
+    // ✅ NEW: allow delete if:
+    // - message is mine OR
+    // - current user isHost
+    const canDelete = (m.isMine || isHost) && !m.deleted;
+
+    if (!canDelete || !chatId) return;
 
     setMenuForId(null);
     setMenuOpenUpForId(null);
@@ -779,7 +797,7 @@ export default function EventChatPage() {
     return out;
   }, [messages]);
 
-  const hasMore = Boolean(cursor);
+  const hasMore = Boolean(nextCursor);
 
   return (
     <div className="fixed inset-0 bg-zinc-50" dir="rtl" lang="fa">
@@ -852,7 +870,9 @@ export default function EventChatPage() {
                         ? m.createdAtMs
                         : m.optimisticCreatedAtMs ?? Date.now();
 
-                      const canDelete = isMine && !m.deleted;
+                      // ✅ NEW: host can delete anyone
+                      const canDelete = (isMine || isHost) && !m.deleted;
+
                       const openUp = menuOpenUpForId === m.id;
 
                       const sender = m.sender ?? normalizeSender(undefined);
