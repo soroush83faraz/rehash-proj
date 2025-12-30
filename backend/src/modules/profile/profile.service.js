@@ -55,6 +55,10 @@ module.exports.getUserProfile = async (userId) => {
 };
 
 module.exports.updateUserProfile = async (userId, data) => {
+  if (!data || typeof data !== 'object') {
+    throw { status: 400, code: 'INVALID_BODY', message: 'بدنه درخواست معتبر نیست' };
+  }
+
   const allowedGenders = ["MALE", "FEMALE", "OTHER"];
 
   if (data.gender && !allowedGenders.includes(data.gender)) {
@@ -65,9 +69,16 @@ module.exports.updateUserProfile = async (userId, data) => {
     };
   }
 
-  const birthdate = parseBirthdate(data.birthdate);
+  // Prisma ignores `undefined` fields, so partial updates are naturally supported.
+  // We still parse/validate birthdate if provided.
+  const birthdate = Object.prototype.hasOwnProperty.call(data, 'birthdate')
+    ? parseBirthdate(data.birthdate)
+    : undefined;
 
-  // console.log(data)
+  // Prevent accidental null/empty writes for required fields
+  if (Object.prototype.hasOwnProperty.call(data, 'firstName') && (data.firstName === null || data.firstName === '')) {
+    throw { status: 400, code: 'INVALID_FIRSTNAME', message: 'نام معتبر نیست' };
+  }
 
   return prisma.profile.update({
     where: { userId },
@@ -81,13 +92,14 @@ module.exports.updateUserProfile = async (userId, data) => {
     select: {
       firstName: true,
       lastName: true,
-      nickname:true,
+      nickname: true,
       birthdate: true,
       avatarUrl: true,
       gender: true
     }
   });
 };
+
 
 module.exports.updateAvatar = async (userId, avatarUrl) => {
   return prisma.profile.update({

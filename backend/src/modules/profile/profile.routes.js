@@ -1,18 +1,239 @@
 const router = require('express').Router();
-const {requireAuth} = require('../../middleware/auth.middleware.js')
+const { requireAuth } = require('../../middleware/auth.middleware.js');
 
 const {
-    getUserProfile,
-    updateUserProfile,
-    getFavoriteActivities,
-    setFavoriteActivities
+  getUserProfile,
+  updateUserProfile,
+  getFavoriteActivities,
+  setFavoriteActivities
+} = require('./profile.controller.js');
 
-} = require('./profile.controller.js')
+/**
+ * @openapi
+ * tags:
+ *   - name: Profile
+ *     description: User profile and favorites
+ *
+ * components:
+ *   schemas:
+ *     ActivitySummary:
+ *       type: object
+ *       required: [id, name]
+ *       properties:
+ *         id:
+ *           type: string
+ *           example: "a3f2c2a6-9c0e-4e77-9f58-3d4d3f0a4c11"
+ *         name:
+ *           type: string
+ *           example: "کوهنوردی"
+ *         type:
+ *           type: string
+ *           example: "HIKING"
+ *         showcaseImageUrl:
+ *           type: string
+ *           nullable: true
+ *           example: "https://cdn.example.com/activities/hiking.webp"
+ *
+ *     ProfileResponse:
+ *       type: object
+ *       required: [firstName, lastName]
+ *       properties:
+ *         firstName:
+ *           type: string
+ *           example: "پرهام"
+ *         lastName:
+ *           type: string
+ *           example: "بیک"
+ *         nickname:
+ *           type: string
+ *           nullable: true
+ *           example: "Parham"
+ *         birthdate:
+ *           type: string
+ *           format: date-time
+ *           nullable: true
+ *           example: "2002-01-01T00:00:00.000Z"
+ *         avatarUrl:
+ *           type: string
+ *           nullable: true
+ *           example: "https://cdn.example.com/users/uuid/avatar.webp"
+ *         gender:
+ *           type: string
+ *           nullable: true
+ *           example: "MALE"
+ *         favoriteActivities:
+ *           type: array
+ *           description: Present only if favorites were updated via PUT /profile
+ *           items:
+ *             $ref: '#/components/schemas/ActivitySummary'
+ *
+ *     ProfileUpdateRequest:
+ *       type: object
+ *       description: Send only changed fields. Unknown fields are ignored.
+ *       properties:
+ *         firstName:
+ *           type: string
+ *           example: "پرهام"
+ *         lastName:
+ *           type: string
+ *           example: "بیک"
+ *         nickname:
+ *           type: string
+ *           example: "Parham"
+ *         gender:
+ *           type: string
+ *           description: Allowed values are MALE, FEMALE, OTHER
+ *           example: "MALE"
+ *         birthdate:
+ *           type: string
+ *           description: ISO date string (e.g. 2002-01-01)
+ *           example: "2002-01-01"
+ *         activityIds:
+ *           type: array
+ *           description: Optional. If provided, favorites are replaced with this list.
+ *           items:
+ *             type: string
+ *           example: ["d0b6c2fb-0d12-4d9f-9b7e-1fbd2b3e6a5a", "1bf1c0ee-3b5e-4e7a-b9c2-81f0b2b9a1c1"]
+ *
+ *     FavoriteActivitiesRequest:
+ *       type: object
+ *       required: [activityIds]
+ *       properties:
+ *         activityIds:
+ *           type: array
+ *           items:
+ *             type: string
+ *           example: ["d0b6c2fb-0d12-4d9f-9b7e-1fbd2b3e6a5a"]
+ *
+ *     FavoriteActivitiesResponse:
+ *       type: object
+ *       required: [message, data]
+ *       properties:
+ *         message:
+ *           type: string
+ *           example: "لیست علاقه‌مندی‌ها با موفقیت به‌روزرسانی شد"
+ *         data:
+ *           type: array
+ *           items:
+ *             $ref: '#/components/schemas/ActivitySummary'
+ */
 
-router.get('/',requireAuth,getUserProfile)
-router.put('/',requireAuth,updateUserProfile)
+/**
+ * @openapi
+ * /profile:
+ *   get:
+ *     tags: [Profile]
+ *     summary: Get current user's profile
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: OK
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ProfileResponse'
+ *       401:
+ *         description: Unauthorized
+ *       404:
+ *         description: Profile not found
+ */
+router.get('/', requireAuth, getUserProfile);
 
-router.post('/favorites', requireAuth, setFavoriteActivities)
-router.get('/favorites', requireAuth, getFavoriteActivities)
+/**
+ * @openapi
+ * /profile:
+ *   put:
+ *     tags: [Profile]
+ *     summary: Update current user's profile (partial update supported)
+ *     description: |
+ *       Send only the fields the user changed. If `activityIds` is provided,
+ *       favorite activities are replaced with the given list.
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/ProfileUpdateRequest'
+ *     responses:
+ *       200:
+ *         description: Updated profile
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ProfileResponse'
+ *       400:
+ *         description: Bad Request
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       401:
+ *         description: Unauthorized
+ */
+router.put('/', requireAuth, updateUserProfile);
 
-module.exports = router
+/**
+ * @openapi
+ * /profile/favorites:
+ *   post:
+ *     tags: [Profile]
+ *     summary: Replace current user's favorite activities
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/FavoriteActivitiesRequest'
+ *     responses:
+ *       200:
+ *         description: Favorites updated
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/FavoriteActivitiesResponse'
+ *       400:
+ *         description: Bad Request
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       401:
+ *         description: Unauthorized
+ */
+router.post('/favorites', requireAuth, setFavoriteActivities);
+
+/**
+ * @openapi
+ * /profile/favorites:
+ *   get:
+ *     tags: [Profile]
+ *     summary: Get current user's favorite activities
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: OK
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               required: [message, data]
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                   example: "فعالیت های مورد علاقه کاربر با موفقیت دریافت شد"
+ *                 data:
+ *                   type: array
+ *                   items:
+ *                     $ref: '#/components/schemas/ActivitySummary'
+ *       401:
+ *         description: Unauthorized
+ */
+router.get('/favorites', requireAuth, getFavoriteActivities);
+
+module.exports = router;
