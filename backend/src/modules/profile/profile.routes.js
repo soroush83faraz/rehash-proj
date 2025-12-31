@@ -1,11 +1,13 @@
 const router = require('express').Router();
 const { requireAuth } = require('../../middleware/auth.middleware.js');
+const { avatarUpload } = require('../../middleware/upload.middleware.js');
 
 const {
   getUserProfile,
   updateUserProfile,
   getFavoriteActivities,
-  setFavoriteActivities
+  setFavoriteActivities,
+  uploadAvatar
 } = require('./profile.controller.js');
 
 /**
@@ -235,5 +237,51 @@ router.post('/favorites', requireAuth, setFavoriteActivities);
  *         description: Unauthorized
  */
 router.get('/favorites', requireAuth, getFavoriteActivities);
+
+/**
+ * @swagger
+ * /profile/avatar:
+ *   post:
+ *     summary: Upload user profile avatar
+ *     tags: [Profile]
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         multipart/form-data:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - avatar
+ *             properties:
+ *               avatar:
+ *                 type: string
+ *                 format: binary
+ *                 description: Image file (jpeg, png, or webp, max 5MB)
+ *     responses:
+ *       200:
+ *         description: Avatar uploaded successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                 profile:
+ *                   type: object
+ *                   properties:
+ *                     avatarUrl:
+ *                       type: string
+ *       400:
+ *         description: Invalid file or missing avatar
+ *       401:
+ *         description: Unauthorized
+ *       500:
+ *         description: Internal server error
+ */
+
+router.post('/avatar',requireAuth,avatarUpload.single('avatar'),uploadAvatar);
 
 module.exports = router;
