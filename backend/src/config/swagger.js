@@ -34,6 +34,7 @@ module.exports = swaggerJSDoc({
   swaggerDefinition,
   apis: [
     "./src/modules/**/*.routes.js",
-    "./src/docs/**/*.js"
+    "./src/docs/**/*.js",
+    "./src/modules/**/*.docs.js",
   ],
 });

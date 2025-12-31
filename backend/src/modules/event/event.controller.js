@@ -1,6 +1,7 @@
 const { message } = require('../../config/prisma.js');
 const eventService = require('./event.service.js');
-const memberService = require("./member.service.js")
+const memberService = require("./member.service.js");
+const reviewService = require("./review.service.js")
 
 module.exports.addEvent = async (req, res, next) => {
     try {
@@ -150,3 +151,46 @@ module.exports.endEvent = async (req, res, next) => {
     next(err);
   }
 };
+
+
+module.exports.createReview = async (req, res, next) => {
+  try {
+    const userId = req.user.id;
+    const eventId = req.params.id;
+
+    const result = await reviewService.createReview(eventId, userId, req.body);
+    res.status(201).json(result);
+  } catch (err) {
+    next(err);
+  }
+};
+
+module.exports.getReview = async (req, res, next) => {
+  try {
+    const userId = req.user.id;
+    const eventId = req.params.id;
+
+    const data = await reviewService.getReview(
+      eventId,
+      userId,
+    );
+
+    return res.status(200).json(data);
+  } catch (err) {
+    return next(err);
+  }
+};
+
+module.exports.updateReview = async (req, res, next) => {
+  try {
+    const userId = req.user.id;
+    const eventId = req.params.id;
+
+    const result = await reviewService.updateReview(eventId, userId, req.body);
+    return res.status(200).json(result);
+  } catch (err) {
+    return next(err);
+  }
+};
+
+
