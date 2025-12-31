@@ -1,6 +1,6 @@
 const prisma = require("../../config/prisma");
 const jalaali = require("jalaali-js");
-
+const {groupActivitiesLikeActivitiesEndpoint} = require('../../utils/groupActivities.js')
 // ----------------------------
 // Helpers
 // ----------------------------
@@ -42,16 +42,49 @@ function parseBirthdate(value) {
 // ----------------------------
 
 module.exports.getUserProfile = async (userId) => {
-  return prisma.profile.findUnique({
+   const profile = await prisma.profile.findUnique({
     where: { userId },
     select: {
       firstName: true,
       lastName: true,
+      nickname: true,
       birthdate: true,
+      gender: true,
       avatarUrl: true,
-      gender: true
+      id: true // needed for favorites query
     }
   });
+
+  if (!profile) {
+    throw {
+      status: 404,
+      code: "PROFILE_NOT_FOUND",
+      message: "پروفایل یافت نشد."
+    };
+  }
+  const favorites = await prisma.favoriteActivity.findMany({
+    where: { profileId: profile.id },
+    select: {
+      activity: {
+        select: {
+          id: true,
+          name: true,
+          type: true,
+          showcaseImageUrl: true
+        }
+      }
+    }
+  });
+  const favoriteActivities = groupActivitiesLikeActivitiesEndpoint(
+    favorites.map((f) => f.activity)
+  );
+
+  const { id, ...rest } = profile;
+
+    return {
+    ...rest,
+    favoriteActivities
+  };
 };
 
 module.exports.updateUserProfile = async (userId, data) => {
@@ -116,91 +149,3 @@ module.exports.updateAvatar = async (userId, avatarUrl) => {
 };
 
 
-module.exports.getFavoriteActivities = async (userId) => {
-  const profile = await prisma.profile.findUnique({
-    where : { userId },
-    select: { id : true }
-  }
-  )
-  if(!profile){
-    throw{
-      status: 404,
-      code: "PROFILE_NOT_FOUND",
-      message:"پروفایل یافت نشد."
-    }
-  }
-
-  const favorites = await prisma.favoriteActivity.findMany({
-    where: {profileId : profile.id},
-    include:{
-      activity:{
-        select:{
-          id: true,
-          name: true,
-          type: true,
-          showcaseImageUrl: true
-        }
-      }
-    }
-  });
-
-  return favorites.map((fav) => fav.activity);
-};
-
-
-module.exports.setFavoriteActivities = async (userId, activityIds) => {
-
-  const profile = await prisma.profile.findUnique({
-    where:{ userId },
-    select:{
-      id : true
-    }
-  });
-
-  if(!profile){
-    throw{status:404, code: "PROFILE_NOT_FOUND", message : "پروفایل کاربر یافت نشد"}
-  }
-
-  const uniqueIds = Array.from(new Set(activityIds || []));
-  if (uniqueIds.length === 0) {
-    // Just clear all favorites
-    await prisma.favoriteActivity.deleteMany({
-      where: { profileId: profile.id }
-    });
-
-    return [];
-  }
-
-
-  const activities = await prisma.activity.findMany({
-    where:{id: {in: uniqueIds}},
-    select:{
-      id:true,
-      name:true,
-      type:true,
-      showcaseImageUrl:true
-    }
-  });
-
-  if (activities.length !== uniqueIds.length){
-    throw{status:400, code:"INVALID-ACTIVITY-IDS", messsage:"برخی فعالیت ها یافت نشد"};
-  }
-
-
-  await prisma.$transaction(async (tx) => {
-    await tx.favoriteActivity.deleteMany({
-      where: { profileId: profile.id }
-    });
-
-    await tx.favoriteActivity.createMany({
-      data: uniqueIds.map((activityId) => ({
-        profileId: profile.id,
-        activityId
-      }))
-    });
-  });
-
-  // Return the activities we just set
-  return activities;
-
-};

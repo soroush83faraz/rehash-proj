@@ -9,6 +9,17 @@ const {
 
 const { uploadAvatarToStorage } = require('../../utils/storage/avatar.storage.js');
 
+function formatProfile(profile) {
+  if (!profile) return profile;
+
+  return {
+    ...profile,
+    birthdate: profile.birthdate
+      ? profile.birthdate.toISOString().split('T')[0]
+      : null
+  };
+}
+
 module.exports.getUserProfile = async (req, res, next) => {
   try {
     const profile = await getUserProfile(req.user.id);
@@ -20,7 +31,7 @@ module.exports.getUserProfile = async (req, res, next) => {
       });
     }
 
-    return res.json(profile);
+    return res.json(formatProfile(profile));
   } catch (err) {
     next(err);
   }
@@ -40,7 +51,6 @@ module.exports.updateUserProfile = async (req, res, next) => {
 
     // Also allow updating favorite activities from the same update call
     // by passing { activityIds: [..] }.
-    let favorites = undefined;
     if (Object.prototype.hasOwnProperty.call(payload, "activityIds")) {
       const { activityIds } = payload;
       if (!Array.isArray(activityIds)) {
@@ -50,16 +60,14 @@ module.exports.updateUserProfile = async (req, res, next) => {
         });
       }
 
-      favorites = await setFavoriteActivities(req.user.id, activityIds);
+      await setFavoriteActivities(req.user.id, activityIds);
     }
 
-    const updated = await updateUserProfile(req.user.id, data);
+    await updateUserProfile(req.user.id, data);
 
-    // Backward-compatible: keep old response shape, but add favorites if updated.
-    return res.json({
-      ...updated,
-      ...(favorites !== undefined ? { favoriteActivities: favorites } : {})
-    });
+    // Ensure the response shape matches GET /profile (including grouped favoriteActivities)
+    const profile = await getUserProfile(req.user.id);
+    return res.json(formatProfile(profile));
   } catch (err) {
     next(err);
   }
@@ -82,44 +90,6 @@ module.exports.uploadAvatar = async (req, res, next) => {
 
     const updated = await updateAvatar(req.user.id, publicUrl);
     return res.status(200).json(updated);
-  } catch (err) {
-    next(err);
-  }
-};
-
-module.exports.setFavoriteActivities = async (req, res, next) => {
-  try {
-    const userId = req.user.id;
-    const { activityIds } = req.body;
-
-    if (!Array.isArray(activityIds)) {
-      return res.status(400).json({
-        code: "INVALID_BODY",
-        message: "activityIds باید یک آرایه باشد"
-      });
-    }
-
-    const activities = await setFavoriteActivities(userId, activityIds);
-
-    return res.status(200).json({
-      message: "لیست علاقه‌مندی‌ها با موفقیت به‌روزرسانی شد",
-      data: activities
-    });
-  } catch (err) {
-    next(err);
-  }
-};
-
-module.exports.getFavoriteActivities = async (req, res, next) => {
-  try {
-    const userId = req.user.id;
-
-    const activities = await getFavoriteActivities(userId);
-
-    res.status(200).json({
-      message: "فعالیت های مورد علاقه کاربر با موفقیت دریافت شد",
-      data: activities
-    });
   } catch (err) {
     next(err);
   }
