@@ -12,13 +12,7 @@ import RehashBottomSheet from "@/components/ui/drawer/RehashBottomSheet";
 import { ActivityIcon } from "@/components/ui/icons/Icons";
 import type { ActivityCategory, MemberFilter, Event } from "@/types/event";
 export type { ActivityCategory, MemberFilter, Event };
-import {
-  Button,
-  Chip,
-  RangeCalendar,
-  Divider,
-  Spacer,
-} from "@heroui/react";
+import { Button, Chip, RangeCalendar, Divider, Spacer } from "@heroui/react";
 import { Menu, Plus, SlidersHorizontal } from "lucide-react";
 import { CalendarDate } from "@internationalized/date";
 import { I18nProvider } from "@react-aria/i18n";
@@ -139,6 +133,7 @@ export default function MapClient() {
       description: "مشاهده و ویرایش اطلاعات",
       icon: <span className="text-lg">👤</span>, // پروفایل
       onClick: () => {
+        router.push("/profile");
         console.log("گرفتیم رفتیم پروفایل");
       },
     },
@@ -802,7 +797,10 @@ export default function MapClient() {
                   onPress={() => {
                     setDraftIsHostOnly((p) => !p);
                     // Sync سریع: اگر روشن شد، "عضو نیستم" را حذف کن
-                    if (!draftIsHostOnly && draftMemberFilter === "NOT_MEMBER") {
+                    if (
+                      !draftIsHostOnly &&
+                      draftMemberFilter === "NOT_MEMBER"
+                    ) {
                       setDraftMemberFilter("MEMBER");
                     }
                   }}

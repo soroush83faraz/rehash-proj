@@ -32,7 +32,9 @@ const CATEGORY_LABEL: Record<ActivityCategory, string> = {
 };
 
 export default function ActivitiesPage() {
-  const [selectedActivities, setSelectedActivities] = useState<Set<string>>(new Set());
+  const [selectedActivities, setSelectedActivities] = useState<Set<string>>(
+    new Set()
+  );
   const [isLoading, setIsLoading] = useState(false);
 
   const [activitiesByCategory, setActivitiesByCategory] = useState<
@@ -84,7 +86,9 @@ export default function ActivitiesPage() {
   }, [activitiesByCategory]);
 
   // ✅ Build activities for UI with the SAME keys backend sends (name/showcaseImageUrl)
-  const getActivitiesByCategory = (category: ActivityCategory): ActivityForCard[] => {
+  const getActivitiesByCategory = (
+    category: ActivityCategory
+  ): ActivityForCard[] => {
     const list = activitiesByCategory[category] ?? [];
     return list.map((a) => ({
       id: a.id,
@@ -122,7 +126,7 @@ export default function ActivitiesPage() {
       showRehashToast({ message: "فعالیت‌ها ذخیره شد", type: "success" });
 
       setTimeout(() => {
-        window.location.href = "/main-map";
+        window.location.href = "/profile";
       }, 800);
     } catch (error: any) {
       showRehashToast({
@@ -161,10 +165,16 @@ export default function ActivitiesPage() {
         <div className="px-6 pt-6">
           <RehashBackLink href="/profile/first-login" />
 
-          <h1 className="m-0 mb-2 text-right" style={{ fontSize: "1.75rem", fontWeight: 700 }}>
+          <h1
+            className="m-0 mb-2 text-right"
+            style={{ fontSize: "1.75rem", fontWeight: 700 }}
+          >
             فعالیت‌های مورد علاقه‌ات را انتخاب کن
           </h1>
-          <p className="m-0 text-right" style={{ fontSize: "0.938rem", opacity: 0.6 }}>
+          <p
+            className="m-0 text-right"
+            style={{ fontSize: "0.938rem", opacity: 0.6 }}
+          >
             می‌توانی از هر دسته چند تا انتخاب کنی
           </p>
         </div>
@@ -174,11 +184,17 @@ export default function ActivitiesPage() {
             <p className="text-sm text-gray-500">در حال دریافت فعالیت‌ها…</p>
           )}
 
-          {activitiesError && <p className="text-sm text-red-500">{activitiesError}</p>}
-
-          {!isLoadingActivities && !activitiesError && categories.length === 0 && (
-            <p className="text-sm text-gray-500">فعلاً فعالیتی برای نمایش وجود ندارد.</p>
+          {activitiesError && (
+            <p className="text-sm text-red-500">{activitiesError}</p>
           )}
+
+          {!isLoadingActivities &&
+            !activitiesError &&
+            categories.length === 0 && (
+              <p className="text-sm text-gray-500">
+                فعلاً فعالیتی برای نمایش وجود ندارد.
+              </p>
+            )}
 
           {categories.map((cat) => {
             const title = CATEGORY_LABEL[cat];
@@ -222,7 +238,11 @@ export default function ActivitiesPage() {
               onPress={handleSubmit}
               isLoading={isLoading}
               isDisabled={false}
-              text={isLoading ? "در حال ذخیره..." : ` تایید    ${selectedActivities.size}`}
+              text={
+                isLoading
+                  ? "در حال ذخیره..."
+                  : ` تایید    ${selectedActivities.size}`
+              }
               customColor="green"
               customSize="medium"
               isFullWidth

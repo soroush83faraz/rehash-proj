@@ -1,17 +1,23 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 
 import GenderSelector from "./components/genderselector";
 
 import RehashButton from "@/components/ui/buttons/RehashButton";
 import RehashLabel from "@/components/ui/typography/RehashLabel";
+import RehashBackLink from "@/components/ui/navigation/RehashBackLink";
 
 import { DatePicker } from "@heroui/react";
 import { I18nProvider } from "@react-aria/i18n";
 import type { DateValue } from "@internationalized/date";
-import RehashBackLink from "@/components/ui/navigation/RehashBackLink";
+
+import { apiFetch } from "@/lib/api";
+
+// ✅ Your custom bottomsheet + toast (adjust these import paths to wherever you placed them)
+import RehashBottomSheet from "@/components/ui/drawer/RehashBottomSheet";
+import { showRehashToast } from "@/components/ui/feedback/rehashToast";
 
 type Gender = "MALE" | "FEMALE" | "none";
 
@@ -23,6 +29,8 @@ type ProfileResponse = {
   avatarUrl: string | null;
   gender: Gender;
   favoriteActivities: { id: string; name: string }[];
+  // If your backend later adds createdAt/joinDate, we can render it; for now it stays "—"
+  // createdAt?: string;
 };
 
 function calcAge(iso?: string | null) {
@@ -38,14 +46,21 @@ function calcAge(iso?: string | null) {
 }
 
 function toYMD(input: string | null | undefined) {
-  // supports:
-  // - "2002-01-01T00:00:00.000Z" => "2002-01-01"
-  // - "2002-01-01" => "2002-01-01"
-  // - DateValue.toString() (usually "1402-..." in persian calendar) => ❗ can't safely convert here
-  //   So: if it's already YYYY-MM-DD (gregorian), accept it; otherwise fallback to empty.
   if (!input) return "";
   const m = input.match(/^(\d{4})-(\d{2})-(\d{2})/);
   return m ? `${m[1]}-${m[2]}-${m[3]}` : "";
+}
+
+function formatJalaliDate(iso: string | null | undefined) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  // Jalali (Persian calendar) + Farsi digits
+  return new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(d);
 }
 
 function fieldBox(label: string, value: string) {
@@ -71,11 +86,15 @@ export default function ProfilePage() {
   // For datepicker changes: keep a separate string
   const [draftBirthdateRaw, setDraftBirthdateRaw] = useState<string>("");
 
-  const [toast, setToast] = useState<{
-    type: "success" | "error";
-    text: string;
-  } | null>(null);
   const [saving, setSaving] = useState(false);
+
+  // Avatar UI state (preview only)
+  const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string | null>(null);
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
+  const galleryInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Bottomsheet state
+  const [isAvatarSheetOpen, setIsAvatarSheetOpen] = useState(false);
 
   const age = useMemo(() => calcAge(profile?.birthdate), [profile?.birthdate]);
 
@@ -83,22 +102,21 @@ export default function ProfilePage() {
     const run = async () => {
       try {
         setLoading(true);
-        setToast(null);
 
-        const res = await fetch("/api/profile", {
-          method: "GET",
-          cache: "no-store",
-        });
+        const res = await apiFetch("/profile", { method: "GET" });
 
         if (!res.ok) {
           const t = await res.text().catch(() => "");
-          throw new Error(t || "GET /api/profile failed");
+          throw new Error(t || "GET /profile failed");
         }
 
         const data: ProfileResponse = await res.json();
         setProfile(data);
-      } catch (e) {
-        setToast({ type: "error", text: "خطا در دریافت اطلاعات پروفایل" });
+      } catch {
+        showRehashToast({
+          type: "error",
+          message: "خطا در دریافت اطلاعات پروفایل",
+        });
       } finally {
         setLoading(false);
       }
@@ -109,52 +127,48 @@ export default function ProfilePage() {
 
   const startEdit = () => {
     if (!profile) return;
-    setToast(null);
     setDraft(structuredClone(profile));
     setDraftBirthdateRaw(toYMD(profile.birthdate));
     setIsEditing(true);
   };
 
   const cancelEdit = () => {
-    setToast(null);
     setIsEditing(false);
     setDraft(null);
     setDraftBirthdateRaw("");
+    setAvatarPreviewUrl(null);
+    setIsAvatarSheetOpen(false);
   };
 
   const save = async () => {
     if (!draft) return;
 
     setSaving(true);
-    setToast(null);
 
     try {
       // activityIds must be sent (required)
       const activityIds = (profile?.favoriteActivities ?? []).map((a) => a.id);
 
       // birthdate must be YYYY-MM-DD
-      // priority: if user changed via datepicker => draftBirthdateRaw
-      // else keep existing
       const birthdate = draftBirthdateRaw || toYMD(draft.birthdate);
 
       const body = {
         firstName: draft.firstName,
         lastName: draft.lastName,
-        nickname: draft.nickname,
+        nickname: draft.nickname, // ✅ this is what backend uses
         gender: draft.gender,
         birthdate, // YYYY-MM-DD
         activityIds,
       };
 
-      const res = await fetch("/api/profile", {
+      const res = await apiFetch("/profile", {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
 
       if (!res.ok) {
         const t = await res.text().catch(() => "");
-        throw new Error(t || "PUT /api/profile failed");
+        throw new Error(t || "PUT /profile failed");
       }
 
       const updated: ProfileResponse = await res.json();
@@ -163,12 +177,16 @@ export default function ProfilePage() {
       setIsEditing(false);
       setDraft(null);
       setDraftBirthdateRaw("");
+      setAvatarPreviewUrl(null);
 
-      setToast({ type: "success", text: "تغییرات با موفقیت ذخیره شد." });
-    } catch (e) {
-      setToast({
+      showRehashToast({
+        type: "success",
+        message: "تغییرات با موفقیت ذخیره شد.",
+      });
+    } catch {
+      showRehashToast({
         type: "error",
-        text: "ذخیره‌سازی انجام نشد. دوباره تلاش کنید.",
+        message: "ذخیره‌سازی انجام نشد. دوباره تلاش کنید.",
       });
     } finally {
       setSaving(false);
@@ -176,36 +194,45 @@ export default function ProfilePage() {
   };
 
   const avatarSrc =
-    profile?.avatarUrl || "https://placehold.co/128x128/png?text=%20";
+    avatarPreviewUrl ||
+    profile?.avatarUrl ||
+    "https://placehold.co/128x128/png?text=%20";
 
   const fullName = profile
     ? `${profile.firstName ?? ""} ${profile.lastName ?? ""}`.trim()
     : "";
 
+  // ✅ Header text: nickname if exists, else fullname
+  const headerTitle =
+    (profile?.nickname ?? "").trim().length > 0 ? profile!.nickname : fullName;
+
+  // ✅ Jalali birthdate display in read-only
+  const birthdateDisplay = profile?.birthdate
+    ? formatJalaliDate(profile.birthdate)
+    : "ثبت نشده";
+
+  // Membership date: your current API response does not include it
+  // so we keep "—" exactly as you had it. If you add createdAt later,
+  // you can replace with formatJalaliDate(profile.createdAt)
+  const memberSinceDisplay = "—";
+
+  const onPickAvatarFile = (file?: File | null) => {
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    setAvatarPreviewUrl(url);
+    showRehashToast({ type: "info", message: "تصویر انتخاب شد." });
+  };
+
   return (
     <div dir="rtl" className="min-h-screen bg-white">
       <div className="sticky top-1 z-10 bg-white">
         <RehashBackLink href="/map" className="justify-start px-4" />
-
         <div className="flex justify-center items-center text-base font-bold text-gray-900">
           پروفایل کاربر
         </div>
       </div>
 
       <div className="mx-auto max-w-md px-4 pb-10 pt-4">
-        {toast && (
-          <div
-            className={[
-              "mb-4 rounded-2xl px-4 py-3 text-sm ring-1",
-              toast.type === "success"
-                ? "bg-emerald-50 text-emerald-700 ring-emerald-100"
-                : "bg-rose-50 text-rose-700 ring-rose-100",
-            ].join(" ")}
-          >
-            {toast.text}
-          </div>
-        )}
-
         {/* header card */}
         <div className="relative rounded-3xl bg-white p-4 shadow-sm ring-1 ring-gray-100">
           {!isEditing ? (
@@ -213,6 +240,7 @@ export default function ProfilePage() {
               onClick={startEdit}
               className="absolute left-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-gray-50 text-gray-700 ring-1 ring-gray-100 hover:bg-gray-100"
               aria-label="edit profile"
+              type="button"
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
                 <path
@@ -232,20 +260,48 @@ export default function ProfilePage() {
             </button>
           ) : null}
 
+          {/* Avatar (right) + text (left of avatar) */}
           <div className="flex items-center justify-start gap-3 pl-12">
             <div className="relative h-16 w-16 overflow-hidden rounded-full bg-gray-100 ring-1 ring-gray-200">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={avatarSrc}
                 alt="avatar"
                 className="h-full w-full object-cover"
               />
+
+              {/* ✅ Edit avatar icon (only in edit mode) */}
+              {isEditing ? (
+                <button
+                  type="button"
+                  onClick={() => setIsAvatarSheetOpen(true)}
+                  className="absolute -bottom-1 -left-1 flex h-7 w-7 items-center justify-center rounded-full bg-white text-gray-700 shadow-sm ring-1 ring-gray-200"
+                  aria-label="change avatar"
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                    <path
+                      d="M4 7h3l2-2h6l2 2h3v12H4V7Z"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinejoin="round"
+                    />
+                    <path
+                      d="M12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                    />
+                  </svg>
+                </button>
+              ) : null}
             </div>
 
             <div className="min-w-0 text-right">
               <div className="text-lg font-bold text-gray-900">
-                {loading ? "..." : fullName || "—"}
+                {loading ? "..." : headerTitle || "—"}
               </div>
-              <div className="mt-1 text-xs text-gray-500">تاریخ عضویت: —</div>
+              <div className="mt-1 text-xs text-gray-500">
+                تاریخ عضویت: {memberSinceDisplay}
+              </div>
             </div>
           </div>
         </div>
@@ -256,10 +312,8 @@ export default function ProfilePage() {
               {fieldBox("نام", profile?.firstName ?? "—")}
               {fieldBox("نام خانوادگی", profile?.lastName ?? "—")}
               {fieldBox("نام مستعار", profile?.nickname ?? "—")}
-              {fieldBox(
-                "تاریخ تولد",
-                profile?.birthdate ? toYMD(profile.birthdate) : "ثبت نشده"
-              )}
+              {/* ✅ Jalali (Shamsi) date */}
+              {fieldBox("تاریخ تولد", birthdateDisplay)}
               {fieldBox(
                 "جنسیت",
                 profile?.gender === "MALE"
@@ -371,7 +425,6 @@ export default function ProfilePage() {
                         const strValue = date ? date.toString() : "";
                         // NOTE: This might be Persian calendar string; backend needs YYYY-MM-DD (gregorian).
                         // If your DatePicker returns gregorian-like YYYY-MM-DD, this works.
-                        // Otherwise tell me and I’ll convert properly using @internationalized/date conversion.
                         setDraftBirthdateRaw(strValue);
                       }}
                       validationBehavior="native"
@@ -457,6 +510,70 @@ export default function ProfilePage() {
           )}
         </div>
       </div>
+
+      {/* Hidden inputs for camera/gallery */}
+      <input
+        ref={cameraInputRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        className="hidden"
+        onChange={(e) => onPickAvatarFile(e.target.files?.[0])}
+      />
+      <input
+        ref={galleryInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(e) => onPickAvatarFile(e.target.files?.[0])}
+      />
+
+      {/* Avatar picker bottomsheet */}
+      <RehashBottomSheet
+        isOpen={isAvatarSheetOpen}
+        onClose={() => setIsAvatarSheetOpen(false)}
+      >
+        <div className="space-y-3" dir="rtl">
+          <div className="text-right text-sm font-bold text-gray-900">
+            انتخاب تصویر پروفایل
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <RehashButton
+              text="دوربین"
+              type="button"
+              isFullWidth
+              customColor="green"
+              onClick={() => {
+                setIsAvatarSheetOpen(false);
+                cameraInputRef.current?.click();
+              }}
+            />
+            <RehashButton
+              text="گالری"
+              type="button"
+              isFullWidth
+              customColor="white"
+              isBordered
+              onClick={() => {
+                setIsAvatarSheetOpen(false);
+                galleryInputRef.current?.click();
+              }}
+            />
+          </div>
+
+          <div className="pt-1">
+            <RehashButton
+              text="انصراف"
+              type="button"
+              isFullWidth
+              customColor="white"
+              isBordered
+              onClick={() => setIsAvatarSheetOpen(false)}
+            />
+          </div>
+        </div>
+      </RehashBottomSheet>
     </div>
   );
 }
