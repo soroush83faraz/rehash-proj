@@ -1,14 +1,12 @@
-// src/modules/event/event.routes.js
-
-const router = require('express').Router();
-const { requireAuth } = require('../../middleware/auth.middleware.js');
-const controller = require('./event.controller.js');
+const router = require("express").Router();
+const { requireAuth } = require("../../middleware/auth.middleware.js");
+const controller = require("./event.controller.js");
 
 /**
  * @openapi
  * tags:
  *   - name: Events
- *     description: Event creation, search, details, membership
+ *     description: Event creation, search, details, membership, state
  */
 
 /**
@@ -26,6 +24,16 @@ const controller = require('./event.controller.js');
  *       description: Membership role (permission)
  *       enum: [HOST, PARTICIPANT]
  *       example: PARTICIPANT
+ *
+ *     EventState:
+ *       type: string
+ *       description: |
+ *         Computed event state:
+ *         - NOT_STARTED: now <= startTime
+ *         - TAKING_PLACE: now > startTime AND event is not ended
+ *         - ENDED: event ended by host
+ *       enum: [NOT_STARTED, TAKING_PLACE, ENDED]
+ *       example: TAKING_PLACE
  *
  *     RemoveMemberRequest:
  *       type: object
@@ -133,6 +141,15 @@ const controller = require('./event.controller.js');
  *         chatId:
  *           type: string
  *           example: uuid
+ *
+ *     EndEventResponse:
+ *       type: object
+ *       properties:
+ *         message:
+ *           type: string
+ *           example: "رویداد با موفقیت پایان یافت"
+ *         state:
+ *           $ref: '#/components/schemas/EventState'
  */
 
 /**
@@ -163,7 +180,7 @@ const controller = require('./event.controller.js');
  *       404:
  *         description: Related resource not found
  */
-router.post('/', requireAuth, controller.addEvent);
+router.post("/", requireAuth, controller.addEvent);
 
 /**
  * @openapi
@@ -171,6 +188,10 @@ router.post('/', requireAuth, controller.addEvent);
  *   post:
  *     tags: [Events]
  *     summary: Search events (geo + filters)
+ *     description: |
+ *       Returns a list of events. Each result contains `state`.\n
+ *       You can filter by event states using `filter.states` (list).\n
+ *       If `filter.states` is omitted or empty, all states are returned (subject to other filters).
  *     security:
  *       - bearerAuth: []
  *     requestBody:
@@ -183,13 +204,13 @@ router.post('/', requireAuth, controller.addEvent);
  *       200:
  *         description: Search results (may be projected with fields)
  *       400:
- *         description: Bad request (e.g., BAD_LOCATION)
+ *         description: Bad request (e.g., BAD_LOCATION, BAD_STATE)
  *         content:
  *           application/json:
  *             schema:
  *               $ref: '#/components/schemas/ErrorResponse'
  */
-router.post('/search', requireAuth, controller.searchEvents);
+router.post("/search", requireAuth, controller.searchEvents);
 
 // Single event operations --------------------------------------------
 
@@ -199,6 +220,7 @@ router.post('/search', requireAuth, controller.searchEvents);
  *   get:
  *     tags: [Events]
  *     summary: Get event details
+ *     description: Returns event details including computed `state`.
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -220,7 +242,7 @@ router.post('/search', requireAuth, controller.searchEvents);
  *       401:
  *         description: Unauthorized
  */
-router.get('/:id', requireAuth, controller.getEvent);
+router.get("/:id", requireAuth, controller.getEvent);
 
 /**
  * @openapi
@@ -257,7 +279,7 @@ router.get('/:id', requireAuth, controller.getEvent);
  *       401:
  *         description: Unauthorized
  */
-router.patch('/:id', requireAuth, controller.updateEvent);
+router.patch("/:id", requireAuth, controller.updateEvent);
 
 /**
  * @openapi
@@ -265,6 +287,9 @@ router.patch('/:id', requireAuth, controller.updateEvent);
  *   post:
  *     tags: [Events]
  *     summary: Join an event
+ *     description: |
+ *       Join is allowed only if the event has not started yet (state = NOT_STARTED).\n
+ *       If the event has started or ended, join will fail.
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -277,13 +302,13 @@ router.patch('/:id', requireAuth, controller.updateEvent);
  *       200:
  *         description: Joined successfully
  *       400:
- *         description: Cannot join (full, invalid state, etc.)
+ *         description: Cannot join (full, started, ended, etc.)
  *       404:
  *         description: Event not found
  *       401:
  *         description: Unauthorized
  */
-router.post('/:id/join', requireAuth, controller.joinEvent);
+router.post("/:id/join", requireAuth, controller.joinEvent);
 
 /**
  * @openapi
@@ -292,9 +317,9 @@ router.post('/:id/join', requireAuth, controller.joinEvent);
  *     tags: [Events]
  *     summary: Leave an event (member only)
  *     description: |
- *       Changes the caller's membership state to LEFT.
- *       - Host cannot leave their own event.
- *       - REMOVED members cannot leave (they are already inactive).
+ *       Changes the caller's membership state to LEFT.\n
+ *       - Host cannot leave their own event.\n
+ *       - REMOVED members cannot leave (they are already inactive).\n
  *       - If already LEFT, operation is idempotent (returns success).
  *     security:
  *       - bearerAuth: []
@@ -327,7 +352,7 @@ router.post('/:id/join', requireAuth, controller.joinEvent);
  *       401:
  *         description: Unauthorized
  */
-router.post('/:id/leave', requireAuth, controller.leaveEvent);
+router.post("/:id/leave", requireAuth, controller.leaveEvent);
 
 // Membership management (host only) --------------------------------------------
 
@@ -366,7 +391,7 @@ router.post('/:id/leave', requireAuth, controller.leaveEvent);
  *       401:
  *         description: Unauthorized
  */
-router.patch('/:id/remove', requireAuth, controller.removeMember);
+router.patch("/:id/remove", requireAuth, controller.removeMember);
 
 /**
  * @openapi
@@ -403,6 +428,49 @@ router.patch('/:id/remove', requireAuth, controller.removeMember);
  *       401:
  *         description: Unauthorized
  */
-router.patch('/:id/allow', requireAuth, controller.allowRejoin);
+router.patch("/:id/allow", requireAuth, controller.allowRejoin);
+
+/**
+ * @openapi
+ * /events/{id}/end:
+ *   patch:
+ *     tags: [Events]
+ *     summary: End an event (host only)
+ *     description: |
+ *       Marks the event as ended. Only the host can end an event.\n
+ *       After this, the event `state` becomes ENDED.\n
+ *       This action is idempotent: if the event is already ended, it returns success.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Event ID
+ *     responses:
+ *       200:
+ *         description: Event ended (or already ended)
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/EndEventResponse'
+ *       401:
+ *         description: Unauthorized
+ *       403:
+ *         description: Forbidden (not host)
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       404:
+ *         description: Event not found
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ */
+router.patch("/:id/end", requireAuth, controller.endEvent);
 
 module.exports = router;

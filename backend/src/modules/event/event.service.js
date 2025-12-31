@@ -1,4 +1,5 @@
 const prisma = require('../../config/prisma.js');
+const { computeEventState } = require("./event.utils.js");
 
 module.exports.addEvent = async (data) => {
     const {
@@ -140,6 +141,20 @@ module.exports.getEvent = async (eventId, userId) => {
         };
     }
 
+    const eventState = computeEventState({
+      startTime: event.startTime,
+      hasEnded: event.hasEnded,
+    });
+
+    if (event.state !== eventState) {
+      await prisma.event.update({
+        where: { id: eventId },
+        data: { state: eventState },
+      });
+    }
+
+
+
     // 2) Extract lat/lng from PostGIS
     const coords = await prisma.$queryRawUnsafe(
         `
@@ -229,6 +244,8 @@ module.exports.getEvent = async (eventId, userId) => {
             latitude,
             longitude
         },
+        
+        state: eventState,
 
         members,
         ...(isHost ? { removedMembers } : {}),
@@ -238,6 +255,30 @@ module.exports.getEvent = async (eventId, userId) => {
         isMember: Boolean(activeMembership)
     };
 };
+
+
+
+function normalizeStates(list) {
+  const ALLOWED_STATES = new Set(["NOT_STARTED", "TAKING_PLACE", "ENDED"]);
+  
+  if (list == null) return null; // means "no filtering"
+
+  if (!Array.isArray(list)) {
+    throw { status: 400, code: "BAD_STATES", message: "filter.states must be an array." };
+  }
+
+  if (list.length === 0) return null; // empty list => treat as no filtering
+
+  const norm = list.map((s) => String(s).toUpperCase().trim());
+  for (const s of norm) {
+    if (!ALLOWED_STATES.has(s)) {
+      throw { status: 400, code: "BAD_STATE", message: `Invalid state: ${s}` };
+    }
+  }
+
+  // dedupe
+  return [...new Set(norm)];
+}
 
 module.exports.searchEvents = async ({ userId, location, filter, pagination, fields }) => {
   // --------------------------------------------
@@ -268,11 +309,14 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
     dateTo = null,
     excludePast = true,
     is_host = undefined,
-    is_member = undefined   
+    is_member = undefined,
+    states = undefined,  
   } = filter || {};
-
+  
   const { cursor = 0, limit = 20 } = pagination || {};
-
+  
+  const wantedStates = normalizeStates(states);
+  
   // --------------------------------------------
   // Build WHERE clauses
   // --------------------------------------------
@@ -300,10 +344,10 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
         AND m_removed."userId" = '${userId}'
         AND m_removed."state" = 'REMOVED'
     )
-  `);
-
+    `);
+    
   // Date filtering
-  if (excludePast) {
+  if (excludePast && !wantedStates) {
     whereClauses.push(`e."startTime" >= NOW()`);
   }
 
@@ -365,6 +409,22 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
       `);
     }
   }
+
+
+  if (wantedStates) {
+    const list = wantedStates.map((s) => `'${s}'`).join(",");
+
+    whereClauses.push(`
+      (
+        CASE
+          WHEN e."hasEnded" = true THEN 'ENDED'
+          WHEN NOW() <= e."startTime" THEN 'NOT_STARTED'
+          ELSE 'TAKING_PLACE'
+        END
+      ) IN (${list})
+    `);
+  }
+
   
   const WHERE_SQL =
     whereClauses.length > 0
@@ -382,6 +442,15 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
       e.description,
       e."startTime",
       e."maxParticipants",
+
+      e."hasEnded" AS "hasEnded",
+
+      CASE
+        WHEN e."hasEnded" = true THEN 'ENDED'
+        WHEN NOW() <= e."startTime" THEN 'NOT_STARTED'
+        ELSE 'TAKING_PLACE'
+      END AS "state",
+
 
       ${hasLocation ? `
         extensions.ST_Y(e.location) AS latitude,
@@ -455,6 +524,8 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
      startTime: formatted,                // <-- use formatted string
      participantCount: r.participantCount,
      maxParticipants: r.maxParticipants,
+
+     state: r.state,
 
      location: {
        lat: r.latitude,
@@ -536,8 +607,6 @@ module.exports.joinEvent = async (eventId, userId) => {
       eventId_userId: { eventId, userId }
     }
   });
-
-  console.log(existing)
 
   if (existing) {
 
@@ -717,4 +786,24 @@ module.exports.leaveEvent = async (eventId, userId) => {
   });
 
   return { message: 'با موفقیت از رویداد خارج شدید' };
+};
+
+module.exports.endEvent = async (eventId, userId) => {
+  const event = await prisma.event.findUnique({ where: { id: eventId } });
+  if (!event) throw { status: 404, code: "EVENT_NOT_FOUND", message: "رویداد یافت نشد" };
+
+  if (event.hostId !== userId) {
+    throw { status: 403, code: "NOT_HOST", message: "فقط میزبان قادر به پایان دادن رویداد است" };
+  }
+
+  if (event.hasEnded) {
+    return { message: "رویداد قبلاً پایان یافته است", hasEnded: true, state: "ENDED" };
+  }
+
+  await prisma.event.update({
+    where: { id: eventId },
+    data: { hasEnded: true, state: "ENDED" },
+  });
+
+  return { message: "رویداد با موفقیت پایان یافت", hasEnded: true, state: "ENDED" };
 };

@@ -48,6 +48,11 @@ enum EventMemberState {
   REMOVED
 }
 
+enum EventState {
+  NOT_STARTED
+  TAKING_PLACE
+  ENDED
+}
 
 /* -------------------- AUTH & USER -------------------- */
 
@@ -75,6 +80,8 @@ model User {
   hostedEvents   Event[]
   eventMembers   EventMember[]
   refreshTokens  RefreshToken[]
+  
+  eventReviews EventReview[]
 }
 
 model RefreshToken {
@@ -145,6 +152,10 @@ model Event {
   activityId      String
   name            String
   description     String?
+
+  hasEnded        Boolean   @default(false)
+  state           EventState @default(NOT_STARTED)
+
   location        Unsupported("geometry(Point,4326)")?
   startTime       DateTime
   maxParticipants Int
@@ -156,7 +167,25 @@ model Event {
   activity  Activity @relation(fields: [activityId], references: [id])
   members   EventMember[]
   chat      Chat?
+  reviews   EventReview[]
 }
+
+model EventReview {
+  id          String   @id @default(uuid())
+  eventId     String
+  userId      String
+  rating      Int
+  description String?
+  createdAt   DateTime @default(now())
+
+  event Event @relation(fields: [eventId], references: [id])
+  user  User  @relation(fields: [userId], references: [id])
+
+  @@unique([eventId, userId])
+  @@index([eventId])
+  @@index([userId])
+}
+
 
 /* -------------------- EVENT MEMBERSHIP -------------------- */
 
