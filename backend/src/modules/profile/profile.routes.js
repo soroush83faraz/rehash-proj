@@ -143,7 +143,7 @@ router.get('/', requireAuth, getUserProfile);
 /**
  * @openapi
  * /profile:
- *   put:
+ *   patch:
  *     tags: [Profile]
  *     summary: Update current user's profile (partial update supported)
  *     description: |
@@ -173,67 +173,7 @@ router.get('/', requireAuth, getUserProfile);
  *       401:
  *         description: Unauthorized
  */
-router.put('/', requireAuth, updateUserProfile);
+router.patch('/', requireAuth, updateUserProfile);
 
-/**
- * @openapi
- * /profile/favorites:
- *   post:
- *     tags: [Profile]
- *     summary: Replace current user's favorite activities
- *     security:
- *       - bearerAuth: []
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             $ref: '#/components/schemas/FavoriteActivitiesRequest'
- *     responses:
- *       200:
- *         description: Favorites updated
- *         content:
- *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/FavoriteActivitiesResponse'
- *       400:
- *         description: Bad Request
- *         content:
- *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/ErrorResponse'
- *       401:
- *         description: Unauthorized
- */
-router.post('/favorites', requireAuth, setFavoriteActivities);
-
-/**
- * @openapi
- * /profile/favorites:
- *   get:
- *     tags: [Profile]
- *     summary: Get current user's favorite activities
- *     security:
- *       - bearerAuth: []
- *     responses:
- *       200:
- *         description: OK
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               required: [message, data]
- *               properties:
- *                 message:
- *                   type: string
- *                   example: "فعالیت های مورد علاقه کاربر با موفقیت دریافت شد"
- *                 data:
- *                   type: array
- *                   items:
- *                     $ref: '#/components/schemas/ActivitySummary'
- *       401:
- *         description: Unauthorized
- */
-router.get('/favorites', requireAuth, getFavoriteActivities);
 
 module.exports = router;

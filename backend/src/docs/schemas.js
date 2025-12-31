@@ -44,6 +44,25 @@
  *               $ref: '#/components/schemas/Activity'
  */
 
+/**
+ * @openapi
+ * components:
+ *   schemas:
+ *     FavoriteActivityItem:
+ *       type: object
+ *       required: [id, name, showcaseImageUrl]
+ *       properties:
+ *         id:
+ *           type: string
+ *           example: football
+ *         name:
+ *           type: string
+ *           example: فوتبال
+ *         showcaseImageUrl:
+ *           type: string
+ *           format: uri
+ *           example: https://picsum.photos/500/500
+ */
 
 
 // ----------------------------- Events ------------------------------
