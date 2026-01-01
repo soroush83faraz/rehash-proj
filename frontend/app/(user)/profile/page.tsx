@@ -15,7 +15,7 @@ import type { DateValue } from "@internationalized/date";
 
 import { apiFetch } from "@/lib/api";
 
-// ✅ Your custom bottomsheet + toast (adjust these import paths to wherever you placed them)
+// ✅ Your custom bottomsheet + toast
 import RehashBottomSheet from "@/components/ui/drawer/RehashBottomSheet";
 import { showRehashToast } from "@/components/ui/feedback/rehashToast";
 
@@ -29,8 +29,6 @@ type ProfileResponse = {
   avatarUrl: string | null;
   gender: Gender;
   favoriteActivities: { id: string; name: string }[];
-  // If your backend later adds createdAt/joinDate, we can render it; for now it stays "—"
-  // createdAt?: string;
 };
 
 function calcAge(iso?: string | null) {
@@ -55,7 +53,6 @@ function formatJalaliDate(iso: string | null | undefined) {
   if (!iso) return "";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
-  // Jalali (Persian calendar) + Farsi digits
   return new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
     year: "numeric",
     month: "2-digit",
@@ -76,6 +73,20 @@ function fieldBox(label: string, value: string) {
   );
 }
 
+/**
+ * IMPORTANT NOTE ABOUT AVATAR SAVING
+ * Your PUT /profile example does NOT include avatarUrl (or avatar upload).
+ * So we cannot *correctly* persist the chosen file with only PUT /profile.
+ *
+ * This page will:
+ * - Keep the chosen image as a local preview (avatarPreviewUrl)
+ * - If you have an upload endpoint, set it here:
+ *   NEXT_PUBLIC_AVATAR_UPLOAD_PATH="/profile/avatar"
+ *   It should accept multipart/form-data and return { avatarUrl: "https://..." }
+ * - Then we store that returned URL and send it along (if your backend supports it).
+ */
+const AVATAR_UPLOAD_PATH = process.env.NEXT_PUBLIC_AVATAR_UPLOAD_PATH || "";
+
 export default function ProfilePage() {
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<ProfileResponse | null>(null);
@@ -83,17 +94,16 @@ export default function ProfilePage() {
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState<ProfileResponse | null>(null);
 
-  // For datepicker changes: keep a separate string
   const [draftBirthdateRaw, setDraftBirthdateRaw] = useState<string>("");
 
   const [saving, setSaving] = useState(false);
 
-  // Avatar UI state (preview only)
+  // Avatar state
   const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string | null>(null);
+  const [draftAvatarUrl, setDraftAvatarUrl] = useState<string | null>(null); // ✅ what we will persist (if upload exists)
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Bottomsheet state
   const [isAvatarSheetOpen, setIsAvatarSheetOpen] = useState(false);
 
   const age = useMemo(() => calcAge(profile?.birthdate), [profile?.birthdate]);
@@ -129,6 +139,8 @@ export default function ProfilePage() {
     if (!profile) return;
     setDraft(structuredClone(profile));
     setDraftBirthdateRaw(toYMD(profile.birthdate));
+    setDraftAvatarUrl(profile.avatarUrl ?? null);
+    setAvatarPreviewUrl(null);
     setIsEditing(true);
   };
 
@@ -136,8 +148,70 @@ export default function ProfilePage() {
     setIsEditing(false);
     setDraft(null);
     setDraftBirthdateRaw("");
+    setDraftAvatarUrl(null);
+    if (avatarPreviewUrl) URL.revokeObjectURL(avatarPreviewUrl);
     setAvatarPreviewUrl(null);
     setIsAvatarSheetOpen(false);
+  };
+
+  const uploadAvatarIfPossible = async (file: File): Promise<string | null> => {
+    // If you don't have an upload endpoint yet, we cannot persist.
+    if (!AVATAR_UPLOAD_PATH) return null;
+
+    const form = new FormData();
+    // Common keys are: "file" or "avatar". If yours differs, change here.
+    form.append("file", file);
+
+    const res = await apiFetch(AVATAR_UPLOAD_PATH, {
+      method: "POST",
+      // DO NOT set Content-Type manually for FormData
+      headers: {},
+      body: form as unknown as BodyInit,
+    });
+
+    if (!res.ok) {
+      const t = await res.text().catch(() => "");
+      throw new Error(t || "Avatar upload failed");
+    }
+
+    const data = (await res.json()) as { avatarUrl?: string };
+    if (!data?.avatarUrl)
+      throw new Error("Avatar upload response missing avatarUrl");
+    return data.avatarUrl;
+  };
+
+  const onPickAvatarFile = async (file?: File | null) => {
+    if (!file) return;
+
+    // Local preview (immediate UX)
+    if (avatarPreviewUrl) URL.revokeObjectURL(avatarPreviewUrl);
+    const localUrl = URL.createObjectURL(file);
+    setAvatarPreviewUrl(localUrl);
+
+    // Try to upload and get a persistent avatarUrl
+    try {
+      const uploadedUrl = await uploadAvatarIfPossible(file);
+
+      if (uploadedUrl) {
+        setDraftAvatarUrl(uploadedUrl);
+        showRehashToast({
+          type: "success",
+          message: "تصویر پروفایل آپلود شد.",
+        });
+      } else {
+        // No endpoint configured -> can't persist
+        showRehashToast({
+          type: "warning",
+          message:
+            "تصویر انتخاب شد، اما برای ذخیره دائمی باید endpoint آپلود تصویر را فعال کنید.",
+        });
+      }
+    } catch {
+      showRehashToast({
+        type: "error",
+        message: "آپلود تصویر انجام نشد. دوباره تلاش کنید.",
+      });
+    }
   };
 
   const save = async () => {
@@ -146,20 +220,23 @@ export default function ProfilePage() {
     setSaving(true);
 
     try {
-      // activityIds must be sent (required)
       const activityIds = (profile?.favoriteActivities ?? []).map((a) => a.id);
-
-      // birthdate must be YYYY-MM-DD
       const birthdate = draftBirthdateRaw || toYMD(draft.birthdate);
 
-      const body = {
+      // ✅ If your backend supports avatarUrl on PUT /profile, include it.
+      // If it doesn't, backend will ignore/throw. If it throws, remove it and implement a dedicated avatar endpoint.
+      const body: Record<string, unknown> = {
         firstName: draft.firstName,
         lastName: draft.lastName,
-        nickname: draft.nickname, // ✅ this is what backend uses
+        nickname: draft.nickname,
         gender: draft.gender,
-        birthdate, // YYYY-MM-DD
+        birthdate,
         activityIds,
       };
+
+      if (draftAvatarUrl) {
+        body.avatarUrl = draftAvatarUrl;
+      }
 
       const res = await apiFetch("/profile", {
         method: "PUT",
@@ -177,6 +254,8 @@ export default function ProfilePage() {
       setIsEditing(false);
       setDraft(null);
       setDraftBirthdateRaw("");
+      setDraftAvatarUrl(null);
+      if (avatarPreviewUrl) URL.revokeObjectURL(avatarPreviewUrl);
       setAvatarPreviewUrl(null);
 
       showRehashToast({
@@ -195,6 +274,7 @@ export default function ProfilePage() {
 
   const avatarSrc =
     avatarPreviewUrl ||
+    (isEditing ? draftAvatarUrl : null) ||
     profile?.avatarUrl ||
     "https://placehold.co/128x128/png?text=%20";
 
@@ -202,26 +282,14 @@ export default function ProfilePage() {
     ? `${profile.firstName ?? ""} ${profile.lastName ?? ""}`.trim()
     : "";
 
-  // ✅ Header text: nickname if exists, else fullname
   const headerTitle =
     (profile?.nickname ?? "").trim().length > 0 ? profile!.nickname : fullName;
 
-  // ✅ Jalali birthdate display in read-only
   const birthdateDisplay = profile?.birthdate
     ? formatJalaliDate(profile.birthdate)
     : "ثبت نشده";
 
-  // Membership date: your current API response does not include it
-  // so we keep "—" exactly as you had it. If you add createdAt later,
-  // you can replace with formatJalaliDate(profile.createdAt)
   const memberSinceDisplay = "—";
-
-  const onPickAvatarFile = (file?: File | null) => {
-    if (!file) return;
-    const url = URL.createObjectURL(file);
-    setAvatarPreviewUrl(url);
-    showRehashToast({ type: "info", message: "تصویر انتخاب شد." });
-  };
 
   return (
     <div dir="rtl" className="min-h-screen bg-white">
@@ -262,15 +330,19 @@ export default function ProfilePage() {
 
           {/* Avatar (right) + text (left of avatar) */}
           <div className="flex items-center justify-start gap-3 pl-12">
-            <div className="relative h-16 w-16 overflow-hidden rounded-full bg-gray-100 ring-1 ring-gray-200">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={avatarSrc}
-                alt="avatar"
-                className="h-full w-full object-cover"
-              />
+            {/* ✅ FIX #1: remove overflow clipping from the wrapper so the icon won't be cropped */}
+            <div className="relative h-16 w-16">
+              {/* The image itself remains circular and clipped */}
+              <div className="h-16 w-16 overflow-hidden rounded-full bg-gray-100 ring-1 ring-gray-200">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={avatarSrc}
+                  alt="avatar"
+                  className="h-full w-full object-cover"
+                />
+              </div>
 
-              {/* ✅ Edit avatar icon (only in edit mode) */}
+              {/* Edit avatar icon (only in edit mode) */}
               {isEditing ? (
                 <button
                   type="button"
@@ -312,7 +384,6 @@ export default function ProfilePage() {
               {fieldBox("نام", profile?.firstName ?? "—")}
               {fieldBox("نام خانوادگی", profile?.lastName ?? "—")}
               {fieldBox("نام مستعار", profile?.nickname ?? "—")}
-              {/* ✅ Jalali (Shamsi) date */}
               {fieldBox("تاریخ تولد", birthdateDisplay)}
               {fieldBox(
                 "جنسیت",
@@ -423,8 +494,6 @@ export default function ProfilePage() {
                       granularity="day"
                       onChange={(date: DateValue | null) => {
                         const strValue = date ? date.toString() : "";
-                        // NOTE: This might be Persian calendar string; backend needs YYYY-MM-DD (gregorian).
-                        // If your DatePicker returns gregorian-like YYYY-MM-DD, this works.
                         setDraftBirthdateRaw(strValue);
                       }}
                       validationBehavior="native"
@@ -559,17 +628,6 @@ export default function ProfilePage() {
                 setIsAvatarSheetOpen(false);
                 galleryInputRef.current?.click();
               }}
-            />
-          </div>
-
-          <div className="pt-1">
-            <RehashButton
-              text="انصراف"
-              type="button"
-              isFullWidth
-              customColor="white"
-              isBordered
-              onClick={() => setIsAvatarSheetOpen(false)}
             />
           </div>
         </div>
