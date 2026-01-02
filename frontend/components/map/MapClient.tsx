@@ -311,8 +311,10 @@ export default function MapClient() {
   }, [draftIsHostOnly, draftMemberFilter]);
 
   // فقط برای debug
-  const { accessToken } = useAuthStore.getState();
-  console.log("accessToken", accessToken);
+  const accessToken = useAuthStore((s) => s.accessToken);
+  useEffect(() => {
+    console.log("accessToken", accessToken);
+  }, [accessToken]);
 
   const items: SidebarItem[] = [
     {
@@ -352,6 +354,8 @@ export default function MapClient() {
 
   // ✅ fetch activities فقط یک‌بار
   useEffect(() => {
+    if (!accessToken) return; // ✅ تا توکن نیومده، هیچ ریکوئستی نزن
+
     const fetchActivities = async () => {
       try {
         const res = await apiFetch(`/activities`);
@@ -360,7 +364,6 @@ export default function MapClient() {
           console.error("Activities fetch failed:", res.status, t);
           return;
         }
-
         const json: ActivitiesApiResponse = await res.json();
         setActivitiesByCategory(json.data);
       } catch (err) {
@@ -369,7 +372,7 @@ export default function MapClient() {
     };
 
     fetchActivities();
-  }, []);
+  }, [accessToken]);
 
   // ✅ map داینامیک activityId -> category
   const activityIdToCategory = useMemo(() => {
@@ -536,6 +539,22 @@ export default function MapClient() {
       setIsLoadingEvents(false);
     }
   };
+  useEffect(() => {
+    if (!accessToken) return; // ✅
+
+    const dist = getDistForZoom(currentCenter.zoom);
+    fetchEvents(currentCenter.lat, currentCenter.lng, dist);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    accessToken, // ✅ اضافه شد
+    currentCenter,
+    selectedActivities,
+    selectedType,
+    excludePast,
+    memberFilter,
+    isHostOnly,
+    activeDateFilter,
+  ]);
 
   // 🟢 هر وقت مرکز مپ یا فیلترهای اعمال‌شده عوض شدند → fetch جدید
   useEffect(() => {
@@ -1612,7 +1631,7 @@ export default function MapClient() {
                 {/* {activePlaceDetails
                   ? pickLocalName(activePlaceDetails, activePlace?.name)
                   : activePlace?.name || "جزئیات مکان"} */}
-                  {activePlace?.name}
+                {activePlace?.name}
               </h3>
 
               {activePlace && (
