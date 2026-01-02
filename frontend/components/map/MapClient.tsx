@@ -67,18 +67,52 @@ type DateFilter = {
 
 // ---------- Search Types ----------
 type GeocodeResult = {
-  id: string;
+  id: string; // place_id
   name: string;
   lat: number;
   lng: number;
   bbox?: [number, number, number, number];
   raw?: any;
+  distanceKm?: number; // calculated client-side
 };
 
 type SearchTabKey = "events" | "places";
 
+function getPersianFullAddress(details: any, fallback?: string | null) {
+  // 1) اگر details خودش display_name/localname فارسی داشت
+  const dn = details?.display_name;
+  if (
+    typeof dn === "string" &&
+    /[اآبپتثجچحخدذرزژسشصضطظعغفقکگلمنوهی]/.test(dn)
+  ) {
+    return dn;
+  }
+
+  const ln = details?.localname;
+  if (typeof ln === "string" && ln.trim()) {
+    // localname معمولاً فقط اسم است، اما اگر full address بود، استفاده می‌کنیم
+    // اگر فقط اسم بود، باز هم بد نیست؛ ولی ترجیح با display_name است
+  }
+
+  // 2) اگر address array دارد (localname های فارسی)
+  const addrArr = Array.isArray(details?.address) ? details.address : [];
+  const persianParts = addrArr
+    .map((x: any) => x?.localname)
+    .filter((x: any) => typeof x === "string" && x.trim());
+
+  if (persianParts.length > 0) {
+    // از جزئی به کلی: معمولاً ترتیبش خوب است، ولی برای آدرس کامل، همه را با "،" می‌چینیم
+    // اگر خیلی طولانی شد، بعداً می‌توانیم truncate کنیم
+    return persianParts.join("، ");
+  }
+
+  // 3) fallback از سرچ (همان چیزی که قبلاً نشان می‌داد)
+  if (fallback && typeof fallback === "string") return fallback;
+
+  return null;
+}
+
 function RedPin({ size = 34 }: { size?: number }) {
-  // یک marker قرمز معروف (سبک pin)
   return (
     <svg
       width={size}
@@ -103,6 +137,84 @@ function useDebouncedValue<T>(value: T, delayMs: number) {
     return () => clearTimeout(t);
   }, [value, delayMs]);
   return debounced;
+}
+
+// Haversine distance in KM
+function distanceKm(
+  a: { lat: number; lng: number },
+  b: { lat: number; lng: number }
+) {
+  const R = 6371;
+  const dLat = ((b.lat - a.lat) * Math.PI) / 180;
+  const dLng = ((b.lng - a.lng) * Math.PI) / 180;
+
+  const lat1 = (a.lat * Math.PI) / 180;
+  const lat2 = (b.lat * Math.PI) / 180;
+
+  const s =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+
+  const c = 2 * Math.atan2(Math.sqrt(s), Math.sqrt(1 - s));
+  return R * c;
+}
+
+function formatDistance(km?: number) {
+  if (km === undefined || !Number.isFinite(km)) return null;
+  if (km < 1) return `${Math.round(km * 1000)} متر`;
+  if (km < 10) return `${km.toFixed(1)} کیلومتر`;
+  return `${Math.round(km)} کیلومتر`;
+}
+
+function pickLocalName(details: any, fallback?: string) {
+  return (
+    details?.localname ||
+    details?.names?.name ||
+    details?.name ||
+    details?.display_name ||
+    fallback ||
+    "بدون نام"
+  );
+}
+
+function buildAddressLine(details: any) {
+  // Nominatim details sometimes has "address" array; sometimes addresstags.
+  // We create a short line: city/province/country if present.
+  const parts: string[] = [];
+
+  // address array
+  const addrArr = Array.isArray(details?.address) ? details.address : [];
+  const addrNames = addrArr
+    .map((x: any) => x?.localname)
+    .filter(Boolean)
+    .slice(0, 6);
+
+  // if address array has meaningful levels, pick a few from the end too
+  // e.g., Tehran, Tehran Province, Iran
+  if (addrNames.length > 0) {
+    // Remove duplicates while keeping order
+    const uniq: string[] = [];
+    for (const n of addrNames) if (!uniq.includes(n)) uniq.push(n);
+    // Prefer broader location context (last ones)
+    const tail = uniq.slice(Math.max(0, uniq.length - 4));
+    parts.push(...tail);
+  } else if (details?.addresstags && typeof details.addresstags === "object") {
+    const a = details.addresstags;
+    const candidates = [
+      a.city,
+      a.town,
+      a.village,
+      a.county,
+      a.state,
+      a.country,
+    ].filter(Boolean);
+    const uniq: string[] = [];
+    for (const n of candidates) if (!uniq.includes(n)) uniq.push(n);
+    parts.push(...uniq.slice(0, 4));
+  }
+
+  const line = parts.filter(Boolean).join("، ");
+  return line || null;
 }
 
 export default function MapClient() {
@@ -140,6 +252,28 @@ export default function MapClient() {
     lng: INITIAL_VIEW_STATE.longitude,
     zoom: INITIAL_VIEW_STATE.zoom,
   });
+
+  // لوکیشن کاربر (برای مرتب‌سازی نتایج نزدیک)
+  const [userLocation, setUserLocation] = useState<{
+    lat: number;
+    lng: number;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setUserLocation({
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+        });
+      },
+      () => {
+        // ignore (fallback to currentCenter)
+      },
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 30_000 }
+    );
+  }, []);
 
   // ------------------ فیلترهای اعمال‌شده (applied) ------------------
   const [selectedActivities, setSelectedActivities] = useState<string[]>([]);
@@ -184,7 +318,7 @@ export default function MapClient() {
     {
       label: "پروفایل کاربری",
       description: "مشاهده و ویرایش اطلاعات",
-      icon: <span className="text-lg">👤</span>, // پروفایل
+      icon: <span className="text-lg">👤</span>,
       onClick: () => {
         router.push("/profile");
         console.log("گرفتیم رفتیم پروفایل");
@@ -193,7 +327,7 @@ export default function MapClient() {
     {
       label: "فعالیت‌ها",
       description: "لیست فعالیت‌های من",
-      icon: <span className="text-lg">📋</span>, // لیست / فعالیت
+      icon: <span className="text-lg">📋</span>,
       onClick: () => {
         router.push("/SideBar/MyActivities");
         console.log("رفتیم صفحه فعالیت‌ها");
@@ -201,7 +335,7 @@ export default function MapClient() {
     },
     {
       label: "تنظیمات",
-      icon: <span className="text-lg">⚙️</span>, // تنظیمات
+      icon: <span className="text-lg">⚙️</span>,
       onClick: () => {
         console.log("صفحه تنظیمات");
       },
@@ -209,7 +343,7 @@ export default function MapClient() {
     {
       label: "خروج از حساب",
       tone: "danger",
-      icon: <span className="text-lg">🚪</span>, // خروج
+      icon: <span className="text-lg">🚪</span>,
       onClick: () => {
         console.log("خروج کاربر");
       },
@@ -306,33 +440,25 @@ export default function MapClient() {
         ],
       };
 
-      // 🔹 excludePast
       body.filter.excludePast = excludePast;
 
-      // 🔹 فیلتر activity[]
       if (selectedActivities.length > 0) {
         body.filter.activity = selectedActivities;
       }
 
-      // 🔹 فیلتر type
       if (selectedType) {
         body.filter.type = selectedType;
       }
 
-      // ✅ فیلتر isHost طبق داک: is_host (true => فقط میزبان)
       if (isHostOnly) {
         body.filter.is_host = true;
-
-        // اگر میزبان هستی، منطقی/سازگار با UI: عضو نیستم نباید ارسال شود
         body.filter.is_member = true;
       } else {
-        // ✅ فیلتر عضویت (سه‌حالته)
         if (memberFilter !== "ALL") {
           body.filter.is_member = memberFilter === "MEMBER";
         }
       }
 
-      // 🔹 فیلتر زمانی
       if (activeDateFilter?.from) {
         body.filter.dateFrom = activeDateFilter.from;
       }
@@ -345,7 +471,6 @@ export default function MapClient() {
         body: JSON.stringify(body),
       });
 
-      console.log("response", response);
       if (!response.ok) {
         const text = await response.text();
         console.error("Events search failed:", response.status, text);
@@ -355,9 +480,7 @@ export default function MapClient() {
 
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       let data: any[] = await response.json();
-      console.log("raw data", data);
 
-      // اطمینان دوبل روی startTime در فرانت
       if (activeDateFilter?.from || activeDateFilter?.to) {
         const fromTime = activeDateFilter.from
           ? new Date(activeDateFilter.from).getTime()
@@ -386,30 +509,22 @@ export default function MapClient() {
           id: e.id,
           name: e.name,
           description: e.description ?? null,
-
           activity: e.activity,
-
           location: {
             lat: e.location.lat,
             long: e.location.long,
             distance: e.location.distance,
           },
-
           startTime: e.startTime,
-
           participantCount: Number.isFinite(e.participantCount)
             ? e.participantCount
             : 0,
           maxParticipants: Number.isFinite(e.maxParticipants)
             ? e.maxParticipants
             : 0,
-
           isMember: !!e.isMember,
-
           isHost: !!(e.isHost ?? e.is_host),
-
           category: getCategoryForActivityId(e.activity),
-
           icon: e.icon ?? undefined,
         }));
 
@@ -440,8 +555,6 @@ export default function MapClient() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const handleMapMoveEnd = (event: any) => {
     const { longitude, latitude, zoom } = event.viewState;
-    console.log("MoveEnd:", latitude, longitude, zoom);
-
     setCurrentCenter({ lat: latitude, lng: longitude, zoom });
   };
 
@@ -454,15 +567,10 @@ export default function MapClient() {
   };
 
   const openFilterSheet = () => {
-    // sync applied → draft
     setDraftActivities(selectedActivities);
     setDraftType(selectedType);
     setDraftExcludePast(excludePast);
-
-    // ✅ sync سه‌حالته
     setDraftMemberFilter(memberFilter);
-
-    // ✅ sync isHost
     setDraftIsHostOnly(isHostOnly);
 
     if (activeDateFilter?.from || activeDateFilter?.to) {
@@ -497,15 +605,11 @@ export default function MapClient() {
   };
 
   const handleApplyFilters = () => {
-    // draft → applied
     setSelectedActivities(draftActivities);
     setSelectedType(draftType);
     setExcludePast(draftExcludePast);
-
-    // ✅ apply isHost
     setIsHostOnly(draftIsHostOnly);
 
-    // ✅ apply سه‌حالته (با قاعده sync)
     if (draftIsHostOnly && draftMemberFilter === "NOT_MEMBER") {
       setMemberFilter("MEMBER");
     } else {
@@ -548,11 +652,8 @@ export default function MapClient() {
     setDraftActivities([]);
     setDraftType("");
     setDraftExcludePast(true);
-
     setDraftMemberFilter("ALL");
-
     setDraftIsHostOnly(false);
-
     setDraftDateRange(null);
   };
 
@@ -562,7 +663,6 @@ export default function MapClient() {
     );
   };
 
-  // ✅ UI جدید برای فیلتر عضویت (سه مستطیل)
   const MemberFilterBox = ({
     value,
     label,
@@ -597,18 +697,21 @@ export default function MapClient() {
   };
 
   // -------------------------------
-  // Search Overlay (Professional)
+  // Search Overlay
   // -------------------------------
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchTab, setSearchTab] = useState<SearchTabKey>("events");
   const [searchQuery, setSearchQuery] = useState("");
+
+  // 🔹 این state برای نمایش query روی SearchBar اصلی (حتی وقتی overlay بسته است)
+  const [activeSearchQuery, setActiveSearchQuery] = useState<string>("");
+
   const debouncedQuery = useDebouncedValue(searchQuery, 350);
 
-  // --- Event Search Results (client-side)
+  // --- Event Search Results
   const eventSearchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q || q.length < 2) return [];
-    // روی name + description سرچ می‌کنیم
     return events
       .filter((e) => {
         const n = (e.name || "").toLowerCase();
@@ -618,7 +721,7 @@ export default function MapClient() {
       .slice(0, 30);
   }, [searchQuery, events]);
 
-  // --- Place Search Results (OSM)
+  // --- Place Search Results
   const [placeResults, setPlaceResults] = useState<GeocodeResult[]>([]);
   const [isSearchingPlaces, setIsSearchingPlaces] = useState(false);
   const [placesError, setPlacesError] = useState<string | null>(null);
@@ -627,10 +730,28 @@ export default function MapClient() {
   // --- Selected Place BottomSheet
   const [isPlaceSheetOpen, setIsPlaceSheetOpen] = useState(false);
   const [activePlace, setActivePlace] = useState<GeocodeResult | null>(null);
-  const [activePlaceDetails, setActivePlaceDetails] = useState<any | null>(null);
+  const [activePlaceDetails, setActivePlaceDetails] = useState<any | null>(
+    null
+  );
   const [isLoadingPlaceDetails, setIsLoadingPlaceDetails] = useState(false);
 
-  const closeSearch = () => {
+  const clearSearchEverywhere = () => {
+    setSearchQuery("");
+    setActiveSearchQuery("");
+    setPlaceResults([]);
+    setPlacesError(null);
+    setIsSearchingPlaces(false);
+
+    // close place sheet if open
+    setIsPlaceSheetOpen(false);
+    setActivePlace(null);
+    setActivePlaceDetails(null);
+
+    // abort pending request
+    if (placesAbortRef.current) placesAbortRef.current.abort();
+  };
+
+  const closeSearchOverlay = () => {
     setIsSearchOpen(false);
   };
 
@@ -646,23 +767,31 @@ export default function MapClient() {
   };
 
   const onSelectPlace = async (place: GeocodeResult) => {
-    setActivePlace(place);
+    const shortName =
+      (place.raw?.name_fa as string) ||
+      (place.raw?.localname as string) ||
+      (place.raw?.name as string) ||
+      place.name; // fallback
+
+    setActivePlace({
+      ...place,
+      name: place.raw?.name || shortName, // ✅ از اول title فقط اسم
+    });
     setIsPlaceSheetOpen(true);
     setActivePlaceDetails(null);
     setIsLoadingPlaceDetails(true);
 
     try {
-      const res = await fetch(`/api/geocode/details?place_id=${encodeURIComponent(place.id)}`);
+      const res = await fetch(
+        `/api/geocode/details?place_id=${encodeURIComponent(place.id)}`
+      );
       if (!res.ok) {
-        const t = await res.text();
-        console.error("Place details failed:", res.status, t);
         setActivePlaceDetails({ error: "خطا در دریافت جزئیات مکان" });
         return;
       }
       const json = await res.json();
       setActivePlaceDetails(json?.data ?? json);
     } catch (e) {
-      console.error("Place details error:", e);
       setActivePlaceDetails({ error: "مشکلی در ارتباط با سرور پیش آمد" });
     } finally {
       setIsLoadingPlaceDetails(false);
@@ -670,15 +799,12 @@ export default function MapClient() {
   };
 
   const onSelectEvent = (ev: Event) => {
-    // هم flyTo هم باز کردن مودال event
     flyTo(ev.location.long, ev.location.lat, Math.max(currentCenter.zoom, 15));
     setActiveEventId(ev.id);
-    closeSearch();
+    closeSearchOverlay();
   };
 
-  // live search places when:
-  // - tab is places
-  // - debouncedQuery changes
+  // --- live search places + sort by proximity
   useEffect(() => {
     const q = debouncedQuery.trim();
     if (searchTab !== "places") return;
@@ -687,10 +813,13 @@ export default function MapClient() {
       setPlaceResults([]);
       setPlacesError(null);
       setIsSearchingPlaces(false);
+      setActiveSearchQuery("");
       return;
     }
 
-    // abort previous
+    // وقتی کاربر تایپ می‌کند، همان لحظه activeSearchQuery را هم set می‌کنیم
+    setActiveSearchQuery(q);
+
     if (placesAbortRef.current) {
       placesAbortRef.current.abort();
     }
@@ -702,24 +831,58 @@ export default function MapClient() {
         setIsSearchingPlaces(true);
         setPlacesError(null);
 
-        // محدود به ایران (اختیاری؛ اگر نمی‌خواهی حذف کن)
-        const url = `/api/geocode?q=${encodeURIComponent(q)}&countrycodes=ir&limit=10`;
+        const url = `/api/geocode?q=${encodeURIComponent(
+          q
+        )}&countrycodes=ir&limit=15`;
         const res = await fetch(url, { signal: ac.signal });
 
         if (!res.ok) {
-          const text = await res.text();
-          console.error("Geocode failed:", res.status, text);
           setPlacesError("خطا در دریافت نتایج مکان");
           setPlaceResults([]);
           return;
         }
 
         const json = await res.json();
-        const data: GeocodeResult[] = Array.isArray(json?.data) ? json.data : [];
-        setPlaceResults(data);
+        const data: GeocodeResult[] = Array.isArray(json?.data)
+          ? json.data
+          : [];
+
+        const ref = userLocation ?? {
+          lat: currentCenter.lat,
+          lng: currentCenter.lng,
+        };
+
+        const withDist = data.map((x) => {
+          // ✅ این همان چیزی است که قبلاً به عنوان title می‌دیدی (قبل از load شدن details)
+          // یعنی رشته‌ی کاملِ نمایش داده شده از سرچ
+          const fullFaAddress =
+            (x.raw?.display_name_fa as string) ||
+            (x.raw?.display_name as string) ||
+            x.name; // اگر API شما همین x.name را full address می‌دهد
+
+          // ✅ اسم کوتاه برای label/title
+          const shortName =
+            (x.raw?.name_fa as string) ||
+            (x.raw?.localname as string) ||
+            (x.raw?.name as string) ||
+            // اگر name کوتاه نبود، حداقل از fullFaAddress یک تکه کوتاه بردار
+            String(fullFaAddress).split("،")[0]?.trim() ||
+            x.name;
+
+          return {
+            ...x,
+            name: shortName, // فقط اسم کوتاه
+            raw: { ...(x.raw ?? {}), fullFaAddress }, // ✅ آدرس کامل سرچ را ذخیره کن
+            distanceKm: distanceKm(ref, { lat: x.lat, lng: x.lng }),
+          };
+        });
+
+        // ✅ Sort by distance first (closest first)
+        withDist.sort((a, b) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0));
+
+        setPlaceResults(withDist);
       } catch (e: any) {
         if (e?.name === "AbortError") return;
-        console.error("Geocode error:", e);
         setPlacesError("مشکلی در ارتباط با سرور پیش آمد");
         setPlaceResults([]);
       } finally {
@@ -728,29 +891,28 @@ export default function MapClient() {
     };
 
     run();
-  }, [debouncedQuery, searchTab]);
+  }, [
+    debouncedQuery,
+    searchTab,
+    userLocation,
+    currentCenter.lat,
+    currentCenter.lng,
+  ]);
 
-  // Enter behavior (go to first result)
+  // Enter behavior
   const handleSearchEnter = () => {
     if (searchTab === "places") {
       const first = placeResults[0];
       if (!first) return;
       flyTo(first.lng, first.lat, 15);
-      closeSearch();
-      // نکته: نتایج باید marker داشته باشند (می‌مانند)؛ bottomsheet فقط با click روی marker باز می‌شود
-      // اگر دوست داری Enter هم bottomsheet باز کند، این خط را فعال کن:
-      // void onSelectPlace(first);
+      closeSearchOverlay();
       return;
     }
 
-    // events
     const firstEv = eventSearchResults[0];
     if (!firstEv) return;
     onSelectEvent(firstEv);
   };
-
-  // وقتی tab عوض شد، همان query پابرجاست و سرچ مربوطه اتفاق می‌افتد
-  // برای events نیاز به effect جدا نداریم چون useMemo است.
 
   // -------------------------------
   // Render
@@ -767,7 +929,7 @@ export default function MapClient() {
           mapRef.current = e?.target ?? null;
         }}
       >
-        {/* --- Event Markers (existing) --- */}
+        {/* --- Event Markers --- */}
         {events.map((ev) => (
           <Marker
             key={ev.id}
@@ -793,39 +955,49 @@ export default function MapClient() {
           </Marker>
         ))}
 
-        {/* --- Place Search Red Markers --- */}
+        {/* --- Place Search Red Markers + label --- */}
         {placeResults.map((p) => (
-          <Marker key={`place-${p.id}`} longitude={p.lng} latitude={p.lat} anchor="bottom">
+          <Marker
+            key={`place-${p.id}`}
+            longitude={p.lng}
+            latitude={p.lat}
+            anchor="bottom"
+          >
             <div
-              className="cursor-pointer"
+              className="cursor-pointer flex flex-col items-center gap-1"
               onClick={(e) => {
                 e.stopPropagation();
                 void onSelectPlace(p);
               }}
               title={p.name}
             >
+              {/* label */}
+              <div
+                className="
+                  max-w-[150px]
+                  px-2 py-1
+                  rounded-full
+                  bg-white
+                  border border-gray-200
+                  shadow-sm
+                  text-[11px]
+                  text-gray-800
+                  whitespace-nowrap
+                  overflow-hidden
+                  text-ellipsis
+                  direction-rtl
+                  text-right
+                "
+                style={{ direction: "rtl", unicodeBidi: "plaintext" }}
+              >
+                {p.name}
+              </div>
+
               <RedPin />
             </div>
           </Marker>
         ))}
       </MapView>
-
-      {/* نوار وضعیت لودینگ/خطا */}
-      {/* <div
-        className="
-          absolute bottom-24 left-3 z-20
-          bg-white/90 rounded-md px-2.5 py-1.5
-          text-[11px] shadow-sm
-          flex items-center gap-2
-          rtl
-        "
-      >
-        {isLoadingEvents && <span>در حال دریافت ایونت‌ها...</span>}
-        {!isLoadingEvents && !eventsError && (
-          <span>تعداد ایونت‌ها: {events.length}</span>
-        )}
-        {eventsError && <span className="text-red-500">{eventsError}</span>}
-      </div> */}
 
       {/* دکمه آیکون فیلتر روی مپ */}
       <div className="absolute bottom-4 left-4 z-30">
@@ -850,7 +1022,6 @@ export default function MapClient() {
           color="success"
           onPress={() => {
             router.push("/AddEvent");
-            console.log("رفتیم صفحه فعالیت‌ها");
           }}
           className="shadow-xl"
           aria-label="افزودن"
@@ -938,9 +1109,7 @@ export default function MapClient() {
         isOpen={isFilterSheetOpen}
         onClose={() => setIsFilterSheetOpen(false)}
       >
-        {/* Wrapper: کل bottomsheet را به ستون تقسیم می‌کنیم */}
         <div className="rtl text-right flex flex-col h-[80vh]">
-          {/* Content (Scrollable) */}
           <div className="flex-1 overflow-y-auto px-4 pt-4 pb-20">
             <div className="flex items-center justify-between mb-1">
               <h2 className="text-base font-semibold">فیلتر رویدادها</h2>
@@ -956,7 +1125,6 @@ export default function MapClient() {
 
             <Divider className="my-3" />
 
-            {/* فیلتر زمانی */}
             <section className="space-y-2">
               <h3 className="text-sm font-semibold">بازه زمانی</h3>
               <p className="text-[11px] text-gray-500">
@@ -982,7 +1150,6 @@ export default function MapClient() {
 
             <Divider className="my-3" />
 
-            {/* ✅ فیلتر عضویت (سه مستطیل) */}
             <section className="space-y-2">
               <h3 className="text-sm font-semibold">عضویت در رویداد</h3>
               <p className="text-[11px] text-gray-500">
@@ -1002,7 +1169,6 @@ export default function MapClient() {
 
             <Divider className="my-3" />
 
-            {/* ✅ isHost (مثل پنهان کردن گذشته) */}
             <section className="grid grid-cols-1 gap-3">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex flex-col text-right">
@@ -1018,7 +1184,10 @@ export default function MapClient() {
                   color={draftIsHostOnly ? "success" : "default"}
                   onPress={() => {
                     setDraftIsHostOnly((p) => !p);
-                    if (!draftIsHostOnly && draftMemberFilter === "NOT_MEMBER") {
+                    if (
+                      !draftIsHostOnly &&
+                      draftMemberFilter === "NOT_MEMBER"
+                    ) {
                       setDraftMemberFilter("MEMBER");
                     }
                   }}
@@ -1030,11 +1199,12 @@ export default function MapClient() {
 
             <Divider className="my-3" />
 
-            {/* excludePast */}
             <section className="grid grid-cols-1 gap-3">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex flex-col text-right">
-                  <span className="text-sm font-semibold">پنهان کردن گذشته</span>
+                  <span className="text-sm font-semibold">
+                    پنهان کردن گذشته
+                  </span>
                   <span className="text-[11px] text-gray-500">
                     رویدادهایی که زمان شروع‌شان گذشته را نمایش نده.
                   </span>
@@ -1053,11 +1223,9 @@ export default function MapClient() {
 
             <Divider className="my-3" />
 
-            {/* فیلتر بر اساس خود رویدادها (activity[]) */}
             <section className="space-y-3">
               <h3 className="text-sm font-semibold">نوع فعالیت‌ها</h3>
 
-              {/* ورزشی */}
               {groupedActivities.SPORTS.length > 0 && (
                 <div className="space-y-1">
                   <h4 className="text-xs font-semibold text-gray-600">ورزشی</h4>
@@ -1081,10 +1249,11 @@ export default function MapClient() {
                 </div>
               )}
 
-              {/* تفریحی */}
               {groupedActivities.FUN.length > 0 && (
                 <div className="space-y-1">
-                  <h4 className="text-xs font-semibold text-gray-600">تفریحی</h4>
+                  <h4 className="text-xs font-semibold text-gray-600">
+                    تفریحی
+                  </h4>
                   <div className="flex flex-wrap gap-2">
                     {groupedActivities.FUN.map((opt) => {
                       const selected = draftActivities.includes(opt.id);
@@ -1105,7 +1274,6 @@ export default function MapClient() {
                 </div>
               )}
 
-              {/* فکری */}
               {groupedActivities.INTELLECTUAL.length > 0 && (
                 <div className="space-y-1">
                   <h4 className="text-xs font-semibold text-gray-600">
@@ -1133,7 +1301,6 @@ export default function MapClient() {
             </section>
           </div>
 
-          {/* Footer (Sticky) */}
           <div className="fixed right-0 left-0 bottom-0 bg-white border-t border-gray-200 p-4">
             <div className="flex gap-3">
               <Button
@@ -1160,12 +1327,10 @@ export default function MapClient() {
       )}
 
       {/* ------------------------------ */}
-      {/* Bottom Search Bar (rounded-full) */}
+      {/* Top Search Bar (shows activeSearchQuery + clear X) */}
       {/* ------------------------------ */}
       <div className="fixed left-0 right-0 top-4 z-50 px-4 rtl">
-        <button
-          type="button"
-          onClick={() => setIsSearchOpen(true)}
+        <div
           className="
             w-full max-w-xl mx-auto
             bg-white/95 backdrop-blur
@@ -1176,18 +1341,36 @@ export default function MapClient() {
             border border-gray-200
           "
         >
-          <div className="shrink-0">
-            <Search className="w-5 h-5 text-gray-500" />
-          </div>
-          <div className="flex-1 text-right">
-            <div className="text-sm text-gray-800 font-medium">
-              جست‌وجو
+          <button
+            type="button"
+            onClick={() => setIsSearchOpen(true)}
+            className="flex items-center gap-3 flex-1 min-w-0"
+          >
+            <div className="shrink-0">
+              <Search className="w-5 h-5 text-gray-500" />
             </div>
-            {/* <div className="text-[11px] text-gray-500">
-              رویداد یا مکان 
-            </div> */}
-          </div>
-        </button>
+
+            <div className="flex-1 text-right min-w-0">
+              <div className="text-sm text-gray-800 font-medium truncate">
+                {activeSearchQuery ? activeSearchQuery : "جست‌وجو"}
+              </div>
+            </div>
+          </button>
+
+          {/* ✅ clear button only when we have an active search */}
+          {activeSearchQuery && (
+            <Button
+              isIconOnly
+              radius="full"
+              size="sm"
+              variant="light"
+              onPress={clearSearchEverywhere}
+              aria-label="پاک کردن جستجو"
+            >
+              <X className="w-4 h-4" />
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* ------------------------------ */}
@@ -1197,10 +1380,11 @@ export default function MapClient() {
         className={[
           "fixed inset-0 z-[70] bg-white rtl",
           "transition-all duration-200",
-          isSearchOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none",
+          isSearchOpen
+            ? "opacity-100 pointer-events-auto"
+            : "opacity-0 pointer-events-none",
         ].join(" ")}
       >
-        {/* Top bar */}
         <div className="px-4 pt-4">
           <div className="flex items-center gap-2">
             <Button
@@ -1218,10 +1402,38 @@ export default function MapClient() {
                 radius="full"
                 size="lg"
                 variant="bordered"
-                placeholder={searchTab === "events" ? "جستجوی رویداد..." : "جستجوی مکان..."}
+                placeholder={
+                  searchTab === "events" ? "جستجوی رویداد..." : "جستجوی مکان..."
+                }
                 value={searchQuery}
-                onValueChange={setSearchQuery}
+                onValueChange={(v) => {
+                  setSearchQuery(v);
+
+                  // وقتی در places تایپ می‌کند، همزمان activeSearchQuery هم update شود
+                  // (تا وقتی نتیجه آمد، سرچ بار بالا همان متن را نشان دهد)
+                  if (searchTab === "places") {
+                    setActiveSearchQuery(v.trim());
+                  }
+                }}
                 startContent={<Search className="w-5 h-5 text-gray-500" />}
+                endContent={
+                  searchQuery ? (
+                    <button
+                      type="button"
+                      className="p-1"
+                      onClick={() => {
+                        setSearchQuery("");
+                        if (searchTab === "places") {
+                          setActiveSearchQuery("");
+                          setPlaceResults([]);
+                        }
+                      }}
+                      aria-label="پاک کردن"
+                    >
+                      <X className="w-4 h-4 text-gray-500" />
+                    </button>
+                  ) : null
+                }
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
                     e.preventDefault();
@@ -1234,9 +1446,14 @@ export default function MapClient() {
 
           <div className="mt-4">
             <Tabs
-            size="lg"
+              size="lg"
               selectedKey={searchTab}
-              onSelectionChange={(k) => setSearchTab(k as SearchTabKey)}
+              onSelectionChange={(k) => {
+                setSearchTab(k as SearchTabKey);
+
+                // اگر کاربر tab را از places به events برد و نمی‌خواهی activeSearchQuery پاک شود، دست نزن.
+                // اینجا فقط رفتار منسجم می‌گذاریم: اگر رفت events، activeSearchQuery را دست نمی‌زنیم.
+              }}
               color="success"
               radius="full"
               variant="underlined"
@@ -1249,8 +1466,10 @@ export default function MapClient() {
           <Divider className="my-4" />
         </div>
 
-        {/* Results */}
-        <div className="px-4 pb-6 overflow-y-auto" style={{ maxHeight: "calc(100vh - 170px)" }}>
+        <div
+          className="px-4 pb-6 overflow-y-auto"
+          style={{ maxHeight: "calc(100vh - 170px)" }}
+        >
           {/* Events Tab */}
           {searchTab === "events" && (
             <div className="space-y-3">
@@ -1298,11 +1517,12 @@ export default function MapClient() {
                 </Listbox>
               )}
 
-              {searchQuery.trim().length >= 2 && eventSearchResults.length === 0 && (
-                <div className="text-sm text-gray-600">
-                  نتیجه‌ای برای این عبارت پیدا نشد.
-                </div>
-              )}
+              {searchQuery.trim().length >= 2 &&
+                eventSearchResults.length === 0 && (
+                  <div className="text-sm text-gray-600">
+                    نتیجه‌ای برای این عبارت پیدا نشد.
+                  </div>
+                )}
             </div>
           )}
 
@@ -1317,13 +1537,8 @@ export default function MapClient() {
                     ? "در حال جستجو..."
                     : placesError
                     ? placesError
-                    : `نتایج: ${placeResults.length}`}
+                    : `نتایج نزدیک: ${placeResults.length}`}
                 </div>
-                {placeResults.length > 0 && (
-                  <div className="text-[11px] text-gray-500">
-                    همه نتایج روی نقشه با پین قرمز نمایش داده می‌شوند.
-                  </div>
-                )}
               </div>
 
               {placeResults.length > 0 && (
@@ -1335,7 +1550,7 @@ export default function MapClient() {
                       className="py-3"
                       onClick={() => {
                         flyTo(p.lng, p.lat, 15);
-                        closeSearch();
+                        closeSearchOverlay();
                       }}
                     >
                       <div className="flex items-start gap-3">
@@ -1346,8 +1561,11 @@ export default function MapClient() {
                           <div className="font-semibold text-sm text-gray-900 line-clamp-1">
                             {p.name}
                           </div>
-                          <div className="text-[11px] text-gray-500 mt-1">
-                            lat: {p.lat.toFixed(5)} | lng: {p.lng.toFixed(5)}
+                          <div className="text-[11px] text-gray-500 mt-1 flex items-center gap-2">
+                            <span>{formatDistance(p.distanceKm) ?? ""}</span>
+                            <span className="opacity-60">
+                              lat: {p.lat.toFixed(5)} | lng: {p.lng.toFixed(5)}
+                            </span>
                           </div>
                         </div>
                       </div>
@@ -1356,16 +1574,20 @@ export default function MapClient() {
                 </Listbox>
               )}
 
-              {searchQuery.trim().length >= 2 && !isSearchingPlaces && placeResults.length === 0 && !placesError && (
-                <div className="text-sm text-gray-600">
-                  نتیجه‌ای برای این عبارت پیدا نشد.
-                </div>
-              )}
+              {searchQuery.trim().length >= 2 &&
+                !isSearchingPlaces &&
+                placeResults.length === 0 &&
+                !placesError && (
+                  <div className="text-sm text-gray-600">
+                    نتیجه‌ای برای این عبارت پیدا نشد.
+                  </div>
+                )}
 
               <Divider className="my-4" />
 
               <div className="text-[11px] text-gray-500 leading-5">
-                نکته: برای مشاهده جزئیات کامل هر مکان، روی پین قرمز روی نقشه کلیک کن تا BottomSheet باز شود.
+                نتایج به ترتیب نزدیک‌ترین مکان‌ها نمایش داده می‌شوند و روی نقشه
+                با پین قرمز مشخص هستند.
               </div>
             </div>
           )}
@@ -1373,7 +1595,7 @@ export default function MapClient() {
       </div>
 
       {/* ------------------------------ */}
-      {/* Place Details BottomSheet */}
+      {/* Place Details BottomSheet (clean fields) */}
       {/* ------------------------------ */}
       <RehashBottomSheet
         isOpen={isPlaceSheetOpen}
@@ -1387,11 +1609,19 @@ export default function MapClient() {
           <div className="flex items-start justify-between gap-3">
             <div className="flex-1 min-w-0">
               <h3 className="text-base font-bold text-gray-900">
-                {activePlace?.name || "جزئیات مکان"}
+                {/* {activePlaceDetails
+                  ? pickLocalName(activePlaceDetails, activePlace?.name)
+                  : activePlace?.name || "جزئیات مکان"} */}
+                  {activePlace?.name}
               </h3>
+
               {activePlace && (
-                <div className="text-[11px] text-gray-500 mt-1">
-                  lat: {activePlace.lat.toFixed(5)} | lng: {activePlace.lng.toFixed(5)}
+                <div className="text-[11px] text-gray-500 mt-1 flex items-center gap-2 flex-wrap">
+                  <span>{formatDistance(activePlace.distanceKm) ?? ""}</span>
+                  <span className="opacity-60">
+                    lat: {activePlace.lat.toFixed(5)} | lng:{" "}
+                    {activePlace.lng.toFixed(5)}
+                  </span>
                 </div>
               )}
             </div>
@@ -1400,56 +1630,74 @@ export default function MapClient() {
             </div>
           </div>
 
-          <Divider />
+          {/* <Divider /> */}
 
           {isLoadingPlaceDetails && (
             <div className="text-sm text-gray-600">در حال دریافت جزئیات...</div>
           )}
 
           {!isLoadingPlaceDetails && activePlaceDetails?.error && (
-            <div className="text-sm text-red-500">{activePlaceDetails.error}</div>
-          )}
-
-          {!isLoadingPlaceDetails && activePlaceDetails && !activePlaceDetails?.error && (
-            <div className="space-y-2">
-              <div className="text-xs text-gray-500">
-                جزئیات از OpenStreetMap / Nominatim
-              </div>
-
-              {/* نمایش خلاصه دوستانه */}
-              <div className="p-3 rounded-xl border border-gray-200 bg-white">
-                <div className="text-sm font-semibold text-gray-900">
-                  {activePlaceDetails?.localname ||
-                    activePlaceDetails?.names?.name ||
-                    activePlace?.name}
-                </div>
-
-                {activePlaceDetails?.addresstags && (
-                  <div className="mt-2 text-[12px] text-gray-700 leading-6">
-                    {Object.entries(activePlaceDetails.addresstags).slice(0, 8).map(([k, v]) => (
-                      <div key={k} className="flex gap-2">
-                        <span className="text-gray-500">{k}:</span>
-                        <span className="truncate">{String(v)}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Raw JSON برای debug/کامل */}
-              <details className="p-3 rounded-xl border border-gray-200 bg-gray-50">
-                <summary className="cursor-pointer text-sm font-semibold">
-                  نمایش دیتای کامل
-                </summary>
-                <pre className="mt-2 text-[11px] whitespace-pre-wrap break-words">
-                  {JSON.stringify(activePlaceDetails, null, 2)}
-                </pre>
-              </details>
+            <div className="text-sm text-red-500">
+              {activePlaceDetails.error}
             </div>
           )}
 
+          {!isLoadingPlaceDetails &&
+            activePlaceDetails &&
+            !activePlaceDetails?.error && (
+              <div className="space-y-3">
+                {/* Key fields */}
+                <div className="p-3 rounded-xl border border-gray-200 bg-white space-y-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="text-sm font-semibold text-gray-900">
+                      {pickLocalName(activePlaceDetails, activePlace?.name)}
+                      {/* {activePlace?.name} */}
+                    </div>
+                    {/* <div className="text-[11px] text-gray-500">
+                    OSM: {String(activePlaceDetails?.osm_type ?? "-")}
+                    {activePlaceDetails?.osm_id ? `/${activePlaceDetails.osm_id}` : ""}
+                  </div> */}
+                  </div>
+
+                  <div className="text-[12px] text-gray-700 flex items-center gap-2 flex-wrap">
+                    <span className="px-2 py-0.5 rounded-full bg-gray-100 border border-gray-200">
+                      دسته: {String(activePlaceDetails?.category ?? "-")}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-gray-100 border border-gray-200">
+                      نوع: {String(activePlaceDetails?.type ?? "-")}
+                    </span>
+                    {/* {activePlaceDetails?.admin_level !== undefined && (
+                    <span className="px-2 py-0.5 rounded-full bg-gray-100 border border-gray-200">
+                      سطح: {String(activePlaceDetails.admin_level)}
+                    </span>
+                  )} */}
+                  </div>
+
+                  {(activePlace?.raw?.fullFaAddress as string) && (
+                    <div className="text-[12px] text-gray-700 leading-6">
+                      <span className="text-gray-500">آدرس:</span>{" "}
+                      {String(activePlace?.raw.fullFaAddress)}
+                    </div>
+                  )}
+
+                  {/* {activePlaceDetails?.country_code && (
+                  <div className="text-[12px] text-gray-700">
+                    <span className="text-gray-500">کشور:</span>{" "}
+                    {String(activePlaceDetails.country_code).toUpperCase()}
+                  </div>
+                )} */}
+                </div>
+
+                {/* <div className="text-[11px] text-gray-500">
+                این اطلاعات از OpenStreetMap/Nominatim دریافت شده است.
+              </div> */}
+              </div>
+            )}
+
           {!isLoadingPlaceDetails && !activePlaceDetails && (
-            <div className="text-sm text-gray-600">داده‌ای برای نمایش موجود نیست.</div>
+            <div className="text-sm text-gray-600">
+              داده‌ای برای نمایش موجود نیست.
+            </div>
           )}
 
           <Divider />
