@@ -1,7 +1,7 @@
 // app/components/MapClient.tsx
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Map as MapView, Marker } from "@vis.gl/react-maplibre";
 import type { MouseEvent as ReactMouseEvent } from "react";
 import maplibregl from "maplibre-gl";
@@ -12,8 +12,19 @@ import RehashBottomSheet from "@/components/ui/drawer/RehashBottomSheet";
 import { ActivityIcon } from "@/components/ui/icons/Icons";
 import type { ActivityCategory, MemberFilter, Event } from "@/types/event";
 export type { ActivityCategory, MemberFilter, Event };
-import { Button, Chip, RangeCalendar, Divider, Spacer } from "@heroui/react";
-import { Menu, Plus, SlidersHorizontal } from "lucide-react";
+import {
+  Button,
+  Chip,
+  RangeCalendar,
+  Divider,
+  Spacer,
+  Input,
+  Tabs,
+  Tab,
+  Listbox,
+  ListboxItem,
+} from "@heroui/react";
+import { Menu, Plus, SlidersHorizontal, Search, X } from "lucide-react";
 import { CalendarDate } from "@internationalized/date";
 import { I18nProvider } from "@react-aria/i18n";
 import React from "react";
@@ -54,6 +65,46 @@ type DateFilter = {
   to?: string;
 } | null;
 
+// ---------- Search Types ----------
+type GeocodeResult = {
+  id: string;
+  name: string;
+  lat: number;
+  lng: number;
+  bbox?: [number, number, number, number];
+  raw?: any;
+};
+
+type SearchTabKey = "events" | "places";
+
+function RedPin({ size = 34 }: { size?: number }) {
+  // یک marker قرمز معروف (سبک pin)
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      style={{ filter: "drop-shadow(0px 2px 4px rgba(0,0,0,0.25))" }}
+    >
+      <path
+        d="M12 2c-3.86 0-7 3.14-7 7 0 5.25 6.03 12.56 6.28 12.87.38.46 1.06.46 1.44 0C12.97 21.56 19 14.25 19 9c0-3.86-3.14-7-7-7z"
+        fill="#ef4444"
+      />
+      <circle cx="12" cy="9" r="2.6" fill="#fff" />
+    </svg>
+  );
+}
+
+function useDebouncedValue<T>(value: T, delayMs: number) {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(value), delayMs);
+    return () => clearTimeout(t);
+  }, [value, delayMs]);
+  return debounced;
+}
+
 export default function MapClient() {
   useEffect(() => {
     if (
@@ -66,6 +117,8 @@ export default function MapClient() {
       );
     }
   }, []);
+
+  const mapRef = useRef<maplibregl.Map | null>(null);
 
   const [events, setEvents] = useState<Event[]>([]);
   const [activeEventId, setActiveEventId] = useState<string | null>(null);
@@ -271,13 +324,9 @@ export default function MapClient() {
         body.filter.is_host = true;
 
         // اگر میزبان هستی، منطقی/سازگار با UI: عضو نیستم نباید ارسال شود
-        // پس اگر قبلاً NOT_MEMBER بوده، عملاً عضو هستم فرض می‌شود
         body.filter.is_member = true;
       } else {
         // ✅ فیلتر عضویت (سه‌حالته)
-        // - ALL  => اصلاً چیزی نفرست
-        // - MEMBER => is_member = true
-        // - NOT_MEMBER => is_member = false
         if (memberFilter !== "ALL") {
           body.filter.is_member = memberFilter === "MEMBER";
         }
@@ -348,7 +397,6 @@ export default function MapClient() {
 
           startTime: e.startTime,
 
-          // ✅ این دو تا طبق داک اجباری‌اند
           participantCount: Number.isFinite(e.participantCount)
             ? e.participantCount
             : 0,
@@ -358,14 +406,10 @@ export default function MapClient() {
 
           isMember: !!e.isMember,
 
-          // ✅ درست: isHost (نه is_host)
-          // اگر backend شما اشتباهاً is_host می‌دهد، هر دو را ساپورت کن
           isHost: !!(e.isHost ?? e.is_host),
 
-          // ✅ category optional است؛ اگر getCategoryForActivityId ممکن است undefined بدهد، مشکلی نیست
           category: getCategoryForActivityId(e.activity),
 
-          // اگر icon دارید و در Event گذاشته‌اید
           icon: e.icon ?? undefined,
         }));
 
@@ -505,10 +549,8 @@ export default function MapClient() {
     setDraftType("");
     setDraftExcludePast(true);
 
-    // ✅ default: همه فعالیت‌ها => هیچ فیلتری ارسال نشود
     setDraftMemberFilter("ALL");
 
-    // ✅ default: isHost خاموش
     setDraftIsHostOnly(false);
 
     setDraftDateRange(null);
@@ -554,6 +596,165 @@ export default function MapClient() {
     );
   };
 
+  // -------------------------------
+  // Search Overlay (Professional)
+  // -------------------------------
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [searchTab, setSearchTab] = useState<SearchTabKey>("events");
+  const [searchQuery, setSearchQuery] = useState("");
+  const debouncedQuery = useDebouncedValue(searchQuery, 350);
+
+  // --- Event Search Results (client-side)
+  const eventSearchResults = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q || q.length < 2) return [];
+    // روی name + description سرچ می‌کنیم
+    return events
+      .filter((e) => {
+        const n = (e.name || "").toLowerCase();
+        const d = (e.description || "").toLowerCase();
+        return n.includes(q) || d.includes(q);
+      })
+      .slice(0, 30);
+  }, [searchQuery, events]);
+
+  // --- Place Search Results (OSM)
+  const [placeResults, setPlaceResults] = useState<GeocodeResult[]>([]);
+  const [isSearchingPlaces, setIsSearchingPlaces] = useState(false);
+  const [placesError, setPlacesError] = useState<string | null>(null);
+  const placesAbortRef = useRef<AbortController | null>(null);
+
+  // --- Selected Place BottomSheet
+  const [isPlaceSheetOpen, setIsPlaceSheetOpen] = useState(false);
+  const [activePlace, setActivePlace] = useState<GeocodeResult | null>(null);
+  const [activePlaceDetails, setActivePlaceDetails] = useState<any | null>(null);
+  const [isLoadingPlaceDetails, setIsLoadingPlaceDetails] = useState(false);
+
+  const closeSearch = () => {
+    setIsSearchOpen(false);
+  };
+
+  const flyTo = (lng: number, lat: number, zoom = 15) => {
+    if (!mapRef.current) return;
+    mapRef.current.flyTo({
+      center: [lng, lat],
+      zoom,
+      speed: 1.2,
+      curve: 1.42,
+      essential: true,
+    });
+  };
+
+  const onSelectPlace = async (place: GeocodeResult) => {
+    setActivePlace(place);
+    setIsPlaceSheetOpen(true);
+    setActivePlaceDetails(null);
+    setIsLoadingPlaceDetails(true);
+
+    try {
+      const res = await fetch(`/api/geocode/details?place_id=${encodeURIComponent(place.id)}`);
+      if (!res.ok) {
+        const t = await res.text();
+        console.error("Place details failed:", res.status, t);
+        setActivePlaceDetails({ error: "خطا در دریافت جزئیات مکان" });
+        return;
+      }
+      const json = await res.json();
+      setActivePlaceDetails(json?.data ?? json);
+    } catch (e) {
+      console.error("Place details error:", e);
+      setActivePlaceDetails({ error: "مشکلی در ارتباط با سرور پیش آمد" });
+    } finally {
+      setIsLoadingPlaceDetails(false);
+    }
+  };
+
+  const onSelectEvent = (ev: Event) => {
+    // هم flyTo هم باز کردن مودال event
+    flyTo(ev.location.long, ev.location.lat, Math.max(currentCenter.zoom, 15));
+    setActiveEventId(ev.id);
+    closeSearch();
+  };
+
+  // live search places when:
+  // - tab is places
+  // - debouncedQuery changes
+  useEffect(() => {
+    const q = debouncedQuery.trim();
+    if (searchTab !== "places") return;
+
+    if (q.length < 2) {
+      setPlaceResults([]);
+      setPlacesError(null);
+      setIsSearchingPlaces(false);
+      return;
+    }
+
+    // abort previous
+    if (placesAbortRef.current) {
+      placesAbortRef.current.abort();
+    }
+    const ac = new AbortController();
+    placesAbortRef.current = ac;
+
+    const run = async () => {
+      try {
+        setIsSearchingPlaces(true);
+        setPlacesError(null);
+
+        // محدود به ایران (اختیاری؛ اگر نمی‌خواهی حذف کن)
+        const url = `/api/geocode?q=${encodeURIComponent(q)}&countrycodes=ir&limit=10`;
+        const res = await fetch(url, { signal: ac.signal });
+
+        if (!res.ok) {
+          const text = await res.text();
+          console.error("Geocode failed:", res.status, text);
+          setPlacesError("خطا در دریافت نتایج مکان");
+          setPlaceResults([]);
+          return;
+        }
+
+        const json = await res.json();
+        const data: GeocodeResult[] = Array.isArray(json?.data) ? json.data : [];
+        setPlaceResults(data);
+      } catch (e: any) {
+        if (e?.name === "AbortError") return;
+        console.error("Geocode error:", e);
+        setPlacesError("مشکلی در ارتباط با سرور پیش آمد");
+        setPlaceResults([]);
+      } finally {
+        setIsSearchingPlaces(false);
+      }
+    };
+
+    run();
+  }, [debouncedQuery, searchTab]);
+
+  // Enter behavior (go to first result)
+  const handleSearchEnter = () => {
+    if (searchTab === "places") {
+      const first = placeResults[0];
+      if (!first) return;
+      flyTo(first.lng, first.lat, 15);
+      closeSearch();
+      // نکته: نتایج باید marker داشته باشند (می‌مانند)؛ bottomsheet فقط با click روی marker باز می‌شود
+      // اگر دوست داری Enter هم bottomsheet باز کند، این خط را فعال کن:
+      // void onSelectPlace(first);
+      return;
+    }
+
+    // events
+    const firstEv = eventSearchResults[0];
+    if (!firstEv) return;
+    onSelectEvent(firstEv);
+  };
+
+  // وقتی tab عوض شد، همان query پابرجاست و سرچ مربوطه اتفاق می‌افتد
+  // برای events نیاز به effect جدا نداریم چون useMemo است.
+
+  // -------------------------------
+  // Render
+  // -------------------------------
   return (
     <div className="relative w-full h-full">
       <MapView
@@ -562,7 +763,11 @@ export default function MapClient() {
         mapStyle="/map-styles/persianv1.json"
         style={{ width: "100%", height: "100%", direction: "ltr" }}
         onMoveEnd={handleMapMoveEnd}
+        onLoad={(e) => {
+          mapRef.current = e?.target ?? null;
+        }}
       >
+        {/* --- Event Markers (existing) --- */}
         {events.map((ev) => (
           <Marker
             key={ev.id}
@@ -587,12 +792,28 @@ export default function MapClient() {
             </div>
           </Marker>
         ))}
+
+        {/* --- Place Search Red Markers --- */}
+        {placeResults.map((p) => (
+          <Marker key={`place-${p.id}`} longitude={p.lng} latitude={p.lat} anchor="bottom">
+            <div
+              className="cursor-pointer"
+              onClick={(e) => {
+                e.stopPropagation();
+                void onSelectPlace(p);
+              }}
+              title={p.name}
+            >
+              <RedPin />
+            </div>
+          </Marker>
+        ))}
       </MapView>
 
       {/* نوار وضعیت لودینگ/خطا */}
-      <div
+      {/* <div
         className="
-          absolute bottom-3 left-3 z-20
+          absolute bottom-24 left-3 z-20
           bg-white/90 rounded-md px-2.5 py-1.5
           text-[11px] shadow-sm
           flex items-center gap-2
@@ -604,10 +825,10 @@ export default function MapClient() {
           <span>تعداد ایونت‌ها: {events.length}</span>
         )}
         {eventsError && <span className="text-red-500">{eventsError}</span>}
-      </div>
+      </div> */}
 
       {/* دکمه آیکون فیلتر روی مپ */}
-      <div className="absolute top-4 left-4 z-30">
+      <div className="absolute bottom-4 left-4 z-30">
         <Button
           isIconOnly
           radius="full"
@@ -619,6 +840,7 @@ export default function MapClient() {
           <SlidersHorizontal className="w-5 h-5 text-white" />
         </Button>
       </div>
+
       <div className="fixed bottom-6 right-6 z-50">
         <Button
           isIconOnly
@@ -636,7 +858,8 @@ export default function MapClient() {
           <Plus className="text-white" />
         </Button>
       </div>
-      <div className="absolute top-4 right-4 z-50">
+
+      <div className="absolute top-24 right-5 z-50">
         <Button
           isIconOnly
           radius="full"
@@ -649,6 +872,7 @@ export default function MapClient() {
           <Menu className="w-5 h-5 text-white" />
         </Button>
       </div>
+
       <AppSidebar
         isOpen={sidebarOpen}
         onOpenChange={setSidebarOpen}
@@ -657,7 +881,7 @@ export default function MapClient() {
         closeLabel="بستن"
       />
 
-      <div className="absolute top-16 left-4 z-30">
+      <div className="absolute bottom-16 left-4 z-30">
         <Button
           isIconOnly
           radius="full"
@@ -718,8 +942,6 @@ export default function MapClient() {
         <div className="rtl text-right flex flex-col h-[80vh]">
           {/* Content (Scrollable) */}
           <div className="flex-1 overflow-y-auto px-4 pt-4 pb-20">
-            {/* pb-28 برای اینکه محتوا زیر فوتر نرود */}
-
             <div className="flex items-center justify-between mb-1">
               <h2 className="text-base font-semibold">فیلتر رویدادها</h2>
               <Button
@@ -796,11 +1018,7 @@ export default function MapClient() {
                   color={draftIsHostOnly ? "success" : "default"}
                   onPress={() => {
                     setDraftIsHostOnly((p) => !p);
-                    // Sync سریع: اگر روشن شد، "عضو نیستم" را حذف کن
-                    if (
-                      !draftIsHostOnly &&
-                      draftMemberFilter === "NOT_MEMBER"
-                    ) {
+                    if (!draftIsHostOnly && draftMemberFilter === "NOT_MEMBER") {
                       setDraftMemberFilter("MEMBER");
                     }
                   }}
@@ -816,9 +1034,7 @@ export default function MapClient() {
             <section className="grid grid-cols-1 gap-3">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex flex-col text-right">
-                  <span className="text-sm font-semibold">
-                    پنهان کردن گذشته
-                  </span>
+                  <span className="text-sm font-semibold">پنهان کردن گذشته</span>
                   <span className="text-[11px] text-gray-500">
                     رویدادهایی که زمان شروع‌شان گذشته را نمایش نده.
                   </span>
@@ -868,9 +1084,7 @@ export default function MapClient() {
               {/* تفریحی */}
               {groupedActivities.FUN.length > 0 && (
                 <div className="space-y-1">
-                  <h4 className="text-xs font-semibold text-gray-600">
-                    تفریحی
-                  </h4>
+                  <h4 className="text-xs font-semibold text-gray-600">تفریحی</h4>
                   <div className="flex flex-wrap gap-2">
                     {groupedActivities.FUN.map((opt) => {
                       const selected = draftActivities.includes(opt.id);
@@ -944,6 +1158,325 @@ export default function MapClient() {
           onClose={() => setActiveEventId(null)}
         />
       )}
+
+      {/* ------------------------------ */}
+      {/* Bottom Search Bar (rounded-full) */}
+      {/* ------------------------------ */}
+      <div className="fixed left-0 right-0 top-4 z-50 px-4 rtl">
+        <button
+          type="button"
+          onClick={() => setIsSearchOpen(true)}
+          className="
+            w-full max-w-xl mx-auto
+            bg-white/95 backdrop-blur
+            shadow-xl
+            rounded-full
+            px-4 py-3
+            flex items-center gap-3
+            border border-gray-200
+          "
+        >
+          <div className="shrink-0">
+            <Search className="w-5 h-5 text-gray-500" />
+          </div>
+          <div className="flex-1 text-right">
+            <div className="text-sm text-gray-800 font-medium">
+              جست‌وجو
+            </div>
+            {/* <div className="text-[11px] text-gray-500">
+              رویداد یا مکان 
+            </div> */}
+          </div>
+        </button>
+      </div>
+
+      {/* ------------------------------ */}
+      {/* Search Overlay Page */}
+      {/* ------------------------------ */}
+      <div
+        className={[
+          "fixed inset-0 z-[70] bg-white rtl",
+          "transition-all duration-200",
+          isSearchOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none",
+        ].join(" ")}
+      >
+        {/* Top bar */}
+        <div className="px-4 pt-4">
+          <div className="flex items-center gap-2">
+            <Button
+              isIconOnly
+              radius="full"
+              variant="flat"
+              onPress={() => setIsSearchOpen(false)}
+              aria-label="بستن"
+            >
+              <X className="w-5 h-5" />
+            </Button>
+
+            <div className="flex-1">
+              <Input
+                radius="full"
+                size="lg"
+                variant="bordered"
+                placeholder={searchTab === "events" ? "جستجوی رویداد..." : "جستجوی مکان..."}
+                value={searchQuery}
+                onValueChange={setSearchQuery}
+                startContent={<Search className="w-5 h-5 text-gray-500" />}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    handleSearchEnter();
+                  }
+                }}
+              />
+            </div>
+          </div>
+
+          <div className="mt-4">
+            <Tabs
+            size="lg"
+              selectedKey={searchTab}
+              onSelectionChange={(k) => setSearchTab(k as SearchTabKey)}
+              color="success"
+              radius="full"
+              variant="underlined"
+            >
+              <Tab key="events" title="رویدادها" />
+              <Tab key="places" title="جستجوی عمومی" />
+            </Tabs>
+          </div>
+
+          <Divider className="my-4" />
+        </div>
+
+        {/* Results */}
+        <div className="px-4 pb-6 overflow-y-auto" style={{ maxHeight: "calc(100vh - 170px)" }}>
+          {/* Events Tab */}
+          {searchTab === "events" && (
+            <div className="space-y-3">
+              <div className="text-xs text-gray-500">
+                {searchQuery.trim().length < 2
+                  ? "برای شروع، حداقل ۲ حرف تایپ کن."
+                  : `نتایج: ${eventSearchResults.length}`}
+              </div>
+
+              {eventSearchResults.length > 0 && (
+                <Listbox
+                  aria-label="نتایج رویداد"
+                  selectionMode="single"
+                  className="bg-white"
+                >
+                  {eventSearchResults.map((ev) => (
+                    <ListboxItem
+                      key={`ev-${ev.id}`}
+                      textValue={ev.name}
+                      onClick={() => onSelectEvent(ev)}
+                      className="py-3"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex-1 min-w-0">
+                          <div className="font-semibold text-sm text-gray-900 truncate">
+                            {ev.name}
+                          </div>
+                          <div className="text-[11px] text-gray-500 line-clamp-2 mt-0.5">
+                            {ev.description || "بدون توضیحات"}
+                          </div>
+                        </div>
+                        <div className="shrink-0">
+                          <div className="w-9 h-9 rounded-full border border-gray-200 bg-white flex items-center justify-center">
+                            {ev.activity && (
+                              <ActivityIcon
+                                type={ev.activity.id as any}
+                                className="w-5 h-5 text-sky-600"
+                              />
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </ListboxItem>
+                  ))}
+                </Listbox>
+              )}
+
+              {searchQuery.trim().length >= 2 && eventSearchResults.length === 0 && (
+                <div className="text-sm text-gray-600">
+                  نتیجه‌ای برای این عبارت پیدا نشد.
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Places Tab */}
+          {searchTab === "places" && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="text-xs text-gray-500">
+                  {searchQuery.trim().length < 2
+                    ? "برای شروع، حداقل ۲ حرف تایپ کن."
+                    : isSearchingPlaces
+                    ? "در حال جستجو..."
+                    : placesError
+                    ? placesError
+                    : `نتایج: ${placeResults.length}`}
+                </div>
+                {placeResults.length > 0 && (
+                  <div className="text-[11px] text-gray-500">
+                    همه نتایج روی نقشه با پین قرمز نمایش داده می‌شوند.
+                  </div>
+                )}
+              </div>
+
+              {placeResults.length > 0 && (
+                <Listbox aria-label="نتایج مکان" selectionMode="single">
+                  {placeResults.map((p) => (
+                    <ListboxItem
+                      key={`pl-${p.id}`}
+                      textValue={p.name}
+                      className="py-3"
+                      onClick={() => {
+                        flyTo(p.lng, p.lat, 15);
+                        closeSearch();
+                      }}
+                    >
+                      <div className="flex items-start gap-3">
+                        <div className="shrink-0 pt-1">
+                          <RedPin size={26} />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="font-semibold text-sm text-gray-900 line-clamp-1">
+                            {p.name}
+                          </div>
+                          <div className="text-[11px] text-gray-500 mt-1">
+                            lat: {p.lat.toFixed(5)} | lng: {p.lng.toFixed(5)}
+                          </div>
+                        </div>
+                      </div>
+                    </ListboxItem>
+                  ))}
+                </Listbox>
+              )}
+
+              {searchQuery.trim().length >= 2 && !isSearchingPlaces && placeResults.length === 0 && !placesError && (
+                <div className="text-sm text-gray-600">
+                  نتیجه‌ای برای این عبارت پیدا نشد.
+                </div>
+              )}
+
+              <Divider className="my-4" />
+
+              <div className="text-[11px] text-gray-500 leading-5">
+                نکته: برای مشاهده جزئیات کامل هر مکان، روی پین قرمز روی نقشه کلیک کن تا BottomSheet باز شود.
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* ------------------------------ */}
+      {/* Place Details BottomSheet */}
+      {/* ------------------------------ */}
+      <RehashBottomSheet
+        isOpen={isPlaceSheetOpen}
+        onClose={() => {
+          setIsPlaceSheetOpen(false);
+          setActivePlace(null);
+          setActivePlaceDetails(null);
+        }}
+      >
+        <div className="rtl text-right space-y-3">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex-1 min-w-0">
+              <h3 className="text-base font-bold text-gray-900">
+                {activePlace?.name || "جزئیات مکان"}
+              </h3>
+              {activePlace && (
+                <div className="text-[11px] text-gray-500 mt-1">
+                  lat: {activePlace.lat.toFixed(5)} | lng: {activePlace.lng.toFixed(5)}
+                </div>
+              )}
+            </div>
+            <div className="shrink-0">
+              <RedPin size={30} />
+            </div>
+          </div>
+
+          <Divider />
+
+          {isLoadingPlaceDetails && (
+            <div className="text-sm text-gray-600">در حال دریافت جزئیات...</div>
+          )}
+
+          {!isLoadingPlaceDetails && activePlaceDetails?.error && (
+            <div className="text-sm text-red-500">{activePlaceDetails.error}</div>
+          )}
+
+          {!isLoadingPlaceDetails && activePlaceDetails && !activePlaceDetails?.error && (
+            <div className="space-y-2">
+              <div className="text-xs text-gray-500">
+                جزئیات از OpenStreetMap / Nominatim
+              </div>
+
+              {/* نمایش خلاصه دوستانه */}
+              <div className="p-3 rounded-xl border border-gray-200 bg-white">
+                <div className="text-sm font-semibold text-gray-900">
+                  {activePlaceDetails?.localname ||
+                    activePlaceDetails?.names?.name ||
+                    activePlace?.name}
+                </div>
+
+                {activePlaceDetails?.addresstags && (
+                  <div className="mt-2 text-[12px] text-gray-700 leading-6">
+                    {Object.entries(activePlaceDetails.addresstags).slice(0, 8).map(([k, v]) => (
+                      <div key={k} className="flex gap-2">
+                        <span className="text-gray-500">{k}:</span>
+                        <span className="truncate">{String(v)}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Raw JSON برای debug/کامل */}
+              <details className="p-3 rounded-xl border border-gray-200 bg-gray-50">
+                <summary className="cursor-pointer text-sm font-semibold">
+                  نمایش دیتای کامل
+                </summary>
+                <pre className="mt-2 text-[11px] whitespace-pre-wrap break-words">
+                  {JSON.stringify(activePlaceDetails, null, 2)}
+                </pre>
+              </details>
+            </div>
+          )}
+
+          {!isLoadingPlaceDetails && !activePlaceDetails && (
+            <div className="text-sm text-gray-600">داده‌ای برای نمایش موجود نیست.</div>
+          )}
+
+          <Divider />
+
+          <div className="flex gap-3">
+            <Button
+              fullWidth
+              variant="flat"
+              onPress={() => setIsPlaceSheetOpen(false)}
+            >
+              بستن
+            </Button>
+            {activePlace && (
+              <Button
+                fullWidth
+                color="success"
+                onPress={() => {
+                  flyTo(activePlace.lng, activePlace.lat, 16);
+                  setIsPlaceSheetOpen(false);
+                }}
+              >
+                رفتن روی نقشه
+              </Button>
+            )}
+          </div>
+        </div>
+      </RehashBottomSheet>
     </div>
   );
 }
