@@ -2,68 +2,76 @@
 
 import { useAuthStore } from "@/store/auth";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:3004";
+const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:3004";
 
 async function refreshToken() {
   const res = await fetch(`${API_BASE_URL}/auth/refresh`, {
     method: "POST",
-    credentials: "include", // برای refreshToken تو کوکی
+    credentials: "include",
   });
 
   if (!res.ok) {
-    // refresh شکست خورد → لاگ‌اوت محلی
     useAuthStore.getState().clearAuth();
     return false;
   }
 
   const data = await res.json();
-  useAuthStore
-    .getState()
+  useAuthStore.getState().setAuth(
+    data.accessToken,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    .setAuth(data.accessToken, useAuthStore.getState().user as any);
+    useAuthStore.getState().user as any
+  );
 
   return true;
 }
 
-/**
- * apiFetch: همیشه این رو به‌جای fetch استفاده کن
- * - اتومات accessToken رو تو header می‌ذاره
- * - اگر 401 بود خودش /auth/refresh رو صدا می‌زنه و یه بار دیگه request رو تکرار می‌کنه
- */
 export async function apiFetch(
   path: string,
-  options: RequestInit = {},
+  options: RequestInit = {}
 ): Promise<Response> {
   const token = useAuthStore.getState().accessToken;
-  console.log("api sent token", token)
+
+  // ✅ هدرها را بساز؛ Authorization فقط وقتی token داریم
+  const headers = new Headers(options.headers);
+
+  // اگر body فرم‌دیتا نیست، Content-Type را بگذار
+  // (اگر بعداً فایل آپلود کردی، این جلوی خراب شدن multipart را می‌گیرد)
+  if (!headers.has("Content-Type") && !(options.body instanceof FormData)) {
+    headers.set("Content-Type", "application/json");
+  }
+
+  if (token) {
+    headers.set("Authorization", `Bearer ${token}`);
+  } else {
+    headers.delete("Authorization"); // ✅ مطمئن شو اصلاً نرفته
+  }
+
+  // 1) درخواست اصلی
   let res = await fetch(`${API_BASE_URL}${path}`, {
     ...options,
-    credentials: "include", // برای کوکی‌ها
-    headers: {
-      "Content-Type": "application/json",
-      ...(options.headers || {}),
-      Authorization: token ? `Bearer ${token}` : "",
-    },
+    credentials: "include",
+    headers,
   });
 
-  // اگر accessToken منقضی شده
+  // 2) اگر 401 شد، یک بار refresh و retry
   if (res.status === 401) {
     const ok = await refreshToken();
-    if (!ok) {
-      return res; // لاگین کاربر پرید
-    }
+    if (!ok) return res;
 
     const newToken = useAuthStore.getState().accessToken;
 
-    // درخواست اصلی رو دوباره بزن
+    const retryHeaders = new Headers(options.headers);
+    if (!retryHeaders.has("Content-Type") && !(options.body instanceof FormData)) {
+      retryHeaders.set("Content-Type", "application/json");
+    }
+    if (newToken) retryHeaders.set("Authorization", `Bearer ${newToken}`);
+    else retryHeaders.delete("Authorization");
+
     res = await fetch(`${API_BASE_URL}${path}`, {
       ...options,
       credentials: "include",
-      headers: {
-        "Content-Type": "application/json",
-        ...(options.headers || {}),
-        Authorization: newToken ? `Bearer ${newToken}` : "",
-      },
+      headers: retryHeaders,
     });
   }
 
