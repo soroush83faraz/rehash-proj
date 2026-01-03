@@ -163,7 +163,7 @@ export default function ActivitiesPage() {
 
       <div className="relative z-10 flex w-full max-w-[390px] flex-col mx-auto pb-32">
         <div className="px-6 pt-6">
-          <RehashBackLink href="/profile/first-login" />
+          <RehashBackLink href="/profile" />
 
           <h1
             className="m-0 mb-2 text-right"

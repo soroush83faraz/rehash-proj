@@ -5,74 +5,140 @@ import { useAuthStore } from "@/store/auth";
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:3004";
 
-async function refreshToken() {
+const API_DEBUG = true;
+
+function uid() {
+  return Math.random().toString(16).slice(2) + "-" + Date.now().toString(16);
+}
+
+async function readErrorPayload(res: Response) {
+  const ct = res.headers.get("content-type") || "";
+  try {
+    if (ct.includes("application/json")) return await res.clone().json();
+    return await res.clone().text();
+  } catch {
+    return null;
+  }
+}
+
+async function refreshToken(requestId: string) {
+  if (API_DEBUG) console.log(`[apiFetch:${requestId}] refresh -> POST /auth/refresh`);
+
   const res = await fetch(`${API_BASE_URL}/auth/refresh`, {
     method: "POST",
     credentials: "include",
   });
 
   if (!res.ok) {
+    if (API_DEBUG) {
+      const err = await readErrorPayload(res);
+      console.warn(`[apiFetch:${requestId}] refresh FAILED`, res.status, err);
+    }
     useAuthStore.getState().clearAuth();
     return false;
   }
 
-  const data = await res.json();
+  const data = await res.json().catch(() => null);
+  if (!data?.accessToken) {
+    if (API_DEBUG) console.warn(`[apiFetch:${requestId}] refresh OK but missing accessToken`, data);
+    useAuthStore.getState().clearAuth();
+    return false;
+  }
+
   useAuthStore.getState().setAuth(
     data.accessToken,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     useAuthStore.getState().user as any
   );
 
+  if (API_DEBUG) console.log(`[apiFetch:${requestId}] refresh OK`);
   return true;
+}
+
+function buildHeaders(options: RequestInit, token?: string | null) {
+  const headers = new Headers();
+
+  if (options.headers) {
+    const incoming = new Headers(options.headers);
+    incoming.forEach((v, k) => headers.set(k, v));
+  }
+
+  const isFormData =
+    typeof FormData !== "undefined" && options.body instanceof FormData;
+
+  if (!headers.has("Content-Type") && !isFormData) {
+    headers.set("Content-Type", "application/json");
+  }
+
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  else headers.delete("Authorization");
+
+  return headers;
 }
 
 export async function apiFetch(
   path: string,
   options: RequestInit = {}
 ): Promise<Response> {
+  const requestId = uid();
+  const url = `${API_BASE_URL}${path}`;
+
   const token = useAuthStore.getState().accessToken;
+  const headers = buildHeaders(options, token);
 
-  // ✅ هدرها را بساز؛ Authorization فقط وقتی token داریم
-  const headers = new Headers(options.headers);
-
-  // اگر body فرم‌دیتا نیست، Content-Type را بگذار
-  // (اگر بعداً فایل آپلود کردی، این جلوی خراب شدن multipart را می‌گیرد)
-  if (!headers.has("Content-Type") && !(options.body instanceof FormData)) {
-    headers.set("Content-Type", "application/json");
+  if (API_DEBUG) {
+    console.log(`[apiFetch:${requestId}] ->`, {
+      method: options.method || "GET",
+      url,
+      hasToken: !!token,
+      hasAuthHeader: !!headers.get("Authorization"),
+      contentType: headers.get("Content-Type"),
+    });
   }
 
-  if (token) {
-    headers.set("Authorization", `Bearer ${token}`);
-  } else {
-    headers.delete("Authorization"); // ✅ مطمئن شو اصلاً نرفته
-  }
-
-  // 1) درخواست اصلی
-  let res = await fetch(`${API_BASE_URL}${path}`, {
+  let res = await fetch(url, {
     ...options,
     credentials: "include",
     headers,
   });
 
-  // 2) اگر 401 شد، یک بار refresh و retry
+  if (API_DEBUG) {
+    console.log(`[apiFetch:${requestId}] <-`, { status: res.status, ok: res.ok, url: res.url });
+    if (!res.ok) {
+      const err = await readErrorPayload(res);
+      console.warn(`[apiFetch:${requestId}] non-ok payload`, err);
+    }
+  }
+
   if (res.status === 401) {
-    const ok = await refreshToken();
+    const ok = await refreshToken(requestId);
     if (!ok) return res;
 
     const newToken = useAuthStore.getState().accessToken;
+    const retryHeaders = buildHeaders(options, newToken);
 
-    const retryHeaders = new Headers(options.headers);
-    if (!retryHeaders.has("Content-Type") && !(options.body instanceof FormData)) {
-      retryHeaders.set("Content-Type", "application/json");
+    if (API_DEBUG) {
+      console.log(`[apiFetch:${requestId}] retry ->`, {
+        method: options.method || "GET",
+        url,
+        hasToken: !!newToken,
+        hasAuthHeader: !!retryHeaders.get("Authorization"),
+      });
     }
-    if (newToken) retryHeaders.set("Authorization", `Bearer ${newToken}`);
-    else retryHeaders.delete("Authorization");
 
-    res = await fetch(`${API_BASE_URL}${path}`, {
+    res = await fetch(url, {
       ...options,
       credentials: "include",
       headers: retryHeaders,
     });
+
+    if (API_DEBUG) {
+      console.log(`[apiFetch:${requestId}] retry <-`, { status: res.status, ok: res.ok });
+      if (!res.ok) {
+        const err = await readErrorPayload(res);
+        console.warn(`[apiFetch:${requestId}] retry non-ok payload`, err);
+      }
+    }
   }
 
   return res;
