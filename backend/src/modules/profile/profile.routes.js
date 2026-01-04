@@ -5,8 +5,6 @@ const { avatarUpload } = require('../../middleware/upload.middleware.js');
 const {
   getUserProfile,
   updateUserProfile,
-  getFavoriteActivities,
-  setFavoriteActivities,
   uploadAvatar
 } = require('./profile.controller.js');
 
@@ -95,7 +93,7 @@ const {
  *           description: Optional. If provided, favorites are replaced with this list.
  *           items:
  *             type: string
- *           example: ["d0b6c2fb-0d12-4d9f-9b7e-1fbd2b3e6a5a", "1bf1c0ee-3b5e-4e7a-b9c2-81f0b2b9a1c1"]
+ *           example: ["mafia"]
  *
  *     FavoriteActivitiesRequest:
  *       type: object

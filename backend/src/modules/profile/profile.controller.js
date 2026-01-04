@@ -94,3 +94,41 @@ module.exports.uploadAvatar = async (req, res, next) => {
     next(err);
   }
 };
+
+module.exports.setFavoriteActivities = async (req, res, next) => {
+  try {
+    const userId = req.user.id;
+    const { activityIds } = req.body;
+
+    if (!Array.isArray(activityIds)) {
+      return res.status(400).json({
+        code: "INVALID_BODY",
+        message: "activityIds باید یک آرایه باشد"
+      });
+    }
+
+    const activities = await setFavoriteActivities(userId, activityIds);
+
+    return res.status(200).json({
+      message: "لیست علاقه‌مندی‌ها با موفقیت به‌روزرسانی شد",
+      data: activities
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+module.exports.getFavoriteActivities = async (req, res, next) => {
+  try {
+    const userId = req.user.id;
+
+    const activities = await getFavoriteActivities(userId);
+
+    res.status(200).json({
+      message: "فعالیت های مورد علاقه کاربر با موفقیت دریافت شد",
+      data: activities
+    });
+  } catch (err) {
+    next(err);
+  }
+};

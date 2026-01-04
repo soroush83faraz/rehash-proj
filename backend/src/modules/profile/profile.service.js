@@ -12,30 +12,40 @@ function toDateOnly(date) {
 function parseBirthdate(value) {
   if (!value) return undefined;
 
-  // yyyy-mm-dd OR yyyy/mm/dd
-  if (typeof value === "string") {
-    const parts = value.split(/[-/]/);
-
-    // Jalali handling (optional – currently disabled)
-    // Example: 1402/10/12
-    // if (parts.length === 3 && Number(parts[0]) > 1500) {
-    //   const [jy, jm, jd] = parts.map(Number);
-    //   const g = jalaali.toGregorian(jy, jm, jd);
-    //   return toDateOnly(new Date(g.gy, g.gm - 1, g.gd));
-    // }
-  }
-
   const parsed = new Date(value);
   if (isNaN(parsed.getTime())) {
     throw {
       status: 400,
       code: "INVALID_BIRTHDATE",
-      message: "فرمت تاریخ تولد معتبر نیست"
+      message: "فرمت تاریخ تولد معتبر نیست",
     };
   }
 
-  return toDateOnly(parsed);
+  const birthdate = toDateOnly(parsed);
+  const today = toDateOnly(new Date());
+
+  // 1) Prevent future birthdates
+  if (birthdate > today) {
+    throw {
+      status: 400,
+      code: "BIRTHDATE_IN_FUTURE",
+      message: "تاریخ تولد نمی‌تواند بعد از امروز باشد",
+    };
+  }
+
+  // 2) Prevent very old birthdates (example: older than 120 years)
+  const min = new Date(today.getFullYear() - 120, today.getMonth(), today.getDate());
+  if (birthdate < min) {
+    throw {
+      status: 400,
+      code: "BIRTHDATE_TOO_OLD",
+      message: "تاریخ تولد وارد شده خیلی قدیمی است",
+    };
+  }
+
+  return birthdate;
 }
+
 
 // ----------------------------
 // Services
@@ -149,3 +159,92 @@ module.exports.updateAvatar = async (userId, avatarUrl) => {
 };
 
 
+
+module.exports.getFavoriteActivities = async (userId) => {
+  const profile = await prisma.profile.findUnique({
+    where : { userId },
+    select: { id : true }
+  }
+  )
+  if(!profile){
+    throw{
+      status: 404,
+      code: "PROFILE_NOT_FOUND",
+      message:"پروفایل یافت نشد."
+    }
+  }
+
+  const favorites = await prisma.favoriteActivity.findMany({
+    where: {profileId : profile.id},
+    include:{
+      activity:{
+        select:{
+          id: true,
+          name: true,
+          type: true,
+          showcaseImageUrl: true
+        }
+      }
+    }
+  });
+
+  return favorites.map((fav) => fav.activity);
+};
+
+
+module.exports.setFavoriteActivities = async (userId, activityIds) => {
+
+  const profile = await prisma.profile.findUnique({
+    where:{ userId },
+    select:{
+      id : true
+    }
+  });
+
+  if(!profile){
+    throw{status:404, code: "PROFILE_NOT_FOUND", message : "پروفایل کاربر یافت نشد"}
+  }
+
+  const uniqueIds = Array.from(new Set(activityIds || []));
+  if (uniqueIds.length === 0) {
+    // Just clear all favorites
+    await prisma.favoriteActivity.deleteMany({
+      where: { profileId: profile.id }
+    });
+
+    return [];
+  }
+
+
+  const activities = await prisma.activity.findMany({
+    where:{id: {in: uniqueIds}},
+    select:{
+      id:true,
+      name:true,
+      type:true,
+      showcaseImageUrl:true
+    }
+  });
+
+  if (activities.length !== uniqueIds.length){
+    throw{status:400, code:"INVALID-ACTIVITY-IDS", messsage:"برخی فعالیت ها یافت نشد"};
+  }
+
+
+  await prisma.$transaction(async (tx) => {
+    await tx.favoriteActivity.deleteMany({
+      where: { profileId: profile.id }
+    });
+
+    await tx.favoriteActivity.createMany({
+      data: uniqueIds.map((activityId) => ({
+        profileId: profile.id,
+        activityId
+      }))
+    });
+  });
+
+  // Return the activities we just set
+  return activities;
+
+};

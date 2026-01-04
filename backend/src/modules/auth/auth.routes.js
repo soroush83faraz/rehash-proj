@@ -3,10 +3,6 @@ const controller = require("./auth.controller");
 
 /**
  * @openapi
- * tags:
- *   - name: Auth
- *     description: Authentication and registration
- *
  * components:
  *   schemas:
  *     IdentifierRequest:
@@ -15,10 +11,112 @@ const controller = require("./auth.controller");
  *       properties:
  *         identifier:
  *           type: string
- *           description: Email or phone number
- *           example: example@gmail.com
+ *           description: Email or Iranian mobile number (09xxxxxxxxx)
+ *           examples:
+ *             email:
+ *               value: "example@gmail.com"
+ *             phone:
+ *               value: "09123456789"
+ *
+ *     PendingRegisterRequest:
+ *       type: object
+ *       required: [identifier, password]
+ *       properties:
+ *         identifier:
+ *           type: string
+ *           description: Email or Iranian mobile number (09xxxxxxxxx)
+ *           examples:
+ *             email:
+ *               value: "example@gmail.com"
+ *             phone:
+ *               value: "09123456789"
+ *         password:
+ *           type: string
+ *           example: "123456"
+ *
+ *     PendingRegisterResponse:
+ *       type: object
+ *       required: [message, pendingUserId]
+ *       properties:
+ *         message:
+ *           type: string
+ *           example: "ثبت نام شما در حالت انتظار قرار گرفت"
+ *         pendingUserId:
+ *           type: string
+ *           example: "0bf4f4bb-cd83-45e9-92fb-446a82d8c06c"
  *
  *     PendingDeleteRequest:
+ *       type: object
+ *       required: [pendingUserId]
+ *       properties:
+ *         pendingUserId:
+ *           type: string
+ *           example: "0bf4f4bb-cd83-45e9-92fb-446a82d8c06c"
+ *
+ *     PendingDeleteResponse:
+ *       type: object
+ *       required: [message, deleted]
+ *       properties:
+ *         message:
+ *           type: string
+ *           example: "کاربری از حالت انتظار خارج شد"
+ *         deleted:
+ *           type: boolean
+ *           example: true
+ *
+ *     SendOtpResponse:
+ *       type: object
+ *       required: [message, verificationId]
+ *       properties:
+ *         message:
+ *           type: string
+ *           example: "کد تایید ارسال شد"
+ *         verificationId:
+ *           type: string
+ *           example: "5a3c9d2e-5e2a-4c62-9a7e-3f4db0b0f1d1"
+ *
+ *     ResendOtpRequest:
+ *       type: object
+ *       required: [verificationId]
+ *       properties:
+ *         verificationId:
+ *           type: string
+ *           example: "5a3c9d2e-5e2a-4c62-9a7e-3f4db0b0f1d1"
+ *
+ *     MessageResponse:
+ *       type: object
+ *       required: [message]
+ *       properties:
+ *         message:
+ *           type: string
+ *           example: "OK"
+ *
+ *     MessageFaResponse:
+ *       type: object
+ *       required: [message]
+ *       properties:
+ *         message:
+ *           type: string
+ *           example: "موفق"
+ *
+ *     LoginPasswordRequest:
+ *       type: object
+ *       required: [identifier, password]
+ *       properties:
+ *         identifier:
+ *           type: string
+ *           description: Email or Iranian mobile number (09xxxxxxxxx)
+ *           examples:
+ *             email:
+ *               value: "example@gmail.com"
+ *             phone:
+ *               value: "09123456789"
+ *         password:
+ *           type: string
+ *           format: password
+ *           example: "P@ssw0rd!"
+ *
+ *     SendRegisterCodeRequest:
  *       type: object
  *       required: [pendingUserId]
  *       properties:
@@ -35,31 +133,8 @@ const controller = require("./auth.controller");
  *           example: "0bf4f4bb-cd83-45e9-92fb-446a82d8c06c"
  *         code:
  *           type: string
- *           description: OTP/verification code
+ *           description: 4-digit code
  *           example: "1234"
- *
- *     LoginPasswordRequest:
- *       type: object
- *       required: [identifier, password]
- *       properties:
- *         identifier:
- *           type: string
- *           example: example@gmail.com
- *         password:
- *           type: string
- *           format: password
- *           example: "P@ssw0rd!"
- *
- *     SendOtpResponse:
- *       type: object
- *       required: [message, verificationId]
- *       properties:
- *         message:
- *           type: string
- *           example: OTP sent
- *         verificationId:
- *           type: string
- *           example: "5a3c9d2e-5e2a-4c62-9a7e-3f4db0b0f1d1"
  *
  *     VerifyOtpRequest:
  *       type: object
@@ -70,24 +145,47 @@ const controller = require("./auth.controller");
  *           example: "5a3c9d2e-5e2a-4c62-9a7e-3f4db0b0f1d1"
  *         code:
  *           type: string
+ *           description: 4-digit code
  *           example: "1234"
  *
  *     TokensResponse:
  *       type: object
- *       required: [accessToken]
- *       properties:
- *         accessToken:
- *           type: string
- *           description: JWT access token (use in Authorization header)
- *           example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
- *
- *     MessageResponse:
- *       type: object
- *       required: [message]
+ *       required: [message, user, accessToken]
  *       properties:
  *         message:
  *           type: string
- *           example: OK
+ *           example: "Login successful"
+ *         accessToken:
+ *           type: string
+ *           example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+ *         user:
+ *           type: object
+ *           properties:
+ *             id:
+ *               type: string
+ *               example: "b6c7f2d1-2f2b-4c3f-9e8a-9fcd0b7a1c22"
+ *             email:
+ *               type: string
+ *               nullable: true
+ *               example: "example@gmail.com"
+ *             phoneNumber:
+ *               type: string
+ *               nullable: true
+ *               example: "09123456789"
+ *             lastLogin:
+ *               type: string
+ *               nullable: true
+ *               example: "2026-01-04T12:00:00.000Z"
+ *             createdAt:
+ *               type: string
+ *               example: "2026-01-01T10:00:00.000Z"
+ *             updatedAt:
+ *               type: string
+ *               example: "2026-01-04T12:00:00.000Z"
+ *             deletedAt:
+ *               type: string
+ *               nullable: true
+ *               example: null
  *
  *     ErrorResponse:
  *       type: object
@@ -95,10 +193,10 @@ const controller = require("./auth.controller");
  *       properties:
  *         code:
  *           type: string
- *           example: TOKEN_INVALID
+ *           example: "BAD_REQUEST"
  *         message:
  *           type: string
- *           example: Access token invalid
+ *           example: "ورودی نامعتبر است"
  */
 
 /**
@@ -115,9 +213,17 @@ const controller = require("./auth.controller");
  *             $ref: '#/components/schemas/IdentifierRequest'
  *     responses:
  *       200:
- *         description: OK
+ *         description: Existence checked
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/MessageResponse'
  *       400:
  *         description: Bad Request
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
  */
 router.post("/check-exist", controller.checkExist);
 
@@ -126,18 +232,26 @@ router.post("/check-exist", controller.checkExist);
  * /auth/pending-register:
  *   post:
  *     tags: [Auth]
- *     summary: Create a pending registration
+ *     summary: Create a pending registration (before sending verification code)
  *     requestBody:
  *       required: true
  *       content:
  *         application/json:
  *           schema:
- *             $ref: '#/components/schemas/IdentifierRequest'
+ *             $ref: '#/components/schemas/PendingRegisterRequest'
  *     responses:
  *       200:
  *         description: Pending registration created
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/PendingRegisterResponse'
  *       400:
  *         description: Bad Request
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
  */
 router.post("/pending-register", controller.pendingRegister);
 
@@ -156,8 +270,16 @@ router.post("/pending-register", controller.pendingRegister);
  *     responses:
  *       200:
  *         description: Pending registration deleted
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/PendingDeleteResponse'
  *       400:
  *         description: Bad Request
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
  */
 router.post("/pending-delete", controller.pendingDelete);
 
@@ -166,13 +288,13 @@ router.post("/pending-delete", controller.pendingDelete);
  * /auth/register/send-code:
  *   post:
  *     tags: [Auth]
- *     summary: Send registration verification code
+ *     summary: Send register verification code to pending user
  *     requestBody:
  *       required: true
  *       content:
  *         application/json:
  *           schema:
- *             $ref: '#/components/schemas/IdentifierRequest'
+ *             $ref: '#/components/schemas/SendRegisterCodeRequest'
  *     responses:
  *       200:
  *         description: Code sent
@@ -186,7 +308,7 @@ router.post("/register/send-code", controller.sendCode);
  * /auth/register/verify-code:
  *   post:
  *     tags: [Auth]
- *     summary: Verify registration code and issue tokens
+ *     summary: Verify register code and create user + issue tokens
  *     requestBody:
  *       required: true
  *       content:
@@ -210,7 +332,7 @@ router.post("/register/verify-code", controller.verifyCode);
  * /auth/login:
  *   post:
  *     tags: [Auth]
- *     summary: Login with identifier and password
+ *     summary: Login with identifier + password
  *     requestBody:
  *       required: true
  *       content:
@@ -224,6 +346,8 @@ router.post("/register/verify-code", controller.verifyCode);
  *           application/json:
  *             schema:
  *               $ref: '#/components/schemas/TokensResponse'
+ *       400:
+ *         description: Bad Request
  *       401:
  *         description: Unauthorized
  */
@@ -231,14 +355,29 @@ router.post("/login", controller.login);
 
 /**
  * @openapi
+ * /auth/logout:
+ *   post:
+ *     tags: [Auth]
+ *     summary: Logout (clears refresh token cookie)
+ *     responses:
+ *       200:
+ *         description: Logged out
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/MessageFaResponse'
+ */
+router.post("/logout", controller.logout);
+
+/**
+ * @openapi
  * /auth/refresh:
  *   post:
  *     tags: [Auth]
- *     summary: Refresh the access token
- *     description: Requires refresh token cookie (HttpOnly). Returns a new access token.
+ *     summary: Refresh access token using refresh token cookie
  *     responses:
  *       200:
- *         description: New access token issued
+ *         description: Tokens issued
  *         content:
  *           application/json:
  *             schema:
@@ -250,29 +389,10 @@ router.post("/refresh", controller.refresh);
 
 /**
  * @openapi
- * /auth/logout:
- *   post:
- *     tags: [Auth]
- *     summary: Logout
- *     description: Invalidates refresh token (cookie-based) and logs out.
- *     responses:
- *       200:
- *         description: Logged out
- *         content:
- *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/MessageResponse'
- *       401:
- *         description: Unauthorized
- */
-router.post("/logout", controller.logout);
-
-/**
- * @openapi
  * /auth/send-otp:
  *   post:
  *     tags: [Auth]
- *     summary: Send OTP for login
+ *     summary: Send OTP to identifier (email or phone)
  *     requestBody:
  *       required: true
  *       content:
@@ -288,6 +408,10 @@ router.post("/logout", controller.logout);
  *               $ref: '#/components/schemas/SendOtpResponse'
  *       400:
  *         description: Bad Request
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
  */
 router.post("/send-otp", controller.sendOtp);
 
@@ -296,13 +420,13 @@ router.post("/send-otp", controller.sendOtp);
  * /auth/resend-otp:
  *   post:
  *     tags: [Auth]
- *     summary: Resend OTP for login
+ *     summary: Resend OTP using verificationId
  *     requestBody:
  *       required: true
  *       content:
  *         application/json:
  *           schema:
- *             $ref: '#/components/schemas/IdentifierRequest'
+ *             $ref: '#/components/schemas/ResendOtpRequest'
  *     responses:
  *       200:
  *         description: OTP resent
@@ -312,6 +436,10 @@ router.post("/send-otp", controller.sendOtp);
  *               $ref: '#/components/schemas/SendOtpResponse'
  *       400:
  *         description: Bad Request
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
  */
 router.post("/resend-otp", controller.resendOtp);
 

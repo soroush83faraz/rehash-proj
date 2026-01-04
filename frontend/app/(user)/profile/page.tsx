@@ -1,10 +1,10 @@
+// app/profile/page.tsx (ENTIRE UPDATED FILE)
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 
 import GenderSelector from "./components/genderselector";
-
 import RehashButton from "@/components/ui/buttons/RehashButton";
 import RehashLabel from "@/components/ui/typography/RehashLabel";
 import RehashBackLink from "@/components/ui/navigation/RehashBackLink";
@@ -14,22 +14,30 @@ import { I18nProvider } from "@react-aria/i18n";
 import type { DateValue } from "@internationalized/date";
 
 import { apiFetch } from "@/lib/api";
-
-// ✅ Your custom bottomsheet + toast
 import RehashBottomSheet from "@/components/ui/drawer/RehashBottomSheet";
 import { showRehashToast } from "@/components/ui/feedback/rehashToast";
+import { uploadProfileAvatar } from "@/lib/avatarUploader";
 
 type Gender = "MALE" | "FEMALE" | "none";
+
+type FavoriteActivity = { id: string; name: string; showcaseImageUrl?: string };
+
+type FavoriteActivitiesShape =
+  | FavoriteActivity[]
+  | Partial<Record<string, FavoriteActivity[]>>
+  | unknown;
 
 type ProfileResponse = {
   firstName: string;
   lastName: string;
-  nickname: string;
-  birthdate: string | null; // "2002-01-01T00:00:00.000Z"
+  nickname?: string;
+  birthdate: string | null;
   avatarUrl: string | null;
   gender: Gender;
-  favoriteActivities: { id: string; name: string }[];
+  favoriteActivities?: FavoriteActivitiesShape;
 };
+
+const DEBUG = true;
 
 function calcAge(iso?: string | null) {
   if (!iso) return null;
@@ -73,19 +81,39 @@ function fieldBox(label: string, value: string) {
   );
 }
 
-/**
- * IMPORTANT NOTE ABOUT AVATAR SAVING
- * Your PUT /profile example does NOT include avatarUrl (or avatar upload).
- * So we cannot *correctly* persist the chosen file with only PUT /profile.
- *
- * This page will:
- * - Keep the chosen image as a local preview (avatarPreviewUrl)
- * - If you have an upload endpoint, set it here:
- *   NEXT_PUBLIC_AVATAR_UPLOAD_PATH="/profile/avatar"
- *   It should accept multipart/form-data and return { avatarUrl: "https://..." }
- * - Then we store that returned URL and send it along (if your backend supports it).
- */
-const AVATAR_UPLOAD_PATH = process.env.NEXT_PUBLIC_AVATAR_UPLOAD_PATH || "";
+async function previewResponse(res: Response) {
+  const ct = res.headers.get("content-type") || "";
+  try {
+    if (ct.includes("application/json")) {
+      const j = await res.clone().json();
+      return { kind: "json" as const, value: j };
+    }
+    const t = await res.clone().text();
+    return { kind: "text" as const, value: t.slice(0, 800) };
+  } catch {
+    return { kind: "none" as const, value: null };
+  }
+}
+
+function normalizeFavoriteActivities(
+  raw: FavoriteActivitiesShape
+): FavoriteActivity[] {
+  // backend might send:
+  // - array: [{id,name}, ...]
+  // - object: { SPORTS: [{...}, ...], FUN: [...] }
+  if (Array.isArray(raw)) return raw as FavoriteActivity[];
+
+  if (raw && typeof raw === "object") {
+    const obj = raw as Record<string, unknown>;
+    const out: FavoriteActivity[] = [];
+    for (const v of Object.values(obj)) {
+      if (Array.isArray(v)) out.push(...(v as FavoriteActivity[]));
+    }
+    return out;
+  }
+
+  return [];
+}
 
 export default function ProfilePage() {
   const [loading, setLoading] = useState(true);
@@ -95,34 +123,56 @@ export default function ProfilePage() {
   const [draft, setDraft] = useState<ProfileResponse | null>(null);
 
   const [draftBirthdateRaw, setDraftBirthdateRaw] = useState<string>("");
-
   const [saving, setSaving] = useState(false);
 
-  // Avatar state
   const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string | null>(null);
-  const [draftAvatarUrl, setDraftAvatarUrl] = useState<string | null>(null); // ✅ what we will persist (if upload exists)
+
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
-
   const [isAvatarSheetOpen, setIsAvatarSheetOpen] = useState(false);
+
+  const safeFavoriteActivities: FavoriteActivity[] = useMemo(() => {
+    const list = normalizeFavoriteActivities(profile?.favoriteActivities);
+    return list.filter(
+      (x) =>
+        x &&
+        typeof x === "object" &&
+        typeof (x as any).id === "string" &&
+        typeof (x as any).name === "string"
+    );
+  }, [profile?.favoriteActivities]);
 
   const age = useMemo(() => calcAge(profile?.birthdate), [profile?.birthdate]);
 
+  const fetchProfile = async () => {
+    if (DEBUG) console.log("[ProfilePage] GET /profile start");
+    const res = await apiFetch("/profile", { method: "GET" });
+    if (DEBUG)
+      console.log("[ProfilePage] GET /profile resp", res.status, res.ok);
+
+    const preview = await previewResponse(res);
+    if (DEBUG) console.log("[ProfilePage] GET /profile preview", preview);
+
+    if (!res.ok) {
+      throw new Error(
+        typeof preview.value === "string"
+          ? preview.value
+          : "GET /profile failed"
+      );
+    }
+
+    const data = (await res.json()) as ProfileResponse;
+    if (DEBUG) console.log("[ProfilePage] GET /profile parsed", data);
+    setProfile(data);
+  };
+
   useEffect(() => {
-    const run = async () => {
+    (async () => {
       try {
         setLoading(true);
-
-        const res = await apiFetch("/profile", { method: "GET" });
-
-        if (!res.ok) {
-          const t = await res.text().catch(() => "");
-          throw new Error(t || "GET /profile failed");
-        }
-
-        const data: ProfileResponse = await res.json();
-        setProfile(data);
-      } catch {
+        await fetchProfile();
+      } catch (e) {
+        if (DEBUG) console.error("[ProfilePage] GET /profile error", e);
         showRehashToast({
           type: "error",
           message: "خطا در دریافت اطلاعات پروفایل",
@@ -130,17 +180,19 @@ export default function ProfilePage() {
       } finally {
         setLoading(false);
       }
-    };
-
-    run();
+    })();
   }, []);
 
   const startEdit = () => {
     if (!profile) return;
+    if (DEBUG) console.log("[ProfilePage] startEdit()", profile);
+
     setDraft(structuredClone(profile));
     setDraftBirthdateRaw(toYMD(profile.birthdate));
-    setDraftAvatarUrl(profile.avatarUrl ?? null);
+
+    if (avatarPreviewUrl) URL.revokeObjectURL(avatarPreviewUrl);
     setAvatarPreviewUrl(null);
+
     setIsEditing(true);
   };
 
@@ -148,121 +200,103 @@ export default function ProfilePage() {
     setIsEditing(false);
     setDraft(null);
     setDraftBirthdateRaw("");
-    setDraftAvatarUrl(null);
+
     if (avatarPreviewUrl) URL.revokeObjectURL(avatarPreviewUrl);
     setAvatarPreviewUrl(null);
+
     setIsAvatarSheetOpen(false);
-  };
-
-  const uploadAvatarIfPossible = async (file: File): Promise<string | null> => {
-    // If you don't have an upload endpoint yet, we cannot persist.
-    if (!AVATAR_UPLOAD_PATH) return null;
-
-    const form = new FormData();
-    // Common keys are: "file" or "avatar". If yours differs, change here.
-    form.append("file", file);
-
-    const res = await apiFetch(AVATAR_UPLOAD_PATH, {
-      method: "POST",
-      // DO NOT set Content-Type manually for FormData
-      headers: {},
-      body: form as unknown as BodyInit,
-    });
-
-    if (!res.ok) {
-      const t = await res.text().catch(() => "");
-      throw new Error(t || "Avatar upload failed");
-    }
-
-    const data = (await res.json()) as { avatarUrl?: string };
-    if (!data?.avatarUrl)
-      throw new Error("Avatar upload response missing avatarUrl");
-    return data.avatarUrl;
   };
 
   const onPickAvatarFile = async (file?: File | null) => {
     if (!file) return;
 
-    // Local preview (immediate UX)
     if (avatarPreviewUrl) URL.revokeObjectURL(avatarPreviewUrl);
     const localUrl = URL.createObjectURL(file);
     setAvatarPreviewUrl(localUrl);
 
-    // Try to upload and get a persistent avatarUrl
     try {
-      const uploadedUrl = await uploadAvatarIfPossible(file);
+      await uploadProfileAvatar(file, {
+        afterUpload: fetchProfile, // ✅ always refetch profile (source of truth)
+      });
 
-      if (uploadedUrl) {
-        setDraftAvatarUrl(uploadedUrl);
-        showRehashToast({
-          type: "success",
-          message: "تصویر پروفایل آپلود شد.",
-        });
-      } else {
-        // No endpoint configured -> can't persist
-        showRehashToast({
-          type: "warning",
-          message:
-            "تصویر انتخاب شد، اما برای ذخیره دائمی باید endpoint آپلود تصویر را فعال کنید.",
-        });
-      }
-    } catch {
+      showRehashToast({ type: "success", message: "تصویر پروفایل ذخیره شد." });
+    } catch (e: any) {
+      if (DEBUG) console.error("[ProfilePage] avatar upload error", e);
       showRehashToast({
         type: "error",
-        message: "آپلود تصویر انجام نشد. دوباره تلاش کنید.",
+        message: e?.message || "آپلود تصویر انجام نشد. دوباره تلاش کنید.",
       });
     }
   };
 
   const save = async () => {
     if (!draft) return;
-
     setSaving(true);
 
     try {
-      const activityIds = (profile?.favoriteActivities ?? []).map((a) => a.id);
-      const birthdate = draftBirthdateRaw || toYMD(draft.birthdate);
+      const gender = draft.gender === "none" ? undefined : draft.gender;
+      const birthdate = toYMD(draftBirthdateRaw || draft.birthdate);
 
-      // ✅ If your backend supports avatarUrl on PUT /profile, include it.
-      // If it doesn't, backend will ignore/throw. If it throws, remove it and implement a dedicated avatar endpoint.
       const body: Record<string, unknown> = {
         firstName: draft.firstName,
         lastName: draft.lastName,
-        nickname: draft.nickname,
-        gender: draft.gender,
-        birthdate,
-        activityIds,
+        nickname: (draft.nickname ?? "").trim(),
       };
 
-      if (draftAvatarUrl) {
-        body.avatarUrl = draftAvatarUrl;
-      }
+      if (gender) body.gender = gender;
+      if (birthdate) body.birthdate = birthdate;
+
+      if (DEBUG) console.log("[ProfilePage] PATCH /profile body", body);
 
       const res = await apiFetch("/profile", {
-        method: "PUT",
+        method: "PATCH",
         body: JSON.stringify(body),
       });
 
+      const ct = res.headers.get("content-type") || "";
+      const errorPayload = !res.ok
+        ? ct.includes("application/json")
+          ? await res
+              .clone()
+              .json()
+              .catch(() => null)
+          : await res
+              .clone()
+              .text()
+              .catch(() => "")
+        : null;
+
+      if (DEBUG)
+        console.log("[ProfilePage] PATCH /profile resp", {
+          ok: res.ok,
+          status: res.status,
+          errorPayload,
+        });
+
       if (!res.ok) {
-        const t = await res.text().catch(() => "");
-        throw new Error(t || "PUT /profile failed");
+        throw new Error(
+          typeof errorPayload === "string"
+            ? errorPayload
+            : JSON.stringify(
+                errorPayload ?? { message: "PATCH /profile failed" }
+              )
+        );
       }
 
-      const updated: ProfileResponse = await res.json();
-      setProfile(updated);
+      const updated = (await res.json()) as ProfileResponse;
+      if (DEBUG) console.log("[ProfilePage] PATCH /profile parsed", updated);
 
+      setProfile(updated);
       setIsEditing(false);
       setDraft(null);
       setDraftBirthdateRaw("");
-      setDraftAvatarUrl(null);
-      if (avatarPreviewUrl) URL.revokeObjectURL(avatarPreviewUrl);
-      setAvatarPreviewUrl(null);
 
       showRehashToast({
         type: "success",
         message: "تغییرات با موفقیت ذخیره شد.",
       });
-    } catch {
+    } catch (e) {
+      if (DEBUG) console.error("[ProfilePage] SAVE ERROR", e);
       showRehashToast({
         type: "error",
         message: "ذخیره‌سازی انجام نشد. دوباره تلاش کنید.",
@@ -274,7 +308,6 @@ export default function ProfilePage() {
 
   const avatarSrc =
     avatarPreviewUrl ||
-    (isEditing ? draftAvatarUrl : null) ||
     profile?.avatarUrl ||
     "https://placehold.co/128x128/png?text=%20";
 
@@ -283,7 +316,9 @@ export default function ProfilePage() {
     : "";
 
   const headerTitle =
-    (profile?.nickname ?? "").trim().length > 0 ? profile!.nickname : fullName;
+    (profile?.nickname ?? "").trim().length > 0
+      ? (profile?.nickname as string)
+      : fullName;
 
   const birthdateDisplay = profile?.birthdate
     ? formatJalaliDate(profile.birthdate)
@@ -301,7 +336,6 @@ export default function ProfilePage() {
       </div>
 
       <div className="mx-auto max-w-md px-4 pb-10 pt-4">
-        {/* header card */}
         <div className="relative rounded-3xl bg-white p-4 shadow-sm ring-1 ring-gray-100">
           {!isEditing ? (
             <button
@@ -328,11 +362,8 @@ export default function ProfilePage() {
             </button>
           ) : null}
 
-          {/* Avatar (right) + text (left of avatar) */}
           <div className="flex items-center justify-start gap-3 pl-12">
-            {/* ✅ FIX #1: remove overflow clipping from the wrapper so the icon won't be cropped */}
             <div className="relative h-16 w-16">
-              {/* The image itself remains circular and clipped */}
               <div className="h-16 w-16 overflow-hidden rounded-full bg-gray-100 ring-1 ring-gray-200">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
@@ -342,7 +373,6 @@ export default function ProfilePage() {
                 />
               </div>
 
-              {/* Edit avatar icon (only in edit mode) */}
               {isEditing ? (
                 <button
                   type="button"
@@ -395,7 +425,6 @@ export default function ProfilePage() {
               )}
               {fieldBox("سن", age == null ? "—" : `${age}`)}
 
-              {/* favorite activities + separate edit link */}
               <div className="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-gray-100">
                 <div className="mb-3 flex items-center justify-between">
                   <div className="text-right text-sm font-bold text-gray-900">
@@ -410,9 +439,9 @@ export default function ProfilePage() {
                   </Link>
                 </div>
 
-                {profile?.favoriteActivities?.length ? (
+                {safeFavoriteActivities.length ? (
                   <div className="flex flex-wrap gap-2">
-                    {profile.favoriteActivities.map((a) => (
+                    {safeFavoriteActivities.map((a) => (
                       <span
                         key={a.id}
                         className="rounded-full bg-emerald-500 px-4 py-2 text-xs font-semibold text-white shadow-sm"
@@ -430,7 +459,6 @@ export default function ProfilePage() {
             </>
           ) : (
             <>
-              {/* editable fields */}
               <div className="space-y-2">
                 <div className="text-right text-sm font-semibold text-gray-800">
                   نام
@@ -476,7 +504,6 @@ export default function ProfilePage() {
                 />
               </div>
 
-              {/* datepicker block */}
               <div className="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-gray-100">
                 <RehashLabel required={false}>تاریخ تولد (اختیاری)</RehashLabel>
                 <div className="mt-2" dir="ltr">
@@ -502,7 +529,6 @@ export default function ProfilePage() {
                 </div>
               </div>
 
-              {/* gender selector */}
               <div className="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-gray-100">
                 <GenderSelector
                   formId="profile-form"
@@ -513,39 +539,6 @@ export default function ProfilePage() {
                 />
               </div>
 
-              {/* activities (link only) */}
-              <div className="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-gray-100">
-                <div className="mb-3 flex items-center justify-between">
-                  <div className="text-right text-sm font-bold text-gray-900">
-                    فعالیت‌های مورد علاقه
-                  </div>
-                  <Link
-                    href="/profile/activity"
-                    className="inline-flex items-center gap-2 rounded-full bg-gray-50 px-3 py-2 text-xs font-semibold text-gray-700 ring-1 ring-gray-100 hover:bg-gray-100"
-                  >
-                    ویرایش
-                  </Link>
-                </div>
-
-                {profile?.favoriteActivities?.length ? (
-                  <div className="flex flex-wrap gap-2">
-                    {profile.favoriteActivities.map((a) => (
-                      <span
-                        key={a.id}
-                        className="rounded-full bg-emerald-500 px-4 py-2 text-xs font-semibold text-white shadow-sm"
-                      >
-                        {a.name}
-                      </span>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="rounded-2xl bg-gray-50 px-4 py-4 text-sm text-gray-500 ring-1 ring-gray-100">
-                    هنوز فعالیت مورد علاقه‌ای ثبت نشده است.
-                  </div>
-                )}
-              </div>
-
-              {/* actions */}
               <div className="mt-6 flex gap-3">
                 <div className="flex-1">
                   <RehashButton
@@ -571,16 +564,10 @@ export default function ProfilePage() {
               </div>
             </>
           )}
-
-          {loading && (
-            <div className="mt-6 text-center text-sm text-gray-500">
-              در حال بارگذاری...
-            </div>
-          )}
         </div>
       </div>
 
-      {/* Hidden inputs for camera/gallery */}
+      {/* Camera */}
       <input
         ref={cameraInputRef}
         type="file"
@@ -589,6 +576,7 @@ export default function ProfilePage() {
         className="hidden"
         onChange={(e) => onPickAvatarFile(e.target.files?.[0])}
       />
+      {/* Gallery */}
       <input
         ref={galleryInputRef}
         type="file"
@@ -597,7 +585,6 @@ export default function ProfilePage() {
         onChange={(e) => onPickAvatarFile(e.target.files?.[0])}
       />
 
-      {/* Avatar picker bottomsheet */}
       <RehashBottomSheet
         isOpen={isAvatarSheetOpen}
         onClose={() => setIsAvatarSheetOpen(false)}

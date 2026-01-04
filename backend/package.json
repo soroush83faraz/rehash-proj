@@ -26,6 +26,7 @@
     "ioredis": "^5.8.2",
     "jalaali-js": "^1.2.8",
     "jsonwebtoken": "^9.0.2",
+    "kavenegar": "^1.1.4",
     "multer": "^2.0.2",
     "nodemailer": "^7.0.11",
     "parser": "^0.1.4",

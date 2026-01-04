@@ -1,3 +1,4 @@
+// app/profile/activity/page.tsx   (or wherever this ActivitiesPage lives)
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
@@ -20,7 +21,7 @@ type ActivitiesApiResponse = {
   data: Partial<Record<ActivityCategory, BackendActivityItem[]>>;
 };
 
-// ✅ This is what we pass to ActivityCard (matches backend field names)
+// ✅ what ActivityCard needs
 type ActivityForCard = BackendActivityItem & {
   category: ActivityCategory;
 };
@@ -30,6 +31,14 @@ const CATEGORY_LABEL: Record<ActivityCategory, string> = {
   FUN: "تفریحی",
   INTELLECTUAL: "فکری / آموزشی",
 };
+
+async function safeText(res: Response) {
+  try {
+    return await res.text();
+  } catch {
+    return "";
+  }
+}
 
 export default function ActivitiesPage() {
   const [selectedActivities, setSelectedActivities] = useState<Set<string>>(
@@ -53,7 +62,7 @@ export default function ActivitiesPage() {
         setActivitiesError(null);
 
         const res = await apiFetch("/activities", { method: "GET" });
-        const text = await res.text();
+        const text = await safeText(res);
 
         if (!res.ok) {
           console.error("GET /activities failed:", res.status, text);
@@ -62,10 +71,7 @@ export default function ActivitiesPage() {
         }
 
         const json: ActivitiesApiResponse = JSON.parse(text);
-
-        if (!cancelled) {
-          setActivitiesByCategory(json.data ?? {});
-        }
+        if (!cancelled) setActivitiesByCategory(json.data ?? {});
       } catch (e) {
         console.error("GET /activities threw:", e);
         if (!cancelled) setActivitiesError("خطا در ارتباط با سرور");
@@ -85,7 +91,6 @@ export default function ActivitiesPage() {
     return all.filter((c) => (activitiesByCategory[c]?.length ?? 0) > 0);
   }, [activitiesByCategory]);
 
-  // ✅ Build activities for UI with the SAME keys backend sends (name/showcaseImageUrl)
   const getActivitiesByCategory = (
     category: ActivityCategory
   ): ActivityForCard[] => {
@@ -112,15 +117,27 @@ export default function ActivitiesPage() {
     try {
       const activityIds = Array.from(selectedActivities);
 
-      const res = await apiFetch("/profile/favorites", {
-        method: "POST",
+      // ✅ Use the SAME endpoint as profile edit: PATCH /profile
+      // Backend example expects: { activityIds: [...] }
+      const res = await apiFetch("/profile", {
+        method: "PATCH",
         body: JSON.stringify({ activityIds }),
       });
 
-      const text = await res.text();
+      const text = await safeText(res);
+
       if (!res.ok) {
-        console.error("Save activities failed:", res.status, text);
-        throw new Error("خطا در ذخیره فعالیت‌ها. لطفاً دوباره تلاش کن");
+        console.error("PATCH /profile (activities) failed:", res.status, text);
+
+        // try to surface backend message if it is JSON
+        try {
+          const parsed = JSON.parse(text);
+          const backendMsg =
+            parsed?.message || parsed?.error || "خطا در ذخیره فعالیت‌ها";
+          throw new Error(backendMsg);
+        } catch {
+          throw new Error("خطا در ذخیره فعالیت‌ها. لطفاً دوباره تلاش کن");
+        }
       }
 
       showRehashToast({ message: "فعالیت‌ها ذخیره شد", type: "success" });
@@ -163,7 +180,7 @@ export default function ActivitiesPage() {
 
       <div className="relative z-10 flex w-full max-w-[390px] flex-col mx-auto pb-32">
         <div className="px-6 pt-6">
-          <RehashBackLink href="/profile/first-login" />
+          <RehashBackLink href="/profile" />
 
           <h1
             className="m-0 mb-2 text-right"
@@ -218,7 +235,7 @@ export default function ActivitiesPage() {
                   {items.map((activity) => (
                     <ActivityCard
                       key={activity.id}
-                      activity={activity} // ✅ now has name + showcaseImageUrl
+                      activity={activity}
                       isSelected={selectedActivities.has(activity.id)}
                       isLoading={isLoading}
                       onToggle={() => toggleActivity(activity.id)}

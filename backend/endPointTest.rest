@@ -12,11 +12,11 @@ Content-Type: application/json
 ############################################################
 # AUTH — Begin Registration (Pending User)
 ############################################################
-POST http://localhost:3004/auth/pending-register
+POST http://localhost:3000/auth/pending-register
 Content-Type: application/json
 
 {
-  "identifier": "saleh@gmail.com",
+  "identifier": "09918982846",
   "password": "password"
 }
 
