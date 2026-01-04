@@ -1,10 +1,10 @@
+// app/profile/page.tsx (ENTIRE UPDATED FILE)
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 
 import GenderSelector from "./components/genderselector";
-
 import RehashButton from "@/components/ui/buttons/RehashButton";
 import RehashLabel from "@/components/ui/typography/RehashLabel";
 import RehashBackLink from "@/components/ui/navigation/RehashBackLink";
@@ -14,13 +14,18 @@ import { I18nProvider } from "@react-aria/i18n";
 import type { DateValue } from "@internationalized/date";
 
 import { apiFetch } from "@/lib/api";
-
 import RehashBottomSheet from "@/components/ui/drawer/RehashBottomSheet";
 import { showRehashToast } from "@/components/ui/feedback/rehashToast";
+import { uploadProfileAvatar } from "@/lib/avatarUploader";
 
 type Gender = "MALE" | "FEMALE" | "none";
 
-type FavoriteActivity = { id: string; name: string };
+type FavoriteActivity = { id: string; name: string; showcaseImageUrl?: string };
+
+type FavoriteActivitiesShape =
+  | FavoriteActivity[]
+  | Partial<Record<string, FavoriteActivity[]>>
+  | unknown;
 
 type ProfileResponse = {
   firstName: string;
@@ -29,7 +34,7 @@ type ProfileResponse = {
   birthdate: string | null;
   avatarUrl: string | null;
   gender: Gender;
-  favoriteActivities?: FavoriteActivity[] | unknown;
+  favoriteActivities?: FavoriteActivitiesShape;
 };
 
 const DEBUG = true;
@@ -90,8 +95,25 @@ async function previewResponse(res: Response) {
   }
 }
 
-// Backend endpoint
-const AVATAR_UPLOAD_PATH = "/profile/avatar";
+function normalizeFavoriteActivities(
+  raw: FavoriteActivitiesShape
+): FavoriteActivity[] {
+  // backend might send:
+  // - array: [{id,name}, ...]
+  // - object: { SPORTS: [{...}, ...], FUN: [...] }
+  if (Array.isArray(raw)) return raw as FavoriteActivity[];
+
+  if (raw && typeof raw === "object") {
+    const obj = raw as Record<string, unknown>;
+    const out: FavoriteActivity[] = [];
+    for (const v of Object.values(obj)) {
+      if (Array.isArray(v)) out.push(...(v as FavoriteActivity[]));
+    }
+    return out;
+  }
+
+  return [];
+}
 
 export default function ProfilePage() {
   const [loading, setLoading] = useState(true);
@@ -101,7 +123,6 @@ export default function ProfilePage() {
   const [draft, setDraft] = useState<ProfileResponse | null>(null);
 
   const [draftBirthdateRaw, setDraftBirthdateRaw] = useState<string>("");
-
   const [saving, setSaving] = useState(false);
 
   const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string | null>(null);
@@ -111,10 +132,13 @@ export default function ProfilePage() {
   const [isAvatarSheetOpen, setIsAvatarSheetOpen] = useState(false);
 
   const safeFavoriteActivities: FavoriteActivity[] = useMemo(() => {
-    const raw = profile?.favoriteActivities;
-    const safe = Array.isArray(raw) ? (raw as FavoriteActivity[]) : [];
-    return safe.filter(
-      (x) => x && typeof x === "object" && typeof x.id === "string"
+    const list = normalizeFavoriteActivities(profile?.favoriteActivities);
+    return list.filter(
+      (x) =>
+        x &&
+        typeof x === "object" &&
+        typeof (x as any).id === "string" &&
+        typeof (x as any).name === "string"
     );
   }, [profile?.favoriteActivities]);
 
@@ -129,12 +153,14 @@ export default function ProfilePage() {
     const preview = await previewResponse(res);
     if (DEBUG) console.log("[ProfilePage] GET /profile preview", preview);
 
-    if (!res.ok)
+    if (!res.ok) {
       throw new Error(
         typeof preview.value === "string"
           ? preview.value
           : "GET /profile failed"
       );
+    }
+
     const data = (await res.json()) as ProfileResponse;
     if (DEBUG) console.log("[ProfilePage] GET /profile parsed", data);
     setProfile(data);
@@ -181,42 +207,6 @@ export default function ProfilePage() {
     setIsAvatarSheetOpen(false);
   };
 
-  const uploadAvatar = async (file: File) => {
-    const form = new FormData();
-    form.append("file", file);
-
-    if (DEBUG) console.log("[ProfilePage] POST", AVATAR_UPLOAD_PATH);
-
-    const res = await apiFetch(AVATAR_UPLOAD_PATH, {
-      method: "POST",
-      body: form,
-    });
-
-    const preview = await previewResponse(res);
-    if (DEBUG)
-      console.log(
-        "[ProfilePage] avatar upload resp",
-        res.status,
-        res.ok,
-        preview
-      );
-
-    if (!res.ok)
-      throw new Error(
-        typeof preview.value === "string"
-          ? preview.value
-          : "Avatar upload failed"
-      );
-
-    const data = (await res.json()) as { avatarUrl?: string };
-    if (!data?.avatarUrl) throw new Error("Upload response missing avatarUrl");
-
-    // ✅ persisted -> refresh profile from backend to show stored url
-    await fetchProfile();
-
-    showRehashToast({ type: "success", message: "تصویر پروفایل آپلود شد." });
-  };
-
   const onPickAvatarFile = async (file?: File | null) => {
     if (!file) return;
 
@@ -225,12 +215,16 @@ export default function ProfilePage() {
     setAvatarPreviewUrl(localUrl);
 
     try {
-      await uploadAvatar(file);
-    } catch (e) {
+      await uploadProfileAvatar(file, {
+        afterUpload: fetchProfile, // ✅ always refetch profile (source of truth)
+      });
+
+      showRehashToast({ type: "success", message: "تصویر پروفایل ذخیره شد." });
+    } catch (e: any) {
       if (DEBUG) console.error("[ProfilePage] avatar upload error", e);
       showRehashToast({
         type: "error",
-        message: "آپلود تصویر انجام نشد. دوباره تلاش کنید.",
+        message: e?.message || "آپلود تصویر انجام نشد. دوباره تلاش کنید.",
       });
     }
   };
@@ -240,18 +234,13 @@ export default function ProfilePage() {
     setSaving(true);
 
     try {
-      // backend expects MALE/FEMALE only
       const gender = draft.gender === "none" ? undefined : draft.gender;
-
-      const activityIds = safeFavoriteActivities.map((a) => a.id);
       const birthdate = toYMD(draftBirthdateRaw || draft.birthdate);
 
-      // build payload ONLY with valid fields
       const body: Record<string, unknown> = {
         firstName: draft.firstName,
         lastName: draft.lastName,
         nickname: (draft.nickname ?? "").trim(),
-        activityIds,
       };
 
       if (gender) body.gender = gender;
@@ -578,6 +567,7 @@ export default function ProfilePage() {
         </div>
       </div>
 
+      {/* Camera */}
       <input
         ref={cameraInputRef}
         type="file"
@@ -586,6 +576,7 @@ export default function ProfilePage() {
         className="hidden"
         onChange={(e) => onPickAvatarFile(e.target.files?.[0])}
       />
+      {/* Gallery */}
       <input
         ref={galleryInputRef}
         type="file"
