@@ -77,6 +77,18 @@ type GeocodeResult = {
 };
 
 type SearchTabKey = "events" | "places";
+function getPlaceFullAddress(p: GeocodeResult) {
+  // اولویت با آدرسی که موقع سرچ ذخیره کردیم
+  const full = p?.raw?.fullFaAddress;
+  if (typeof full === "string" && full.trim()) return full;
+
+  // اگر fullFaAddress نبود، از display_name خام nominatim استفاده کن
+  const dn = p?.raw?.display_name;
+  if (typeof dn === "string" && dn.trim()) return dn;
+
+  // در نهایت، یک آدرس کوتاه از structure بساز (اگر داشت)
+  return buildAddressLine(p?.raw) || null;
+}
 
 function getPersianFullAddress(details: any, fallback?: string | null) {
   // 1) اگر details خودش display_name/localname فارسی داشت
@@ -1032,7 +1044,7 @@ export default function MapClient() {
         </Button>
       </div>
 
-      <div className="fixed bottom-6 right-6 z-50">
+      <div className="fixed bottom-6 right-4 z-50">
         <Button
           isIconOnly
           radius="full"
@@ -1049,17 +1061,17 @@ export default function MapClient() {
         </Button>
       </div>
 
-      <div className="absolute top-24 right-5 z-50">
+      <div className="absolute top-5 right-4 z-50">
         <Button
           isIconOnly
           radius="full"
           variant="solid"
           color="success"
           onPress={() => setSidebarOpen(true)}
-          className="shadow-lg"
+          className="shadow-lg size-10"
           aria-label="منو"
         >
-          <Menu className="w-5 h-5 text-white" />
+          <Menu className="w-6 h-6 text-white" />
         </Button>
       </div>
 
@@ -1348,14 +1360,14 @@ export default function MapClient() {
       {/* ------------------------------ */}
       {/* Top Search Bar (shows activeSearchQuery + clear X) */}
       {/* ------------------------------ */}
-      <div className="fixed left-0 right-0 top-4 z-50 px-4 rtl">
+      <div className="fixed left-0 right-12 top-4 z-50 px-4 rtl">
         <div
           className="
             w-full max-w-xl mx-auto
             bg-white/95 backdrop-blur
             shadow-xl
             rounded-full
-            px-4 py-3
+            px-4 h-12
             flex items-center gap-3
             border border-gray-200
           "
@@ -1577,15 +1589,38 @@ export default function MapClient() {
                           <RedPin size={26} />
                         </div>
                         <div className="flex-1 min-w-0">
-                          <div className="font-semibold text-sm text-gray-900 line-clamp-1">
+                          {/* نام */}
+                          <div
+                            className="font-semibold text-sm text-gray-900 truncate"
+                            style={{ direction: "rtl" }}
+                          >
                             {p.name}
                           </div>
-                          <div className="text-[11px] text-gray-500 mt-1 flex items-center gap-2">
-                            <span>{formatDistance(p.distanceKm) ?? ""}</span>
-                            <span className="opacity-60">
-                              lat: {p.lat.toFixed(5)} | lng: {p.lng.toFixed(5)}
-                            </span>
+
+                          {/* فاصله */}
+                          <div className="text-[11px] text-gray-500 mt-1">
+                            {formatDistance(p.distanceKm) ?? ""}
                           </div>
+
+                          {/* آدرس */}
+                          {getPlaceFullAddress(p) && (
+                            <div
+                              className="mt-0.5"
+                              style={{ direction: "rtl" }}
+                            >
+                              <div
+                                className="
+          text-[11px]
+          text-gray-600
+          overflow-hidden
+          text-ellipsis
+          whitespace-nowrap
+        "
+                              >
+                                {getPlaceFullAddress(p)}
+                              </div>
+                            </div>
+                          )}
                         </div>
                       </div>
                     </ListboxItem>
