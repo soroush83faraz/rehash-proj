@@ -1,4 +1,10 @@
 ############################################################
+# Other profile check
+############################################################
+GET http://localhost:3004/profile/949214cd-a74b-4a88-ad12-a37b4950ff0d
+Authorization: Bearer ***REMOVED-JWT***
+
+############################################################
 # AUTH — Identifier Existence Check
 ############################################################
 POST http://localhost:3004/auth/check-exist
@@ -62,7 +68,7 @@ POST http://localhost:3004/auth/login
 Content-Type: application/json
 
 {
-  "identifier": "73963bafe2a3@test.com",
+  "identifier": "02f1b3d46856@test.com",
   "password": "password"
 }
 

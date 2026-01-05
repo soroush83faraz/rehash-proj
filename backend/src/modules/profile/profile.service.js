@@ -1,6 +1,7 @@
 const prisma = require("../../config/prisma");
 const jalaali = require("jalaali-js");
-const {groupActivitiesLikeActivitiesEndpoint} = require('../../utils/groupActivities.js')
+const {groupActivitiesLikeActivitiesEndpoint} = require('../../utils/groupActivities.js');
+const { getRuntime } = require("@prisma/client/runtime/library");
 // ----------------------------
 // Helpers
 // ----------------------------
@@ -51,7 +52,7 @@ function parseBirthdate(value) {
 // Services
 // ----------------------------
 
-module.exports.getUserProfile = async (userId) => {
+const getUserProfile = async (userId) => {
    const profile = await prisma.profile.findUnique({
     where: { userId },
     select: {
@@ -95,6 +96,23 @@ module.exports.getUserProfile = async (userId) => {
     ...rest,
     favoriteActivities
   };
+};
+
+module.exports.getUserProfile = getUserProfile;
+module.exports.getOtherUserProfile = async (memberId)=>{
+
+  const member = await prisma.eventMember.findUnique({
+    where:{id: memberId},
+    select:{
+      userId:true
+    },
+  });
+
+  if(!member){
+    throw{status:404, code:"MEMBER_NOT_FOUND", message:"عضو یافت نشد"};
+  }
+
+  return await getUserProfile(member.userId)
 };
 
 module.exports.updateUserProfile = async (userId, data) => {
