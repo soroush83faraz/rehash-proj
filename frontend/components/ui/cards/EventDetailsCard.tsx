@@ -489,7 +489,7 @@ export default function EventDetailsCard({
                           radius="full"
                         />
                         <Link
-                          href={`/users/${member.userId}`}
+                          href={`/profile/${member.userId}`}
                           className="min-w-0"
                         >
                           <RehashText className="text-sm text-gray-900 truncate max-w-[220px]">
