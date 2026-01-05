@@ -4,7 +4,8 @@ const {
   updateUserProfile,
   updateAvatar,
   getFavoriteActivities,
-  setFavoriteActivities
+  setFavoriteActivities,
+  getOtherUserProfile
 } = require('./profile.service.js');
 
 const { uploadAvatarToStorage } = require('../../utils/storage/avatar.storage.js');
@@ -23,6 +24,24 @@ function formatProfile(profile) {
 module.exports.getUserProfile = async (req, res, next) => {
   try {
     const profile = await getUserProfile(req.user.id);
+
+    if (!profile) {
+      return res.status(404).json({
+        code: "PROFILE_NOT_FOUND",
+        message: "پروفایل یافت نشد"
+      });
+    }
+
+    return res.json(formatProfile(profile));
+  } catch (err) {
+    next(err);
+  }
+};
+
+module.exports.getOtherUserProfile = async (req, res, next) => {
+  try {
+    const memberId = req.params.id;
+    const profile = await getOtherUserProfile(memberId);
 
     if (!profile) {
       return res.status(404).json({
