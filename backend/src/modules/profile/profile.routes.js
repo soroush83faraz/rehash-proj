@@ -5,8 +5,7 @@ const { avatarUpload } = require('../../middleware/upload.middleware.js');
 const {
   getUserProfile,
   updateUserProfile,
-  uploadAvatar,
-  getOtherUserProfile
+  uploadAvatar
 } = require('./profile.controller.js');
 
 /**
@@ -222,35 +221,5 @@ router.patch('/', requireAuth, updateUserProfile);
  */
 
 router.post('/avatar',requireAuth,avatarUpload.single('avatar'),uploadAvatar);
-
-/**
- * @openapi
- * /profile/{id}:
- *   get:
- *     tags: [Profile]
- *     summary: Get Other user's profile
- *     security:
- *       - bearerAuth: []
- *     parameters:
- *       - name: id
- *         in: path
- *         required: true
- *         schema:
- *           type: string
- *         description: Member ID
- *     responses:
- *       200:
- *         description: OK
- *         content:
- *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/ProfileResponse'
- *       401:
- *         description: Unauthorized
- *       404:
- *         description: Profile not found
- */
-
-router.get('/:id', requireAuth, getOtherUserProfile)
 
 module.exports = router;
