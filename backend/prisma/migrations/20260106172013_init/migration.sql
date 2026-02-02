@@ -5,6 +5,7 @@ CREATE EXTENSION IF NOT EXISTS "postgis" WITH SCHEMA "extensions";
 CREATE EXTENSION IF NOT EXISTS postgis;
 CREATE EXTENSION IF NOT EXISTS postgis_topology;
 
+
 -- CreateEnum
 CREATE TYPE "Gender" AS ENUM ('MALE', 'FEMALE', 'OTHER');
 
@@ -113,6 +114,7 @@ CREATE TABLE "Event" (
     "activityId" TEXT NOT NULL,
     "name" TEXT NOT NULL,
     "description" TEXT,
+    "hasEnded" BOOLEAN NOT NULL DEFAULT false,
     "location" extensions.geometry(Point,4326),
     "startTime" TIMESTAMP(3) NOT NULL,
     "maxParticipants" INTEGER NOT NULL,
@@ -121,6 +123,18 @@ CREATE TABLE "Event" (
     "deletedAt" TIMESTAMP(3),
 
     CONSTRAINT "Event_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "EventReview" (
+    "id" TEXT NOT NULL,
+    "eventId" TEXT NOT NULL,
+    "userId" TEXT NOT NULL,
+    "rating" INTEGER NOT NULL,
+    "description" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "EventReview_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
@@ -201,10 +215,37 @@ CREATE UNIQUE INDEX "FavoriteActivity_profileId_activityId_key" ON "FavoriteActi
 CREATE UNIQUE INDEX "Activity_name_key" ON "Activity"("name");
 
 -- CreateIndex
+CREATE INDEX "Event_startTime_idx" ON "Event"("startTime");
+
+-- CreateIndex
+CREATE INDEX "Event_hostId_idx" ON "Event"("hostId");
+
+-- CreateIndex
+CREATE INDEX "Event_activityId_idx" ON "Event"("activityId");
+
+-- CreateIndex
+CREATE INDEX "Event_deletedAt_idx" ON "Event"("deletedAt");
+
+-- CreateIndex
+CREATE INDEX "EventReview_eventId_idx" ON "EventReview"("eventId");
+
+-- CreateIndex
+CREATE INDEX "EventReview_userId_idx" ON "EventReview"("userId");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "EventReview_eventId_userId_key" ON "EventReview"("eventId", "userId");
+
+-- CreateIndex
 CREATE INDEX "EventMember_userId_idx" ON "EventMember"("userId");
 
 -- CreateIndex
 CREATE INDEX "EventMember_eventId_idx" ON "EventMember"("eventId");
+
+-- CreateIndex
+CREATE INDEX "EventMember_eventId_userId_state_idx" ON "EventMember"("eventId", "userId", "state");
+
+-- CreateIndex
+CREATE INDEX "EventMember_eventId_state_idx" ON "EventMember"("eventId", "state");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "EventMember_eventId_userId_key" ON "EventMember"("eventId", "userId");
@@ -249,6 +290,12 @@ ALTER TABLE "Event" ADD CONSTRAINT "Event_hostId_fkey" FOREIGN KEY ("hostId") RE
 ALTER TABLE "Event" ADD CONSTRAINT "Event_activityId_fkey" FOREIGN KEY ("activityId") REFERENCES "Activity"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
+ALTER TABLE "EventReview" ADD CONSTRAINT "EventReview_eventId_fkey" FOREIGN KEY ("eventId") REFERENCES "Event"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "EventReview" ADD CONSTRAINT "EventReview_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
 ALTER TABLE "EventMember" ADD CONSTRAINT "EventMember_eventId_fkey" FOREIGN KEY ("eventId") REFERENCES "Event"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
@@ -274,3 +321,8 @@ ALTER TABLE "MessageReport" ADD CONSTRAINT "MessageReport_messageId_fkey" FOREIG
 
 -- AddForeignKey
 ALTER TABLE "MessageReport" ADD CONSTRAINT "MessageReport_reporterMemberId_fkey" FOREIGN KEY ("reporterMemberId") REFERENCES "EventMember"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+
+CREATE INDEX IF NOT EXISTS "Event_location_gist"
+ON "Event"
+USING GIST (location);

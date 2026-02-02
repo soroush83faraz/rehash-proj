@@ -48,12 +48,6 @@ enum EventMemberState {
   REMOVED
 }
 
-enum EventState {
-  NOT_STARTED
-  TAKING_PLACE
-  ENDED
-}
-
 /* -------------------- AUTH & USER -------------------- */
 
 model PendingUser {
@@ -154,7 +148,6 @@ model Event {
   description     String?
 
   hasEnded        Boolean   @default(false)
-  state           EventState @default(NOT_STARTED)
 
   location        Unsupported("geometry(Point,4326)")?
   startTime       DateTime
@@ -168,6 +161,11 @@ model Event {
   members   EventMember[]
   chat      Chat?
   reviews   EventReview[]
+
+  @@index([startTime])
+  @@index([hostId])
+  @@index([activityId])
+  @@index([deletedAt])
 }
 
 model EventReview {
@@ -212,6 +210,9 @@ model EventMember {
   @@unique([eventId, userId])  // user can't join the same event twice
   @@index([userId])
   @@index([eventId])
+
+  @@index([eventId, userId, state])
+  @@index([eventId, state]) 
 }
 
 /* -------------------- CHAT -------------------- */

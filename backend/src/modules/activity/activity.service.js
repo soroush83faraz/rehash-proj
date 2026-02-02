@@ -13,8 +13,7 @@ module.exports.getActivities = async () => {
 
         return acc;
     }, {});
-
-    console.log(JSON.stringify(grouped, null, 2));
+    
     return grouped;
 };
 
