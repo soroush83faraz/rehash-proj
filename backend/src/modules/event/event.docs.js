@@ -314,6 +314,58 @@
 
 /**
  * @openapi
+ * /events/{id}:
+ *   delete:
+ *     tags: [Events]
+ *     summary: Delete an event (host only)
+ *     description: |
+ *       Soft deletes an event (sets deletedAt).\n
+ *       **Rules:**\n
+ *       - Only the event host can delete\n
+ *       - Event can be deleted only if startTime has not been reached yet
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - name: id
+ *         in: path
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Event ID
+ *     responses:
+ *       200:
+ *         description: Deleted successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/DeleteEventResponse'
+ *               # OR use MessageResponse if you didn't add DeleteEventResponse:
+ *               # $ref: '#/components/schemas/MessageResponse'
+ *       400:
+ *         description: Cannot delete (event already started)
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       403:
+ *         description: Forbidden (not host)
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       404:
+ *         description: Event not found
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       401:
+ *         description: Unauthorized
+ */
+
+
+/**
+ * @openapi
  * /events/{id}/join:
  *   post:
  *     tags: [Events]

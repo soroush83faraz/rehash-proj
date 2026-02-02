@@ -749,3 +749,33 @@ module.exports.endEvent = async (eventId, userId) => {
 
   return { message: "رویداد با موفقیت پایان یافت", hasEnded: true};
 };
+
+// in event.service.js
+module.exports.deleteEvent = async (eventId, userId) => {
+  const event = await prisma.event.findFirst({
+    where: { id: eventId, deletedAt: null },
+    select: { id: true, hostId: true, startTime: true, deletedAt: true },
+  });
+
+  if (!event) {
+    throw { status: 404, code: "EVENT_NOT_FOUND", message: "رویداد یافت نشد" };
+  }
+
+  // only host
+  if (event.hostId !== userId) {
+    throw { status: 403, code: "NOT_HOST", message: "فقط میزبان می‌تواند رویداد را حذف کند" };
+  }
+
+  // only before start time
+  const now = new Date();
+  if (event.startTime <= now) {
+    throw { status: 400, code: "EVENT_ALREADY_STARTED", message: "بعد از شروع رویداد امکان حذف وجود ندارد" };
+  }
+
+  await prisma.event.update({
+    where: { id: eventId },
+    data: { deletedAt: now },
+  });
+
+  return { message: "رویداد با موفقیت حذف شد" };
+};

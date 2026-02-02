@@ -389,4 +389,16 @@
  *           example: "رویداد با موفقیت پایان یافت"
  *         state:
  *           $ref: '#/components/schemas/EventState'
+ * 
+ *     # -----------------------------
+ *     # Delete Event
+ *     # -----------------------------
+ *     DeleteEventResponse:
+ *       type: object
+ *       properties:
+ *         message:
+ *           type: string
+ *           example: "رویداد با موفقیت حذف شد"
+
  */
+
