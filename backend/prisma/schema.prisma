@@ -48,7 +48,6 @@ enum EventMemberState {
   REMOVED
 }
 
-
 /* -------------------- AUTH & USER -------------------- */
 
 model PendingUser {
@@ -75,6 +74,8 @@ model User {
   hostedEvents   Event[]
   eventMembers   EventMember[]
   refreshTokens  RefreshToken[]
+  
+  eventReviews EventReview[]
 }
 
 model RefreshToken {
@@ -145,6 +146,9 @@ model Event {
   activityId      String
   name            String
   description     String?
+
+  hasEnded        Boolean   @default(false)
+
   location        Unsupported("geometry(Point,4326)")?
   startTime       DateTime
   maxParticipants Int
@@ -156,7 +160,30 @@ model Event {
   activity  Activity @relation(fields: [activityId], references: [id])
   members   EventMember[]
   chat      Chat?
+  reviews   EventReview[]
+
+  @@index([startTime])
+  @@index([hostId])
+  @@index([activityId])
+  @@index([deletedAt])
 }
+
+model EventReview {
+  id          String   @id @default(uuid())
+  eventId     String
+  userId      String
+  rating      Int
+  description String?
+  createdAt   DateTime @default(now())
+
+  event Event @relation(fields: [eventId], references: [id])
+  user  User  @relation(fields: [userId], references: [id])
+
+  @@unique([eventId, userId])
+  @@index([eventId])
+  @@index([userId])
+}
+
 
 /* -------------------- EVENT MEMBERSHIP -------------------- */
 
@@ -183,6 +210,9 @@ model EventMember {
   @@unique([eventId, userId])  // user can't join the same event twice
   @@index([userId])
   @@index([eventId])
+
+  @@index([eventId, userId, state])
+  @@index([eventId, state]) 
 }
 
 /* -------------------- CHAT -------------------- */
