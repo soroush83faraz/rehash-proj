@@ -328,6 +328,9 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
     whereClauses.push(`e."startTime" <= '${dateTo}'`);
   }
 
+  // no deleted event
+  whereClauses.push(`e."deletedAt" IS NULL`);
+
   // Activity + Type OR logic
   let activityOrType = [];
 
