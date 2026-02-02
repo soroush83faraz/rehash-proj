@@ -136,24 +136,24 @@ function useMyJoinedInfiniteEvents(props: MyActivitiesDynamicProps) {
 
   const mapToEvent = (e: any): Event | null => {
     // keep your location requirement as-is
-    if (
-      !e?.location ||
-      typeof e.location.lat !== "number" ||
-      typeof e.location.long !== "number"
-    ) {
-      return null;
-    }
+    // if (
+    //   !e?.location ||
+    //   typeof e.location.lat !== "number" ||
+    //   typeof e.location.long !== "number"
+    // ) {
+    //   return null;
+    // }
 
     return {
       id: e.id,
       name: e.name,
       description: e.description ?? null,
       activity: e.activity,
-      location: {
-        lat: e.location.lat,
-        long: e.location.long,
-        distance: e.location.distance,
-      },
+      // location: {
+      //   lat: e.location.lat,
+      //   long: e.location.long,
+      //   distance: e.location.distance,
+      // },
 
       // keep startTime in object (card might use it), but we do NOTHING with time here
       startTime: e.startTime,
@@ -165,8 +165,8 @@ function useMyJoinedInfiniteEvents(props: MyActivitiesDynamicProps) {
         ? e.maxParticipants
         : 0,
 
-      isMember: !!(e.isMember ?? true),
-      isHost: !!(e.isHost ?? e.is_host),
+      isMember: e.isMember,
+      isHost: e.isHost ,
 
       category: e.category ?? undefined,
       icon: e.icon ?? undefined,
@@ -206,7 +206,7 @@ function useMyJoinedInfiniteEvents(props: MyActivitiesDynamicProps) {
             "name",
             "description",
             "activity",
-            "location",
+            // "location",
             "startTime",
             "isMember",
             "is_host",
@@ -233,7 +233,7 @@ function useMyJoinedInfiniteEvents(props: MyActivitiesDynamicProps) {
         // ❌ NO front filtering by startTime
 
         // location (if your backend needs it)
-        body.location = { lat: 35.72, long: 51.4, dist: 5000 };
+        // body.location = { lat: 35.72, long: 51.4, dist: 5000 };
 
         const res = await apiFetch("/events/search", {
           method: "POST",
@@ -380,6 +380,7 @@ export default function MyActivitiesPage() {
   const [draftMemberFilter, setDraftMemberFilter] =
     useState<MemberFilter>("MEMBER");
   const [draftDateRange, setDraftDateRange] = useState<any | null>(null);
+  const [draftIsHostOnly, setDraftIsHostOnly] = useState<boolean>(false);
 
   useEffect(() => {
     const fetchActivities = async () => {
@@ -567,6 +568,34 @@ export default function MyActivitiesPage() {
               />
             </section>
 
+            <Divider className="my-3" />
+
+            {/* ✅ isHost (مثل پنهان کردن گذشته) */}
+            <section className="grid grid-cols-1 gap-3">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex flex-col text-right">
+                  <span className="text-sm font-semibold">فقط میزبان‌ها</span>
+                  <span className="text-[11px] text-gray-500">
+                    فقط رویدادهایی را نشان بده که من میزبان‌شان هستم.
+                  </span>
+                </div>
+
+                <Button
+                  size="sm"
+                  variant={draftIsHostOnly ? "solid" : "flat"}
+                  color={draftIsHostOnly ? "success" : "default"}
+                  onPress={() => {
+                    setDraftIsHostOnly((p) => !p);
+                    // Sync سریع: اگر روشن شد، "عضو نیستم" را حذف کن
+                    if (!draftIsHostOnly && draftMemberFilter === "NOT_MEMBER") {
+                      setDraftMemberFilter("MEMBER");
+                    }
+                  }}
+                >
+                  {draftIsHostOnly ? "فعال" : "غیرفعال"}
+                </Button>
+              </div>
+            </section>
             <Divider className="my-3" />
 
             {/* excludePast */}

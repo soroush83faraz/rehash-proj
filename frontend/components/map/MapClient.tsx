@@ -964,8 +964,8 @@ export default function MapClient() {
         {events.map((ev) => (
           <Marker
             key={ev.id}
-            longitude={ev.location.long}
-            latitude={ev.location.lat}
+            longitude={ev.location?.long ?? 0}
+            latitude={ev.location?.lat ?? 0}
             anchor="bottom"
           >
             <div
@@ -1078,7 +1078,7 @@ export default function MapClient() {
       <AppSidebar
         isOpen={sidebarOpen}
         onOpenChange={setSidebarOpen}
-        title="منوی هورا"
+        title="منوی کاربری"
         items={items}
         closeLabel="بستن"
       />

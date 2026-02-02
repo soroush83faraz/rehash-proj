@@ -99,9 +99,13 @@ export default function LocationPickerFullscreen() {
   const mapRef = useRef<maplibregl.Map | null>(null);
 
   const [center, setCenter] = useState({
-    lat: DEFAULT_VIEW.latitude,
-    lng: DEFAULT_VIEW.longitude,
+    lat: initialViewState.latitude,
+    lng: initialViewState.longitude,
   });
+
+  useEffect(() => {
+    setCenter({ lat: initialViewState.latitude, lng: initialViewState.longitude });
+  }, [initialViewState]);
 
   useEffect(() => {
     if (
@@ -115,7 +119,6 @@ export default function LocationPickerFullscreen() {
     }
   }, []);
 
-  // هر بار نقشه حرکت می‌کند → مرکز جدید ثبت شود
   const handleMove = (ev: any) => {
     const { latitude, longitude } = ev.viewState;
     setCenter({ lat: latitude, lng: longitude });
@@ -315,9 +318,8 @@ export default function LocationPickerFullscreen() {
   // -----------------------------
   return (
     <div className="w-screen h-screen relative">
-      {/* MAP */}
       <MapView
-        initialViewState={DEFAULT_VIEW}
+        initialViewState={initialViewState}
         onMove={handleMove}
         mapStyle="/map-styles/persianv1.json"
         style={{ width: "100%", height: "100%", direction: "ltr" }}
@@ -384,7 +386,6 @@ export default function LocationPickerFullscreen() {
         </svg>
       </div>
 
-      {/* Confirm Button */}
       <button
         onClick={confirm}
         className="

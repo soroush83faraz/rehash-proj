@@ -420,7 +420,7 @@ export default function AddActivityPage() {
         <LocationPicker lat={form.lat} lng={form.lng} error={errors.location} />
       </div>
 
-      <SubmitBar isLoading={isSubmitting} onSubmit={handleSubmit} />
+      <SubmitBar isLoading={isSubmitting} onSubmit={handleSubmit} texte="افزودن فعالیت"/>
 
       <JalaliDateTimeSheet
         isOpen={isDateModalOpen}
