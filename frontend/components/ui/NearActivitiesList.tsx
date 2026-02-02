@@ -2,7 +2,7 @@
 
 import React from "react";
 import { ScrollShadow } from "@heroui/react";
-import ActivityCard from "../../../../components/ui/cards/RehashEventCard";
+import ActivityCard from "./cards/RehashEventCard";
 import type { Event as Activity } from "@/components/map/MapClient";
 interface NearActivitiesListProps {
   activities: Activity[];
@@ -12,7 +12,7 @@ const NearActivitiesList: React.FC<NearActivitiesListProps> = ({
   activities,
 }) => {
   const [activeId, setActiveId] = React.useState<string | null>(
-    activities[0]?.id ?? null
+    activities[0]?.id ?? null,
   );
 
   const cardRefs = React.useRef<Record<string, HTMLDivElement | null>>({});
@@ -27,7 +27,7 @@ const NearActivitiesList: React.FC<NearActivitiesListProps> = ({
           }
         });
       },
-      { threshold: 0.65 }
+      { threshold: 0.65 },
     );
 
     Object.values(cardRefs.current).forEach((el) => {

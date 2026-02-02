@@ -5,7 +5,7 @@ import type { ActivityCategory, MemberFilter } from "@/types/event";
 import { useNearbyInfiniteEvents } from "@/hooks/useNearbyInfiniteEvents";
 
 import { Spinner } from "@heroui/react";
-import NearActivitiesList from "@/app/(user)/nearActivities/components/NearActivitiesList";
+import NearActivitiesList from "@/components/ui/NearActivitiesList";
 
 type DateFilter = null | { from?: string; to?: string };
 
@@ -37,7 +37,7 @@ export default function NearbyActivitiesDynamic(props: Props) {
       (entries) => {
         if (entries[0]?.isIntersecting) loadMore();
       },
-      { root: null, rootMargin: "600px 0px", threshold: 0.01 }
+      { root: null, rootMargin: "600px 0px", threshold: 0.01 },
     );
 
     io.observe(el);
@@ -57,7 +57,11 @@ export default function NearbyActivitiesDynamic(props: Props) {
       <div ref={sentinelRef} style={{ height: 1 }} />
 
       <div style={{ display: "flex", justifyContent: "center", padding: 16 }}>
-        {loadingMore ? <Spinner /> : !hasMore ? <span>مورد دیگری وجود ندارد</span> : null}
+        {loadingMore ? (
+          <Spinner />
+        ) : !hasMore ? (
+          <span>مورد دیگری وجود ندارد</span>
+        ) : null}
       </div>
 
       {error ? (
