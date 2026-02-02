@@ -1,0 +1,414 @@
+// src/modules/chat/chat.routes.js
+
+const router = require("express").Router();
+const { requireAuth } = require("../../middleware/auth.middleware.js");
+const controller = require("./chat.controller.js");
+const {
+  requireInternalKey,
+  requireExportSession,
+} = require("../../middleware/exportSession.middleware.js");
+
+/**
+ * @openapi
+ * tags:
+ *   - name: Chat
+ *     description: Chat messages (list + send + delete + report + export)
+ *
+ * components:
+ *   securitySchemes:
+ *     bearerAuth:
+ *       type: http
+ *       scheme: bearer
+ *       bearerFormat: JWT
+ *
+ *   schemas:
+ *     ChatSender:
+ *       type: object
+ *       properties:
+ *         profileId:
+ *           type: string
+ *           nullable: true
+ *           example: "cma_profile_123"
+ *         nickname:
+ *           type: string
+ *           nullable: true
+ *           example: "user9"
+ *         avatarUrl:
+ *           type: string
+ *           nullable: true
+ *           example: "https://i.ibb.co/pSJGX2H/person.png"
+ *
+ *     ChatReplyPreview:
+ *       type: object
+ *       nullable: true
+ *       properties:
+ *         id:
+ *           type: string
+ *           description: Replied-to message id
+ *           example: "cmjmx0d360001mt2fbas66l6u"
+ *         deleted:
+ *           type: boolean
+ *           description: True if replied-to message is deleted
+ *           example: false
+ *         content:
+ *           type: string
+ *           nullable: true
+ *           description: Present only if replied-to message is NOT deleted (snippet)
+ *           example: "سلام خوبی؟"
+ *         nickname:
+ *           type: string
+ *           nullable: true
+ *           description: Present only if replied-to message is NOT deleted
+ *           example: "user4"
+ *
+ *     ChatMessage:
+ *       type: object
+ *       properties:
+ *         id:
+ *           type: string
+ *           example: "cmjmx1qos0003mt2fir0xmj5x"
+ *         memberId:
+ *           type: string
+ *           example: "45d813cc-3a88-4834-9ad3-3a9d782448c2"
+ *         isMine:
+ *           type: boolean
+ *           description: True if this message was sent by the authenticated user
+ *           example: true
+ *         content:
+ *           type: string
+ *           nullable: true
+ *           description: Message text (null if deleted)
+ *           example: "سلام خوبی؟"
+ *         createdAt:
+ *           type: string
+ *           description: "YYYY-MM-DD HH:mm:ss"
+ *           example: "2025-12-26 13:37:18"
+ *         replyToId:
+ *           type: string
+ *           nullable: true
+ *           description: Replied-to message id (null if not a reply)
+ *           example: "cmjmx0d360001mt2fbas66l6u"
+ *         sender:
+ *           $ref: '#/components/schemas/ChatSender'
+ *         replyTo:
+ *           $ref: '#/components/schemas/ChatReplyPreview'
+ *
+ *     GetChatMessagesResponse:
+ *       type: object
+ *       properties:
+ *         messages:
+ *           type: array
+ *           items:
+ *             $ref: '#/components/schemas/ChatMessage'
+ *         nextCursor:
+ *           type: string
+ *           nullable: true
+ *           description: Use this as ?cursor=... to fetch older messages
+ *           example: "cmjmx1qos0003mt2fir0xmj5x"
+ *
+ *     SendChatMessageRequest:
+ *       type: object
+ *       required: [content]
+ *       properties:
+ *         content:
+ *           type: string
+ *           example: "سلام خوبی؟"
+ *         replyToId:
+ *           type: string
+ *           nullable: true
+ *           description: If provided, message will be a reply to this message id (must belong to same chat)
+ *           example: "cmjmx0d360001mt2fbas66l6u"
+ *
+ *     SendChatMessageResponse:
+ *       type: object
+ *       properties:
+ *         message:
+ *           $ref: '#/components/schemas/ChatMessage'
+ *
+ *     DeleteMessageResponse:
+ *       type: object
+ *       properties:
+ *         message:
+ *           type: string
+ *           example: "پیام با موفقیت حذف شد"
+ *
+ *     ReportMessageRequest:
+ *       type: object
+ *       required: [reason]
+ *       properties:
+ *         reason:
+ *           type: string
+ *           enum: [SPAM, ABUSE, HARASSMENT, HATE, SCAM, OTHER]
+ *           example: ABUSE
+ *         details:
+ *           type: string
+ *           nullable: true
+ *           maxLength: 500
+ *           example: "User is sending abusive messages."
+ *
+ *     ReportMessageResponse:
+ *       type: object
+ *       properties:
+ *         report:
+ *           type: object
+ *           properties:
+ *             id:
+ *               type: string
+ *             messageId:
+ *               type: string
+ *             reporterMemberId:
+ *               type: string
+ *             reason:
+ *               type: string
+ *             details:
+ *               type: string
+ *               nullable: true
+ *             status:
+ *               type: string
+ *               enum: [OPEN, REVIEWED, RESOLVED, REJECTED]
+ *             createdAt:
+ *               type: string
+ *               description: "YYYY-MM-DD HH:mm:ss"
+ *
+ *     ExportSessionResponse:
+ *       type: object
+ *       properties:
+ *         ok:
+ *           type: boolean
+ *           example: true
+ *         expiresAt:
+ *           type: string
+ *           example: "2025-12-26T12:34:56.000Z"
+ *
+ *     ErrorResponse:
+ *       type: object
+ *       properties:
+ *         error:
+ *           type: object
+ *           properties:
+ *             code:
+ *               type: string
+ *               example: "NOT_CHAT_MEMBER"
+ *             message:
+ *               type: string
+ *               example: "You are not an active member of this chat."
+ */
+
+/**
+ * @openapi
+ * /chat/{chatId}/messages:
+ *   get:
+ *     tags: [Chat]
+ *     summary: List messages in a chat
+ *     description: "Returns newest-first messages with cursor pagination. Cursor must point to an existing non-deleted message."
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: chatId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Chat id
+ *       - in: query
+ *         name: limit
+ *         required: false
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 100
+ *           default: 30
+ *         description: Number of messages to return
+ *       - in: query
+ *         name: cursor
+ *         required: false
+ *         schema:
+ *           type: string
+ *         description: Message id cursor for fetching older messages (must exist and not be deleted)
+ *     responses:
+ *       200:
+ *         description: Messages fetched successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/GetChatMessagesResponse'
+ *       401:
+ *         description: Unauthorized
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+ *       403:
+ *         description: Forbidden (not an active member)
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+ *       404:
+ *         description: Chat not found or invalid cursor
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+ *
+ *   post:
+ *     tags: [Chat]
+ *     summary: Send a message to a chat
+ *     description: "Creates a new message. Content-Type must be application/json. If replyToId is provided, it must belong to the same chat."
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: chatId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Chat id
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/SendChatMessageRequest'
+ *           examples:
+ *             normal:
+ *               value:
+ *                 content: "سلام خوبی؟"
+ *             reply:
+ *               value:
+ *                 content: "اوکی"
+ *                 replyToId: "cmjmx0d360001mt2fbas66l6u"
+ *     responses:
+ *       201:
+ *         description: Message sent successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/SendChatMessageResponse'
+ *       400:
+ *         description: Bad request (empty content, invalid replyToId, etc.)
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+ *       401:
+ *         description: Unauthorized
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+ *       403:
+ *         description: Forbidden (not an active member)
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+ *       404:
+ *         description: Chat not found
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+ */
+
+/**
+ * @openapi
+ * /chat/{chatId}/messages/{messageId}:
+ *   delete:
+ *     tags: [Chat]
+ *     summary: Delete a message (sender or host only)
+ *     description: "Soft-deletes a message by setting deletedAt and deletedByMemberId. Only the message sender or the event host can delete."
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: chatId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Chat id
+ *       - in: path
+ *         name: messageId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Message id
+ *     responses:
+ *       200:
+ *         description: Message deleted successfully
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/DeleteMessageResponse' }
+ *       401:
+ *         description: Unauthorized
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+ *       403:
+ *         description: Forbidden (not sender/host or not active member)
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+ *       404:
+ *         description: Chat or message not found (or already deleted)
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+ */
+
+/**
+ * @openapi
+ * /chat/{messageId}/report:
+ *   post:
+ *     tags: [Chat]
+ *     summary: Report a chat message
+ *     description: "Creates a report for a message. Only active members of the message's event can report. You cannot report your own message. One report per reporter per message."
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: messageId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Message id to report
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/ReportMessageRequest'
+ *     responses:
+ *       201:
+ *         description: Report created
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ReportMessageResponse'
+ *       400:
+ *         description: Bad request (invalid reason, reporting own message, etc.)
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+ *       401:
+ *         description: Unauthorized
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+ *       403:
+ *         description: Forbidden (not an active member of the event)
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+ *       404:
+ *         description: Message not found
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+ *       409:
+ *         description: Already reported
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+ */
+
+
+// Routes
+router.get("/:chatId/messages", requireAuth, controller.getMessages);
+router.post("/:chatId/messages", requireAuth, controller.sendMessage);
+router.delete("/:chatId/messages/:messageId", requireAuth, controller.deleteMessage);
+router.post("/:messageId/report", requireAuth, controller.reportMessage);
+module.exports = router;

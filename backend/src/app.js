@@ -7,6 +7,8 @@ const profileRoute = require('./modules/profile/profile.routes.js');
 const userRoute = require('./modules/user/user.routes.js');
 const eventRoute = require('./modules/event/event.routes.js');
 const activityRoute = require('./modules/activity/activity.routes.js')
+const chatRoute = require('./modules/chat/chat.routes.js')
+const reportRoute = require('./modules/report/report.routes.js');
 const app = express();
 
 // -------------------------------------------------------
@@ -16,7 +18,7 @@ const corsOptions = {
   origin: 'http://localhost:3000',      // your frontend origin
   credentials: true,                    // allow cookies
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'x-internal-key'],
 };
 
 // Apply CORS globally (handles preflight automatically)
@@ -42,7 +44,8 @@ app.use('/profile', profileRoute);
 app.use('/user', userRoute);
 app.use('/events', eventRoute);
 app.use('/activities', activityRoute);
-
+app.use('/chat', chatRoute)
+app.use('/report', reportRoute);
 
 // -------------------------------------------------------
 app.use(errorMiddleware);

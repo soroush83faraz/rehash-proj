@@ -1,7 +1,7 @@
 const prisma = require("../../config/prisma");
 const { parseIdentifier } = require("../../utils/identifier");
 const { hashInput, compareInput } = require("../../utils/hashing");
-const { sendOtpEmail } = require("../../utils/codeSend");
+const { sendOtpByIdentifier } = require("../../utils/codeSend");
 const tokenService = require("./token.service");
 const {cooldown, slidingWindowLimit} = require("../../utils/rateLimiter.js")
 
@@ -57,11 +57,7 @@ module.exports.sendOtp = async (identifier) => {
   });
 
   console.log("Verification code:", rawCode);
-  if (parsed.email) {
-    await sendOtpEmail( parsed.email,  rawCode);
-  } else {
-    console.log(`SMS OTP → ${parsed.phoneNumber}: ${rawCode}`);
-  }
+  await sendOtpByIdentifier(parsed, rawCode);
 
   return { verificationId: otp.id };
 };
@@ -118,11 +114,7 @@ module.exports.resendOtp = async (verificationId) => {
 
   console.log("Verification code:", rawCode);
 
-  if (parsed.email) {
-    await sendOtpEmail( parsed.email, rawCode);
-  } else {
-    console.log(`Resent OTP for ${parsed.phoneNumber}: ${rawCode}`);
-  }
+  await sendOtpByIdentifier(parsed, rawCode);
 
   return true;
 };

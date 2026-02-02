@@ -14,27 +14,32 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.958.0",
     "bcryptjs": "^3.0.3",
     "cookie": "^1.0.2",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "dotenv": "^17.2.3",
+    "exceljs": "^4.4.0",
     "express": "^5.1.0",
+    "init": "^0.1.2",
     "ioredis": "^5.8.2",
     "jalaali-js": "^1.2.8",
     "jsonwebtoken": "^9.0.2",
+    "kavenegar": "^1.1.4",
+    "multer": "^2.0.2",
     "nodemailer": "^7.0.11",
     "parser": "^0.1.4",
     "resend": "^6.5.2",
+    "sharp": "^0.34.5",
+    "socket.io": "^4.8.3",
     "swagger-jsdoc": "^6.2.8",
     "swagger-ui-express": "^5.0.1"
   },
   "devDependencies": {
     "@prisma/client": "^6.19.0",
     "nodemon": "^3.1.11",
-    "prisma": "^6.19.0"
-  },
-  "prisma": {
-    "seed": "node prisma/seed.js"
+    "prisma": "^6.19.0",
+    "socket.io-client": "^4.8.3"
   }
 }

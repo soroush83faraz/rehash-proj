@@ -1,8 +1,8 @@
 const prisma = require("../../config/prisma.js");
 const { hashInput, compareInput } = require("../../utils/hashing");
-const { parseIdentifier } = require("../../utils/identifier");
 const tokenService = require("./token.service");
-const {sendOtpEmail} = require('./../../utils/codeSend.js')
+const { sendOtpByIdentifier } = require("./../../utils/codeSend.js");
+const { parseIdentifier } = require("../../utils/identifier");
 const {cooldown, slidingWindowLimit} = require("../../utils/rateLimiter.js")
 // --------------------------
 // Helpers
@@ -180,7 +180,10 @@ module.exports.sendVerificationCode = async (pendingUserId) => {
     }
   });
 
-  if (pending.email) await sendOtpEmail(pending.email, rawCode)
+  const identifier = pending.email || pending.phoneNumber;
+
+  const parsed = parseIdentifier(identifier);
+  await sendOtpByIdentifier(parsed, rawCode);
 
   return true;
 };

@@ -1,4 +1,10 @@
 ############################################################
+# Other profile check
+############################################################
+GET http://localhost:3004/profile/949214cd-a74b-4a88-ad12-a37b4950ff0d
+Authorization: Bearer ***REMOVED-JWT***
+
+############################################################
 # AUTH — Identifier Existence Check
 ############################################################
 POST http://localhost:3004/auth/check-exist
@@ -12,11 +18,11 @@ Content-Type: application/json
 ############################################################
 # AUTH — Begin Registration (Pending User)
 ############################################################
-POST http://localhost:3004/auth/pending-register
+POST http://localhost:3000/auth/pending-register
 Content-Type: application/json
 
 {
-  "identifier": "saleh@gmail.com",
+  "identifier": "09918982846",
   "password": "password"
 }
 
@@ -62,7 +68,7 @@ POST http://localhost:3004/auth/login
 Content-Type: application/json
 
 {
-  "identifier": "b2c2d58f7141@test.com",
+  "identifier": "02f1b3d46856@test.com",
   "password": "password"
 }
 
@@ -275,4 +281,16 @@ Authorization: Bearer ***REMOVED-JWT***
 
 {
   "activityIds": []
+}
+
+###
+# Report a message
+###
+POST http://localhost:3004/chat/cmjr5pz3c000ht8ckf84gurt1/report
+Content-Type: application/json
+Authorization: Bearer ***REMOVED-JWT***
+
+{
+  "reason": "ABUSE",
+  "details": "This message contains harassment."
 }

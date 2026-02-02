@@ -2,12 +2,16 @@ const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const phoneRegex = /^09\d{9}$/;
 
 function parseIdentifier(input) {
-  if (emailRegex.test(input)) {
-    return { type: "email", email: input, phoneNumber: null };
+  if (typeof input !== "string") return { type: "invalid" };
+
+  const trimmed = input.trim();
+
+  if (emailRegex.test(trimmed)) {
+    return { type: "email", email: trimmed, phoneNumber: null };
   }
 
-  if (phoneRegex.test(input)) {
-    return { type: "phoneNumber", email: null, phoneNumber: input };
+  if (phoneRegex.test(trimmed)) {
+    return { type: "phoneNumber", email: null, phoneNumber: trimmed };
   }
 
   return { type: "invalid" };

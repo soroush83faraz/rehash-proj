@@ -2,69 +2,143 @@
 
 import { useAuthStore } from "@/store/auth";
 
-const API_BASE_URL = process.env.API_BASE_URL || "http://localhost:3004";
+const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:3004";
 
-async function refreshToken() {
+const API_DEBUG = true;
+
+function uid() {
+  return Math.random().toString(16).slice(2) + "-" + Date.now().toString(16);
+}
+
+async function readErrorPayload(res: Response) {
+  const ct = res.headers.get("content-type") || "";
+  try {
+    if (ct.includes("application/json")) return await res.clone().json();
+    return await res.clone().text();
+  } catch {
+    return null;
+  }
+}
+
+async function refreshToken(requestId: string) {
+  if (API_DEBUG) console.log(`[apiFetch:${requestId}] refresh -> POST /auth/refresh`);
+
   const res = await fetch(`${API_BASE_URL}/auth/refresh`, {
     method: "POST",
-    credentials: "include", // برای refreshToken تو کوکی
+    credentials: "include",
   });
 
   if (!res.ok) {
-    // refresh شکست خورد → لاگ‌اوت محلی
+    if (API_DEBUG) {
+      const err = await readErrorPayload(res);
+      console.warn(`[apiFetch:${requestId}] refresh FAILED`, res.status, err);
+    }
     useAuthStore.getState().clearAuth();
     return false;
   }
 
-  const data = await res.json();
-  useAuthStore
-    .getState()
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    .setAuth(data.accessToken, useAuthStore.getState().user as any);
+  const data = await res.json().catch(() => null);
+  if (!data?.accessToken) {
+    if (API_DEBUG) console.warn(`[apiFetch:${requestId}] refresh OK but missing accessToken`, data);
+    useAuthStore.getState().clearAuth();
+    return false;
+  }
 
+  useAuthStore.getState().setAuth(
+    data.accessToken,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    useAuthStore.getState().user as any
+  );
+
+  if (API_DEBUG) console.log(`[apiFetch:${requestId}] refresh OK`);
   return true;
 }
 
-/**
- * apiFetch: همیشه این رو به‌جای fetch استفاده کن
- * - اتومات accessToken رو تو header می‌ذاره
- * - اگر 401 بود خودش /auth/refresh رو صدا می‌زنه و یه بار دیگه request رو تکرار می‌کنه
- */
+function buildHeaders(options: RequestInit, token?: string | null) {
+  const headers = new Headers();
+
+  if (options.headers) {
+    const incoming = new Headers(options.headers);
+    incoming.forEach((v, k) => headers.set(k, v));
+  }
+
+  const isFormData =
+    typeof FormData !== "undefined" && options.body instanceof FormData;
+
+  if (!headers.has("Content-Type") && !isFormData) {
+    headers.set("Content-Type", "application/json");
+  }
+
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  else headers.delete("Authorization");
+
+  return headers;
+}
+
 export async function apiFetch(
   path: string,
-  options: RequestInit = {},
+  options: RequestInit = {}
 ): Promise<Response> {
+  const requestId = uid();
+  const url = `${API_BASE_URL}${path}`;
+
   const token = useAuthStore.getState().accessToken;
-  console.log("api sent token", token)
-  let res = await fetch(`${API_BASE_URL}${path}`, {
+  const headers = buildHeaders(options, token);
+
+  if (API_DEBUG) {
+    console.log(`[apiFetch:${requestId}] ->`, {
+      method: options.method || "GET",
+      url,
+      hasToken: !!token,
+      hasAuthHeader: !!headers.get("Authorization"),
+      contentType: headers.get("Content-Type"),
+    });
+  }
+
+  let res = await fetch(url, {
     ...options,
-    credentials: "include", // برای کوکی‌ها
-    headers: {
-      "Content-Type": "application/json",
-      ...(options.headers || {}),
-      Authorization: token ? `Bearer ${token}` : "",
-    },
+    credentials: "include",
+    headers,
   });
 
-  // اگر accessToken منقضی شده
-  if (res.status === 401) {
-    const ok = await refreshToken();
-    if (!ok) {
-      return res; // لاگین کاربر پرید
+  if (API_DEBUG) {
+    console.log(`[apiFetch:${requestId}] <-`, { status: res.status, ok: res.ok, url: res.url });
+    if (!res.ok) {
+      const err = await readErrorPayload(res);
+      console.warn(`[apiFetch:${requestId}] non-ok payload`, err);
     }
+  }
+
+  if (res.status === 401) {
+    const ok = await refreshToken(requestId);
+    if (!ok) return res;
 
     const newToken = useAuthStore.getState().accessToken;
+    const retryHeaders = buildHeaders(options, newToken);
 
-    // درخواست اصلی رو دوباره بزن
-    res = await fetch(`${API_BASE_URL}${path}`, {
+    if (API_DEBUG) {
+      console.log(`[apiFetch:${requestId}] retry ->`, {
+        method: options.method || "GET",
+        url,
+        hasToken: !!newToken,
+        hasAuthHeader: !!retryHeaders.get("Authorization"),
+      });
+    }
+
+    res = await fetch(url, {
       ...options,
       credentials: "include",
-      headers: {
-        "Content-Type": "application/json",
-        ...(options.headers || {}),
-        Authorization: newToken ? `Bearer ${newToken}` : "",
-      },
+      headers: retryHeaders,
     });
+
+    if (API_DEBUG) {
+      console.log(`[apiFetch:${requestId}] retry <-`, { status: res.status, ok: res.ok });
+      if (!res.ok) {
+        const err = await readErrorPayload(res);
+        console.warn(`[apiFetch:${requestId}] retry non-ok payload`, err);
+      }
+    }
   }
 
   return res;

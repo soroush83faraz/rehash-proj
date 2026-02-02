@@ -23,7 +23,7 @@ module.exports.removeMember = async (eventId, userId, memberId)=>{
     const member = await prisma.eventMember.findFirst({
       where: {
         id:memberId,
-        role : {not:"REMOVED"}
+        state : {not:"REMOVED"}
       }
     });
 
@@ -48,16 +48,10 @@ module.exports.removeMember = async (eventId, userId, memberId)=>{
             id:memberId
         },
         data : {
-            role: 'REMOVED'
+            state: 'REMOVED',
+            removedAt: new Date(),
         }
     })
-
-    // await prisma.event.update({
-    //     where:{id: eventId},
-    //     data:{
-            
-    //     }
-    // });
     
     return{ message: "کاربر با موفقیت حذف شد" }
 };
@@ -102,7 +96,7 @@ module.exports.allowRejoin = async (eventId, userId, memberId) => {
     };
   }
 
-  if (member.role !== 'REMOVED') {
+  if (member.state !== 'REMOVED') {
     throw {
       status: 400,
       code: 'MEMBER_NOT_REMOVED',
@@ -111,10 +105,15 @@ module.exports.allowRejoin = async (eventId, userId, memberId) => {
   }
 
   // delete membership row → now joinEvent will allow them to join again
-  await prisma.eventMember.delete({
+  await prisma.eventMember.update({
     where: {
       id: memberId
     },
+    data: {
+      state: "LEFT",
+      removedAt: null,
+      leftAt: new Date(),
+    }
   });
 
   return {
