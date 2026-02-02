@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Map as MapView, Marker } from "@vis.gl/react-maplibre";
 import maplibregl from "maplibre-gl";
 
@@ -102,21 +102,23 @@ function getPersianFullAddress(details: any, fallback?: string | null) {
 
 export default function LocationPickerFullscreen() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const mapRef = useRef<maplibregl.Map | null>(null);
+  const returnTo = searchParams.get("to") || "/"; 
+
+  const initialLat = Number(searchParams.get("lat"));
+  const initialLng = Number(searchParams.get("lng"));
 
   const [center, setCenter] = useState({
-    lat: initialViewState.latitude,
-    lng: initialViewState.longitude,
+    lat: Number.isFinite(initialLat)
+      ? initialLat
+      : initialViewState.latitude,
+    lng: Number.isFinite(initialLng)
+      ? initialLng
+      : initialViewState.longitude,
   });
 
-  // ✅ Fix #3: the old effect depended on `initialViewState` (and it was missing).
-  // Since initialViewState is a stable const, run once is enough.
-  useEffect(() => {
-    setCenter({
-      lat: initialViewState.latitude,
-      lng: initialViewState.longitude,
-    });
-  }, []);
+
 
   useEffect(() => {
     if (
@@ -136,8 +138,13 @@ export default function LocationPickerFullscreen() {
   };
 
   const confirm = () => {
-    router.push(`/AddEvent?lat=${center.lat}&lng=${center.lng}&fromPicker=1`);
+    const url = new URL(returnTo, window.location.origin);
+    url.searchParams.set("fromPicker", "1");
+    url.searchParams.set("lat", String(center.lat));
+    url.searchParams.set("lng", String(center.lng));
+    router.push(url.toString());
   };
+
 
   // -----------------------------
   // Search (places only)
