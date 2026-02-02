@@ -5,20 +5,20 @@ import { useRouter } from "next/navigation";
 import { Map as MapView, Marker } from "@vis.gl/react-maplibre";
 import maplibregl from "maplibre-gl";
 
-import {
-  Button,
-  Divider,
-  Input,
-  Listbox,
-  ListboxItem,
-} from "@heroui/react";
+import { Button, Divider, Input, Listbox, ListboxItem } from "@heroui/react";
 import { Search, X } from "lucide-react";
+
+import RehashBottomSheet from "@/components/ui/drawer/RehashBottomSheet";
 
 const DEFAULT_VIEW = {
   latitude: 35.7195,
   longitude: 51.4078,
   zoom: 14,
 };
+
+// ✅ Fix #1: initialViewState was missing
+// ✅ Fix #2: keep it stable (const) to avoid re-render/deps issues
+const initialViewState = DEFAULT_VIEW;
 
 type GeocodeResult = {
   id: string;
@@ -57,7 +57,10 @@ function useDebouncedValue<T>(value: T, delayMs: number) {
   return debounced;
 }
 
-function distanceKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
+function distanceKm(
+  a: { lat: number; lng: number },
+  b: { lat: number; lng: number }
+) {
   // Haversine
   const R = 6371;
   const dLat = ((b.lat - a.lat) * Math.PI) / 180;
@@ -77,7 +80,10 @@ function distanceKm(a: { lat: number; lng: number }, b: { lat: number; lng: numb
 function getPersianFullAddress(details: any, fallback?: string | null) {
   // اگر display_name فارسی داشت
   const dn = details?.display_name;
-  if (typeof dn === "string" && /[اآبپتثجچحخدذرزژسشصضطظعغفقکگلمنوهی]/.test(dn)) {
+  if (
+    typeof dn === "string" &&
+    /[اآبپتثجچحخدذرزژسشصضطظعغفقکگلمنوهی]/.test(dn)
+  ) {
     return dn;
   }
 
@@ -103,16 +109,21 @@ export default function LocationPickerFullscreen() {
     lng: initialViewState.longitude,
   });
 
+  // ✅ Fix #3: the old effect depended on `initialViewState` (and it was missing).
+  // Since initialViewState is a stable const, run once is enough.
   useEffect(() => {
-    setCenter({ lat: initialViewState.latitude, lng: initialViewState.longitude });
-  }, [initialViewState]);
+    setCenter({
+      lat: initialViewState.latitude,
+      lng: initialViewState.longitude,
+    });
+  }, []);
 
   useEffect(() => {
     if (
-      maplibregl.getRTLTextPluginStatus &&
-      maplibregl.getRTLTextPluginStatus() === "unavailable"
+      (maplibregl as any).getRTLTextPluginStatus &&
+      (maplibregl as any).getRTLTextPluginStatus() === "unavailable"
     ) {
-      maplibregl.setRTLTextPlugin(
+      (maplibregl as any).setRTLTextPlugin(
         "https://unpkg.com/@mapbox/mapbox-gl-rtl-text@0.2.3/mapbox-gl-rtl-text.js",
         true
       );
@@ -190,9 +201,9 @@ export default function LocationPickerFullscreen() {
         setIsSearchingPlaces(true);
         setPlacesError(null);
 
-        // نکته مهم: نتایج را از API می‌گیریم و خودمان بر اساس فاصله به مرکز فعلی sort می‌کنیم
-        // اگر API خودت داخلش viewbox هم پشتیبانی می‌کند، می‌توانی در query اضافه کنی.
-        const url = `/api/geocode?q=${encodeURIComponent(q)}&countrycodes=ir&limit=20`;
+        const url = `/api/geocode?q=${encodeURIComponent(
+          q
+        )}&countrycodes=ir&limit=20`;
         const res = await fetch(url, { signal: ac.signal });
 
         if (!res.ok) {
@@ -208,8 +219,6 @@ export default function LocationPickerFullscreen() {
 
         const ref = { lat: center.lat, lng: center.lng };
 
-        // شعاع محدودسازی (برای اینکه نتایج شهرهای دور نیاید)
-        // اگر می‌خواهی سخت‌گیرتر شود: 15km یا 10km
         const MAX_RADIUS_KM = 35;
 
         const normalized = data
@@ -251,7 +260,6 @@ export default function LocationPickerFullscreen() {
     };
 
     run();
-    // عمداً center را در deps گذاشتیم تا وقتی کاربر جای دیگری رفت، مرتب‌سازی نزدیک‌ترین‌ها درست شود
   }, [debouncedQuery, center.lat, center.lng]);
 
   const handleEnter = () => {
@@ -262,7 +270,6 @@ export default function LocationPickerFullscreen() {
   };
 
   const onSelectPlace = async (place: GeocodeResult) => {
-    // ✅ از همان ابتدا title فقط اسم باشد
     const shortName =
       (place.raw?.name_fa as string) ||
       (place.raw?.localname as string) ||
@@ -425,9 +432,6 @@ export default function LocationPickerFullscreen() {
                 >
                   {searchBarLabel}
                 </div>
-                {/* <div className="text-[11px] text-gray-500">
-                  جستجوی عمومی (مکان‌ها)
-                </div> */}
               </div>
             </button>
 
@@ -582,8 +586,6 @@ export default function LocationPickerFullscreen() {
       </div>
 
       {/* Place Details BottomSheet */}
-      {/* از component خودت استفاده می‌کنیم؛ اگر مسیرش فرق دارد، import را اصلاح کن */}
-      {/* eslint-disable-next-line react/jsx-no-undef */}
       <RehashBottomSheet
         isOpen={isPlaceSheetOpen}
         onClose={() => {
@@ -685,10 +687,3 @@ export default function LocationPickerFullscreen() {
     </div>
   );
 }
-
-/**
- * IMPORTANT:
- * این کامپوننت را باید از پروژه خودت import کنی.
- * اگر فایل‌ات مسیر دیگری دارد، بالای فایل import را اضافه کن.
- */
-import RehashBottomSheet from "@/components/ui/drawer/RehashBottomSheet";
