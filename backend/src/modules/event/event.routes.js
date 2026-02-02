@@ -8,6 +8,8 @@ const controller = require("./event.controller.js");
 router.post("/", requireAuth, controller.addEvent);
 router.post("/search", requireAuth, controller.searchEvents);
 
+router.delete("/:id", requireAuth, controller.deleteEvent);
+
 router.get("/:id", requireAuth, controller.getEvent);
 router.patch("/:id", requireAuth, controller.updateEvent);
 
