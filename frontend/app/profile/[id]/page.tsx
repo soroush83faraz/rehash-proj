@@ -6,6 +6,8 @@ import { useParams } from "next/navigation";
 import { apiFetch } from "@/lib/api";
 import RehashText from "@/components/ui/typography/RehashText";
 import RehashBackLink from "@/components/ui/navigation/RehashBackLink";
+import { ActivityIcon } from "@/components/ui/icons/Icons";
+import type { ActivityId } from "@/data/activities";
 
 /* =======================================================
    TYPES
@@ -58,6 +60,43 @@ function mapGenderToFa(g: ProfileDetailsApi["gender"]) {
   if (g === "FEMALE") return "زن";
   if (g === "UNSPECIFIED") return "ترجیح می‌دهم نگویم";
   return "نامشخص";
+}
+
+function getActivityTypeFromName(name: string): ActivityId {
+  const lowerName = name.toLowerCase();
+  
+  // مپ کردن نام‌های فعالیت‌ها به type‌های موجود
+  if (lowerName.includes("فوتبال")) return "football";
+  if (lowerName.includes("فوتسال")) return "futsal";
+  if (lowerName.includes("والیبال")) return "volleyball";
+  if (lowerName.includes("بسکتبال")) return "basketball";
+  if (lowerName.includes("بدمینتون")) return "badminton";
+  if (lowerName.includes("تنیس")) return "tennis";
+  if (lowerName.includes("پینگ پونگ") || lowerName.includes("پینگ‌پونگ")) return "pingpong";
+  if (lowerName.includes("دویدن")) return "running";
+  if (lowerName.includes("کوهنوردی") || lowerName.includes("هایکینگ")) return "hiking";
+  if (lowerName.includes("دوچرخه سواری") || lowerName.includes("دوچرخه‌سواری")) return "cycling";
+  if (lowerName.includes("شنا")) return "swimming";
+  if (lowerName.includes("کراس فیت") || lowerName.includes("کراسفیت")) return "crossfit";
+  if (lowerName.includes("ژیمناستیک")) return "gymnastics";
+  if (lowerName.includes("کافه")) return "coffee";
+  if (lowerName.includes("دوستانه")) return "friendly_gathering";
+  if (lowerName.includes("سینما")) return "cinema";
+  if (lowerName.includes("رستوران")) return "restaurant";
+  if (lowerName.includes("مافیا")) return "mafia";
+  if (lowerName.includes("پیکنیک")) return "picnic";
+  if (lowerName.includes("غذا")) return "group_meal";
+  if (lowerName.includes("مطالعه")) return "reading";
+  if (lowerName.includes("مطالعه گروهی")) return "group_study";
+  if (lowerName.includes("شطرنج")) return "chess";
+  if (lowerName.includes("پازل")) return "puzzles";
+  if (lowerName.includes("برنامه‌ریزی مطالعه") || lowerName.includes("برنامه ریزی مطالعه")) return "study_planning";
+  if (lowerName.includes("بحث")) return "discussion";
+  if (lowerName.includes("پیاده‌روی") || lowerName.includes("پیاده روی")) return "park_walk";
+  if (lowerName.includes("قهوه")) return "coffee";
+  if (lowerName.includes("گفتگو")) return "friendly_gathering";
+  
+  return "football"; // fallback
 }
 
 function toViewModel(api: ProfileDetailsApi): ProfileDetailsViewModel {
@@ -178,20 +217,23 @@ function ProfileDetailsCard({ vm }: { vm: ProfileDetailsViewModel }) {
             <p className="text-xs text-gray-500">هنوز فعالیتی ثبت نشده است.</p>
           ) : (
             <div className="space-y-2">
-              {vm.favoriteActivities.map((activity) => (
-                <div key={activity.id} className="flex items-center gap-3 bg-gray-50 rounded-2xl p-3">
-                  {activity.showcaseImageUrl ? (
-                    <img src={activity.showcaseImageUrl} alt={activity.name} className="w-12 h-12 rounded-xl object-cover" />
-                  ) : (
+              {vm.favoriteActivities.map((activity) => {
+                const activityType = getActivityTypeFromName(activity.name);
+                
+                return (
+                  <div key={activity.id} className="flex items-center gap-3 bg-gray-50 rounded-2xl p-3">
                     <div className="w-12 h-12 rounded-xl bg-[#40CF11]/10 flex items-center justify-center">
-                      <span className="text-[#40CF11] text-lg">🏃</span>
+                      <ActivityIcon 
+                        type={activityType} 
+                        className="w-6 h-6 text-[#40CF11]" 
+                      />
                     </div>
-                  )}
-                  <div className="flex-1">
-                    <p className="font-extrabold text-[#071D1D] text-sm">{activity.name}</p>
+                    <div className="flex-1">
+                      <p className="font-extrabold text-[#071D1D] text-sm">{activity.name}</p>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
