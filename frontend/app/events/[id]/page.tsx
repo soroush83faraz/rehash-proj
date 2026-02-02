@@ -85,9 +85,7 @@ export default function EventDetailsPage() {
   return (
     <div className="relative h-screen w-screen">
       {/* 🔙 Fixed back link */}
-      <div className="fixed top-4 right-4 z-50">
-        <RehashBackLink href="/map" />
-      </div>
+      
 
       {/* Push content down so it doesn't hide under the fixed link */}
       <div className=" h-full">

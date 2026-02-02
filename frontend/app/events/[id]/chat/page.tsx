@@ -394,7 +394,7 @@ export default function EventChatPage() {
     flashTimerRef.current = window.setTimeout(() => {
       setFlashMessageId(null);
       flashTimerRef.current = null;
-    }, 900);
+    }, 1800);
   }
 
   function tryScrollToMessage(messageId: string): boolean {
@@ -999,75 +999,79 @@ export default function EventChatPage() {
                           ) : null}
 
                           <div className="relative">
-                            <MessageBubble
-                              variant={isMine ? "sent" : "received"}
-                              shape={m.shape}
-                              showTail={
-                                m.shape === "single" || m.shape === "last"
-                              }
-                              dimmed={status === "sending"}
-                              tone={status === "failed" ? "danger" : "default"}
-                              className={
-                                "pb-9 " +
-                                (isFlashed
-                                  ? "ring-2 ring-sky-300/60 shadow-[0_0_0_6px_rgba(56,189,248,0.10)]"
-                                  : "")
-                              }
-                              meta={
-                                <div className="flex items-center gap-2">
-                                  <span>{formatTimeFaFromMs(timeMs)}</span>
+                            {!m.deleted && (
+                              <MessageBubble
+                                variant={isMine ? "sent" : "received"}
+                                shape={m.shape}
+                                showTail={
+                                  m.shape === "single" || m.shape === "last"
+                                }
+                                dimmed={status === "sending"}
+                                tone={
+                                  status === "failed" ? "danger" : "default"
+                                }
+                                className={
+                                  "pb-9 " +
+                                  (isFlashed
+                                    ? "ring-2 ring-sky-300/60 shadow-[0_0_0_6px_rgba(56,189,248,0.10)]"
+                                    : "")
+                                }
+                                meta={
+                                  <div className="flex items-center gap-2">
+                                    <span>{formatTimeFaFromMs(timeMs)}</span>
 
-                                  {isMine ? (
-                                    <span className="text-[11px]">
-                                      {status === "sending"
-                                        ? "در حال ارسال…"
-                                        : status === "failed"
-                                        ? "ناموفق"
-                                        : "ارسال شد"}
-                                    </span>
-                                  ) : null}
+                                    {isMine ? (
+                                      <span className="text-[11px]">
+                                        {status === "sending"
+                                          ? "در حال ارسال…"
+                                          : status === "failed"
+                                          ? "ناموفق"
+                                          : "ارسال شد"}
+                                      </span>
+                                    ) : null}
 
-                                  {isMine && status === "failed" ? (
-                                    <button
-                                      type="button"
-                                      onClick={() => retryFailed(m.id)}
-                                      className="rounded-md border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] text-rose-700 hover:bg-rose-100"
-                                    >
-                                      تلاش دوباره
-                                    </button>
-                                  ) : null}
-                                </div>
-                              }
-                            >
-                              {/* ✅ clickable reply preview -> jump */}
-                              {m.replyTo ? (
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    jumpToMessage(m.replyTo!.id);
-                                  }}
-                                  className="mb-2 block w-full rounded-lg border border-zinc-200 bg-zinc-50 px-2 py-1 text-start text-xs text-zinc-700 hover:bg-zinc-100"
-                                >
-                                  <div className="font-medium text-zinc-800">
-                                    پاسخ به {m.replyTo.nickname}
+                                    {isMine && status === "failed" ? (
+                                      <button
+                                        type="button"
+                                        onClick={() => retryFailed(m.id)}
+                                        className="rounded-md border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] text-rose-700 hover:bg-rose-100"
+                                      >
+                                        تلاش دوباره
+                                      </button>
+                                    ) : null}
                                   </div>
-                                  <div className="truncate">
-                                    {m.replyTo.deleted
-                                      ? "این پیام حذف شده است."
-                                      : m.replyTo.content}
-                                  </div>
-                                </button>
-                              ) : null}
+                                }
+                              >
+                                {/* ✅ clickable reply preview -> jump */}
+                                {m.replyTo ? (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      jumpToMessage(m.replyTo!.id);
+                                    }}
+                                    className="mb-2 block w-full rounded-lg border border-zinc-200 bg-zinc-50 px-2 py-1 text-start text-xs text-zinc-700 hover:bg-zinc-100"
+                                  >
+                                    <div className="font-medium text-zinc-800">
+                                      پاسخ به {m.replyTo.nickname}
+                                    </div>
+                                    <div className="truncate">
+                                      {m.replyTo.deleted
+                                        ? "این پیام حذف شده است."
+                                        : m.replyTo.content}
+                                    </div>
+                                  </button>
+                                ) : null}
 
-                              {m.deleted ? (
-                                <span className="text-zinc-200/90 italic">
-                                  این پیام حذف شده است.
-                                </span>
-                              ) : (
-                                m.content
-                              )}
-                            </MessageBubble>
+                                {m.deleted ? (
+                                  <span className="text-zinc-200/90 italic">
+                                    این پیام حذف شده است.
+                                  </span>
+                                ) : (
+                                  m.content
+                                )}
+                              </MessageBubble>
+                            )}
 
                             {/* ⋯ button + dropdown */}
                             {!m.deleted ? (

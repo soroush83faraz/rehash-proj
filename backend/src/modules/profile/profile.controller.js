@@ -4,10 +4,22 @@ const {
   updateUserProfile,
   updateAvatar,
   getFavoriteActivities,
-  setFavoriteActivities
+  setFavoriteActivities,
+  getOtherUserProfile
 } = require('./profile.service.js');
 
 const { uploadAvatarToStorage } = require('../../utils/storage/avatar.storage.js');
+
+function formatProfile(profile) {
+  if (!profile) return profile;
+
+  return {
+    ...profile,
+    birthdate: profile.birthdate
+      ? profile.birthdate.toISOString().split('T')[0]
+      : null
+  };
+}
 
 module.exports.getUserProfile = async (req, res, next) => {
   try {
@@ -20,7 +32,25 @@ module.exports.getUserProfile = async (req, res, next) => {
       });
     }
 
-    return res.json(profile);
+    return res.json(formatProfile(profile));
+  } catch (err) {
+    next(err);
+  }
+};
+
+module.exports.getOtherUserProfile = async (req, res, next) => {
+  try {
+    const memberId = req.params.id;
+    const profile = await getOtherUserProfile(memberId);
+
+    if (!profile) {
+      return res.status(404).json({
+        code: "PROFILE_NOT_FOUND",
+        message: "پروفایل یافت نشد"
+      });
+    }
+
+    return res.json(formatProfile(profile));
   } catch (err) {
     next(err);
   }
@@ -40,7 +70,6 @@ module.exports.updateUserProfile = async (req, res, next) => {
 
     // Also allow updating favorite activities from the same update call
     // by passing { activityIds: [..] }.
-    let favorites = undefined;
     if (Object.prototype.hasOwnProperty.call(payload, "activityIds")) {
       const { activityIds } = payload;
       if (!Array.isArray(activityIds)) {
@@ -50,16 +79,14 @@ module.exports.updateUserProfile = async (req, res, next) => {
         });
       }
 
-      favorites = await setFavoriteActivities(req.user.id, activityIds);
+      await setFavoriteActivities(req.user.id, activityIds);
     }
 
-    const updated = await updateUserProfile(req.user.id, data);
+    await updateUserProfile(req.user.id, data);
 
-    // Backward-compatible: keep old response shape, but add favorites if updated.
-    return res.json({
-      ...updated,
-      ...(favorites !== undefined ? { favoriteActivities: favorites } : {})
-    });
+    // Ensure the response shape matches GET /profile (including grouped favoriteActivities)
+    const profile = await getUserProfile(req.user.id);
+    return res.json(formatProfile(profile));
   } catch (err) {
     next(err);
   }

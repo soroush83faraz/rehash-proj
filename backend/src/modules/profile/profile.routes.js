@@ -1,11 +1,12 @@
 const router = require('express').Router();
 const { requireAuth } = require('../../middleware/auth.middleware.js');
+const { avatarUpload } = require('../../middleware/upload.middleware.js');
 
 const {
   getUserProfile,
   updateUserProfile,
-  getFavoriteActivities,
-  setFavoriteActivities
+  uploadAvatar,
+  getOtherUserProfile
 } = require('./profile.controller.js');
 
 /**
@@ -93,7 +94,7 @@ const {
  *           description: Optional. If provided, favorites are replaced with this list.
  *           items:
  *             type: string
- *           example: ["d0b6c2fb-0d12-4d9f-9b7e-1fbd2b3e6a5a", "1bf1c0ee-3b5e-4e7a-b9c2-81f0b2b9a1c1"]
+ *           example: ["mafia"]
  *
  *     FavoriteActivitiesRequest:
  *       type: object
@@ -143,7 +144,7 @@ router.get('/', requireAuth, getUserProfile);
 /**
  * @openapi
  * /profile:
- *   put:
+ *   patch:
  *     tags: [Profile]
  *     summary: Update current user's profile (partial update supported)
  *     description: |
@@ -173,67 +174,83 @@ router.get('/', requireAuth, getUserProfile);
  *       401:
  *         description: Unauthorized
  */
-router.put('/', requireAuth, updateUserProfile);
+router.patch('/', requireAuth, updateUserProfile);
+
 
 /**
- * @openapi
- * /profile/favorites:
+ * @swagger
+ * /profile/avatar:
  *   post:
+ *     summary: Upload user profile avatar
  *     tags: [Profile]
- *     summary: Replace current user's favorite activities
  *     security:
  *       - bearerAuth: []
  *     requestBody:
  *       required: true
  *       content:
- *         application/json:
+ *         multipart/form-data:
  *           schema:
- *             $ref: '#/components/schemas/FavoriteActivitiesRequest'
+ *             type: object
+ *             required:
+ *               - avatar
+ *             properties:
+ *               avatar:
+ *                 type: string
+ *                 format: binary
+ *                 description: Image file (jpeg, png, or webp, max 5MB)
  *     responses:
  *       200:
- *         description: Favorites updated
+ *         description: Avatar uploaded successfully
  *         content:
  *           application/json:
  *             schema:
- *               $ref: '#/components/schemas/FavoriteActivitiesResponse'
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                 profile:
+ *                   type: object
+ *                   properties:
+ *                     avatarUrl:
+ *                       type: string
  *       400:
- *         description: Bad Request
- *         content:
- *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/ErrorResponse'
+ *         description: Invalid file or missing avatar
  *       401:
  *         description: Unauthorized
+ *       500:
+ *         description: Internal server error
  */
-router.post('/favorites', requireAuth, setFavoriteActivities);
+
+router.post('/avatar',requireAuth,avatarUpload.single('avatar'),uploadAvatar);
 
 /**
  * @openapi
- * /profile/favorites:
+ * /profile/{id}:
  *   get:
  *     tags: [Profile]
- *     summary: Get current user's favorite activities
+ *     summary: Get Other user's profile
  *     security:
  *       - bearerAuth: []
+ *     parameters:
+ *       - name: id
+ *         in: path
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Member ID
  *     responses:
  *       200:
  *         description: OK
  *         content:
  *           application/json:
  *             schema:
- *               type: object
- *               required: [message, data]
- *               properties:
- *                 message:
- *                   type: string
- *                   example: "فعالیت های مورد علاقه کاربر با موفقیت دریافت شد"
- *                 data:
- *                   type: array
- *                   items:
- *                     $ref: '#/components/schemas/ActivitySummary'
+ *               $ref: '#/components/schemas/ProfileResponse'
  *       401:
  *         description: Unauthorized
+ *       404:
+ *         description: Profile not found
  */
-router.get('/favorites', requireAuth, getFavoriteActivities);
+
+router.get('/:id', requireAuth, getOtherUserProfile)
 
 module.exports = router;

@@ -1,13 +1,15 @@
 "use client";
 
 import RehashButton from "@/components/ui/buttons/RehashButton";
+import { text } from "stream/consumers";
 
 type Props = {
   isLoading: boolean;
+  texte:string;
   onSubmit: () => void;
 };
 
-export default function SubmitBar({ isLoading, onSubmit }: Props) {
+export default function SubmitBar({ isLoading, onSubmit , texte }: Props) {
   return (
     <div className="fixed bottom-0 left-0 right-0 flex justify-center z-20">
       <div
@@ -18,7 +20,7 @@ export default function SubmitBar({ isLoading, onSubmit }: Props) {
         }}
       >
         <RehashButton
-          text={isLoading ? "در حال ایجاد..." : "افزودن فعالیت"}
+          text={isLoading ? "در حال ایجاد..." : texte}
           onPress={onSubmit}
           isLoading={isLoading}
           customColor="green"

@@ -1,25 +1,40 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import RehashButton from "@/components/ui/buttons/RehashButton";
 import RehashLabel from "@/components/ui/typography/RehashLabel";
 
+type Gender = "MALE" | "FEMALE" | "none";
+
 type GenderSelectorProps = {
   formId: string;
+  defaultValue?: Gender;
+  onChange?: (value: Gender) => void;
 };
 
-export default function GenderSelector({ formId }: GenderSelectorProps) {
-  const [gender, setGender] = useState<"MALE" | "FEMALE" | "none">("none");
+export default function GenderSelector({
+  formId,
+  defaultValue = "none",
+  onChange,
+}: GenderSelectorProps) {
+  const [gender, setGender] = useState<Gender>(defaultValue);
+
+  useEffect(() => {
+    setGender(defaultValue);
+  }, [defaultValue]);
+
+  const set = (v: Gender) => {
+    setGender(v);
+    onChange?.(v);
+  };
 
   return (
     <div className="mt-4">
-      {/* 🔹 Using RehashLabel instead of <label> */}
       <RehashLabel required={false}>جنسیت (اختیاری)</RehashLabel>
 
-      {/* Hidden input for form */}
       <input type="hidden" name="gender" value={gender} form={formId} />
 
-      <div className="flex items-center gap-2 mt-1">
+      <div className="mt-1 flex items-center gap-2">
         <RehashButton
           text="زن"
           type="button"
@@ -27,7 +42,7 @@ export default function GenderSelector({ formId }: GenderSelectorProps) {
           customSize="small"
           customColor={gender === "FEMALE" ? "green" : "white"}
           isBordered={gender !== "FEMALE"}
-          onClick={() => setGender("FEMALE")}
+          onClick={() => set("FEMALE")}
         />
 
         <RehashButton
@@ -37,7 +52,7 @@ export default function GenderSelector({ formId }: GenderSelectorProps) {
           customSize="small"
           customColor={gender === "MALE" ? "green" : "white"}
           isBordered={gender !== "MALE"}
-          onClick={() => setGender("MALE")}
+          onClick={() => set("MALE")}
         />
 
         <RehashButton
@@ -47,7 +62,7 @@ export default function GenderSelector({ formId }: GenderSelectorProps) {
           customSize="small"
           customColor={gender === "none" ? "green" : "white"}
           isBordered={gender !== "none"}
-          onClick={() => setGender("none")}
+          onClick={() => set("none")}
         />
       </div>
     </div>

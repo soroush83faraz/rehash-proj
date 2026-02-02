@@ -3,7 +3,7 @@ const { S3Client } = require('@aws-sdk/client-s3');
 // S3-compatible config (AWS S3, Cloudflare R2, MinIO, etc.)
 function getS3Client() {
   const region = process.env.S3_REGION || 'auto';
-  const endpoint = process.env.S3_ENDPOINT; // e.g. https://<accountid>.r2.cloudflarestorage.com or http://localhost:9000
+  const endpoint = process.env.S3_ENDPOINT; // e.g. http://minio:9000
   const accessKeyId = process.env.S3_ACCESS_KEY_ID;
   const secretAccessKey = process.env.S3_SECRET_ACCESS_KEY;
 
@@ -18,6 +18,7 @@ function getS3Client() {
   return new S3Client({
     region,
     endpoint: endpoint || undefined,
+    forcePathStyle: !!endpoint,
     credentials: {
       accessKeyId,
       secretAccessKey
