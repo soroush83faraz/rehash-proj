@@ -327,8 +327,8 @@ export default function AddActivityPage() {
         activityId: resolvedActivityId,
         name: form.name.trim(),
         description: form.description?.trim() || undefined,
-        latitude: form.lat!,
-        longitude: form.lng!,
+        latitude: form.lng!,
+        longitude: form.lat!,
 
         startTime: jalaliToGregorian(form.startTime),
         maxParticipants: Number(form.capacity),
