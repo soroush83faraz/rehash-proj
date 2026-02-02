@@ -19,8 +19,6 @@ import {
   Divider,
   Spacer,
   Input,
-  Tabs,
-  Tab,
   Listbox,
   ListboxItem,
 } from "@heroui/react";
@@ -76,7 +74,6 @@ type GeocodeResult = {
   distanceKm?: number; // calculated client-side
 };
 
-type SearchTabKey = "events" | "places";
 function getPlaceFullAddress(p: GeocodeResult) {
   // اولویت با آدرسی که موقع سرچ ذخیره کردیم
   const full = p?.raw?.fullFaAddress;
@@ -154,7 +151,7 @@ function useDebouncedValue<T>(value: T, delayMs: number) {
 // Haversine distance in KM
 function distanceKm(
   a: { lat: number; lng: number },
-  b: { lat: number; lng: number }
+  b: { lat: number; lng: number },
 ) {
   const R = 6371;
   const dLat = ((b.lat - a.lat) * Math.PI) / 180;
@@ -237,7 +234,7 @@ export default function MapClient() {
     ) {
       maplibregl.setRTLTextPlugin(
         "https://unpkg.com/@mapbox/mapbox-gl-rtl-text@0.2.3/mapbox-gl-rtl-text.js",
-        true
+        true,
       );
     }
   }, []);
@@ -283,7 +280,7 @@ export default function MapClient() {
       () => {
         // ignore (fallback to currentCenter)
       },
-      { enableHighAccuracy: true, timeout: 8000, maximumAge: 30_000 }
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 30_000 },
     );
   }, []);
 
@@ -401,7 +398,7 @@ export default function MapClient() {
   }, [activitiesByCategory]);
 
   const getCategoryForActivityId = (
-    id?: string
+    id?: string,
   ): ActivityCategory | undefined => {
     if (!id) return undefined;
     return activityIdToCategory.get(id);
@@ -518,7 +515,7 @@ export default function MapClient() {
           (e) =>
             e.location &&
             typeof e.location.lat === "number" &&
-            typeof e.location.long === "number"
+            typeof e.location.long === "number",
         )
         .map((e) => ({
           id: e.id,
@@ -591,7 +588,7 @@ export default function MapClient() {
 
   const handleMarkerClick = (
     e: ReactMouseEvent<HTMLDivElement>,
-    event: Event
+    event: Event,
   ) => {
     e.stopPropagation();
     setActiveEventId(event.id);
@@ -614,7 +611,7 @@ export default function MapClient() {
         ? new CalendarDate(
             from.getFullYear(),
             from.getMonth() + 1,
-            from.getDate()
+            from.getDate(),
           )
         : null;
       const end = to
@@ -655,7 +652,7 @@ export default function MapClient() {
         0,
         0,
         0,
-        0
+        0,
       );
 
       const toDate = new Date(
@@ -665,7 +662,7 @@ export default function MapClient() {
         23,
         59,
         59,
-        999
+        999,
       );
 
       setActiveDateFilter({
@@ -690,7 +687,7 @@ export default function MapClient() {
 
   const toggleDraftActivity = (id: string) => {
     setDraftActivities((prev) =>
-      prev.includes(id) ? prev.filter((a) => a !== id) : [...prev, id]
+      prev.includes(id) ? prev.filter((a) => a !== id) : [...prev, id],
     );
   };
 
@@ -731,26 +728,12 @@ export default function MapClient() {
   // Search Overlay
   // -------------------------------
   const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const [searchTab, setSearchTab] = useState<SearchTabKey>("events");
   const [searchQuery, setSearchQuery] = useState("");
 
   // 🔹 این state برای نمایش query روی SearchBar اصلی (حتی وقتی overlay بسته است)
   const [activeSearchQuery, setActiveSearchQuery] = useState<string>("");
 
   const debouncedQuery = useDebouncedValue(searchQuery, 350);
-
-  // --- Event Search Results
-  const eventSearchResults = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q || q.length < 2) return [];
-    return events
-      .filter((e) => {
-        const n = (e.name || "").toLowerCase();
-        const d = (e.description || "").toLowerCase();
-        return n.includes(q) || d.includes(q);
-      })
-      .slice(0, 30);
-  }, [searchQuery, events]);
 
   // --- Place Search Results
   const [placeResults, setPlaceResults] = useState<GeocodeResult[]>([]);
@@ -762,7 +745,7 @@ export default function MapClient() {
   const [isPlaceSheetOpen, setIsPlaceSheetOpen] = useState(false);
   const [activePlace, setActivePlace] = useState<GeocodeResult | null>(null);
   const [activePlaceDetails, setActivePlaceDetails] = useState<any | null>(
-    null
+    null,
   );
   const [isLoadingPlaceDetails, setIsLoadingPlaceDetails] = useState(false);
 
@@ -814,7 +797,7 @@ export default function MapClient() {
 
     try {
       const res = await fetch(
-        `/api/geocode/details?place_id=${encodeURIComponent(place.id)}`
+        `/api/geocode/details?place_id=${encodeURIComponent(place.id)}`,
       );
       if (!res.ok) {
         setActivePlaceDetails({ error: "خطا در دریافت جزئیات مکان" });
@@ -829,16 +812,8 @@ export default function MapClient() {
     }
   };
 
-  const onSelectEvent = (ev: Event) => {
-    flyTo(ev.location.long, ev.location.lat, Math.max(currentCenter.zoom, 15));
-    setActiveEventId(ev.id);
-    closeSearchOverlay();
-  };
-
-  // --- live search places + sort by proximity
   useEffect(() => {
     const q = debouncedQuery.trim();
-    if (searchTab !== "places") return;
 
     if (q.length < 2) {
       setPlaceResults([]);
@@ -848,7 +823,7 @@ export default function MapClient() {
       return;
     }
 
-    // وقتی کاربر تایپ می‌کند، همان لحظه activeSearchQuery را هم set می‌کنیم
+    // هر تایپ => سرچ بار بالا هم همینو نشون بده
     setActiveSearchQuery(q);
 
     if (placesAbortRef.current) {
@@ -862,9 +837,7 @@ export default function MapClient() {
         setIsSearchingPlaces(true);
         setPlacesError(null);
 
-        const url = `/api/geocode?q=${encodeURIComponent(
-          q
-        )}&countrycodes=ir&limit=15`;
+        const url = `/api/geocode?q=${encodeURIComponent(q)}&countrycodes=ir&limit=15`;
         const res = await fetch(url, { signal: ac.signal });
 
         if (!res.ok) {
@@ -884,33 +857,27 @@ export default function MapClient() {
         };
 
         const withDist = data.map((x) => {
-          // ✅ این همان چیزی است که قبلاً به عنوان title می‌دیدی (قبل از load شدن details)
-          // یعنی رشته‌ی کاملِ نمایش داده شده از سرچ
           const fullFaAddress =
             (x.raw?.display_name_fa as string) ||
             (x.raw?.display_name as string) ||
-            x.name; // اگر API شما همین x.name را full address می‌دهد
+            x.name;
 
-          // ✅ اسم کوتاه برای label/title
           const shortName =
             (x.raw?.name_fa as string) ||
             (x.raw?.localname as string) ||
             (x.raw?.name as string) ||
-            // اگر name کوتاه نبود، حداقل از fullFaAddress یک تکه کوتاه بردار
             String(fullFaAddress).split("،")[0]?.trim() ||
             x.name;
 
           return {
             ...x,
-            name: shortName, // فقط اسم کوتاه
-            raw: { ...(x.raw ?? {}), fullFaAddress }, // ✅ آدرس کامل سرچ را ذخیره کن
+            name: shortName,
+            raw: { ...(x.raw ?? {}), fullFaAddress },
             distanceKm: distanceKm(ref, { lat: x.lat, lng: x.lng }),
           };
         });
 
-        // ✅ Sort by distance first (closest first)
         withDist.sort((a, b) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0));
-
         setPlaceResults(withDist);
       } catch (e: any) {
         if (e?.name === "AbortError") return;
@@ -922,27 +889,14 @@ export default function MapClient() {
     };
 
     run();
-  }, [
-    debouncedQuery,
-    searchTab,
-    userLocation,
-    currentCenter.lat,
-    currentCenter.lng,
-  ]);
+  }, [debouncedQuery, userLocation, currentCenter.lat, currentCenter.lng]);
 
   // Enter behavior
   const handleSearchEnter = () => {
-    if (searchTab === "places") {
-      const first = placeResults[0];
-      if (!first) return;
-      flyTo(first.lng, first.lat, 15);
-      closeSearchOverlay();
-      return;
-    }
-
-    const firstEv = eventSearchResults[0];
-    if (!firstEv) return;
-    onSelectEvent(firstEv);
+    const first = placeResults[0];
+    if (!first) return;
+    flyTo(first.lng, first.lat, 15);
+    closeSearchOverlay();
   };
 
   // -------------------------------
@@ -1433,18 +1387,11 @@ export default function MapClient() {
                 radius="full"
                 size="lg"
                 variant="bordered"
-                placeholder={
-                  searchTab === "events" ? "جستجوی رویداد..." : "جستجوی مکان..."
-                }
+                placeholder="جستجوی عمومی (مکان، آدرس، ...)"
                 value={searchQuery}
                 onValueChange={(v) => {
                   setSearchQuery(v);
-
-                  // وقتی در places تایپ می‌کند، همزمان activeSearchQuery هم update شود
-                  // (تا وقتی نتیجه آمد، سرچ بار بالا همان متن را نشان دهد)
-                  if (searchTab === "places") {
-                    setActiveSearchQuery(v.trim());
-                  }
+                  setActiveSearchQuery(v.trim());
                 }}
                 startContent={<Search className="w-5 h-5 text-gray-500" />}
                 endContent={
@@ -1454,10 +1401,8 @@ export default function MapClient() {
                       className="p-1"
                       onClick={() => {
                         setSearchQuery("");
-                        if (searchTab === "places") {
-                          setActiveSearchQuery("");
-                          setPlaceResults([]);
-                        }
+                        setActiveSearchQuery("");
+                        setPlaceResults([]);
                       }}
                       aria-label="پاک کردن"
                     >
@@ -1474,101 +1419,25 @@ export default function MapClient() {
               />
             </div>
           </div>
-
-          <div className="mt-4">
-            <Tabs
-              size="lg"
-              selectedKey={searchTab}
-              onSelectionChange={(k) => {
-                setSearchTab(k as SearchTabKey);
-
-                // اگر کاربر tab را از places به events برد و نمی‌خواهی activeSearchQuery پاک شود، دست نزن.
-                // اینجا فقط رفتار منسجم می‌گذاریم: اگر رفت events، activeSearchQuery را دست نمی‌زنیم.
-              }}
-              color="success"
-              radius="full"
-              variant="underlined"
-            >
-              <Tab key="events" title="رویدادها" />
-              <Tab key="places" title="جستجوی عمومی" />
-            </Tabs>
-          </div>
-
-          <Divider className="my-4" />
         </div>
 
         <div
           className="px-4 pb-6 overflow-y-auto"
           style={{ maxHeight: "calc(100vh - 170px)" }}
         >
-          {/* Events Tab */}
-          {searchTab === "events" && (
-            <div className="space-y-3">
-              <div className="text-xs text-gray-500">
-                {searchQuery.trim().length < 2
-                  ? "برای شروع، حداقل ۲ حرف تایپ کن."
-                  : `نتایج: ${eventSearchResults.length}`}
-              </div>
-
-              {eventSearchResults.length > 0 && (
-                <Listbox
-                  aria-label="نتایج رویداد"
-                  selectionMode="single"
-                  className="bg-white"
-                >
-                  {eventSearchResults.map((ev) => (
-                    <ListboxItem
-                      key={`ev-${ev.id}`}
-                      textValue={ev.name}
-                      onClick={() => onSelectEvent(ev)}
-                      className="py-3"
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex-1 min-w-0">
-                          <div className="font-semibold text-sm text-gray-900 truncate">
-                            {ev.name}
-                          </div>
-                          <div className="text-[11px] text-gray-500 line-clamp-2 mt-0.5">
-                            {ev.description || "بدون توضیحات"}
-                          </div>
-                        </div>
-                        <div className="shrink-0">
-                          <div className="w-9 h-9 rounded-full border border-gray-200 bg-white flex items-center justify-center">
-                            {ev.activity && (
-                              <ActivityIcon
-                                type={ev.activity.id as any}
-                                className="w-5 h-5 text-sky-600"
-                              />
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    </ListboxItem>
-                  ))}
-                </Listbox>
-              )}
-
-              {searchQuery.trim().length >= 2 &&
-                eventSearchResults.length === 0 && (
-                  <div className="text-sm text-gray-600">
-                    نتیجه‌ای برای این عبارت پیدا نشد.
-                  </div>
-                )}
-            </div>
-          )}
 
           {/* Places Tab */}
-          {searchTab === "places" && (
+
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <div className="text-xs text-gray-500">
+                <div className="text-xs text-gray-500 pt-4">
                   {searchQuery.trim().length < 2
                     ? "برای شروع، حداقل ۲ حرف تایپ کن."
                     : isSearchingPlaces
-                    ? "در حال جستجو..."
-                    : placesError
-                    ? placesError
-                    : `نتایج نزدیک: ${placeResults.length}`}
+                      ? "در حال جستجو..."
+                      : placesError
+                        ? placesError
+                        : `نتایج نزدیک: ${placeResults.length}`}
                 </div>
               </div>
 
@@ -1644,7 +1513,6 @@ export default function MapClient() {
                 با پین قرمز مشخص هستند.
               </div>
             </div>
-          )}
         </div>
       </div>
 
