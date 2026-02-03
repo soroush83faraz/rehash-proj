@@ -14,8 +14,19 @@ const app = express();
 // -------------------------------------------------------
 // CORS CONFIGURATION
 // -------------------------------------------------------
+
+const allowedOrigins = [
+  "http://localhost:3000",
+  "http://rehash.hamidrezabayat.com",
+  "https://rehash.hamidrezabayat.com",
+];
+
 const corsOptions = {
-  origin: 'http://localhost:3000',      // your frontend origin
+  origin: function (origin, cb) {
+    // allow non-browser tools (curl/postman) with no Origin header
+    if (!origin) return cb(null, true);
+    return cb(null, allowedOrigins.includes(origin));
+  },
   credentials: true,                    // allow cookies
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'x-internal-key'],
