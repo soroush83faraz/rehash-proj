@@ -9,17 +9,25 @@ const eventRoute = require('./modules/event/event.routes.js');
 const activityRoute = require('./modules/activity/activity.routes.js')
 const chatRoute = require('./modules/chat/chat.routes.js')
 const reportRoute = require('./modules/report/report.routes.js');
+const avatarRoute = require('./modules/avatar/avatar.routes.js');
 const app = express();
 
 // -------------------------------------------------------
 // CORS CONFIGURATION
 // -------------------------------------------------------
 
-const allowedOrigins = [
-  "http://localhost:3000",
-  "http://rehash.hamidrezabayat.com",
-  "https://rehash.hamidrezabayat.com",
-];
+// Read allowed origins from environment variable (comma-separated)
+// Falls back to default localhost and domain
+const allowedOrigins = process.env.CORS_ORIGINS
+  ? process.env.CORS_ORIGINS.split(',').map(s => s.trim())
+  : [
+      "http://localhost:3000",
+      "http://127.0.0.1:3000",
+      "http://rehash.hamidrezabayat.com",
+      "https://rehash.hamidrezabayat.com",
+    ];
+
+console.log("[CORS] Allowed origins:", allowedOrigins);
 
 const corsOptions = {
   origin: function (origin, cb) {
@@ -57,6 +65,7 @@ app.use('/events', eventRoute);
 app.use('/activities', activityRoute);
 app.use('/chat', chatRoute)
 app.use('/report', reportRoute);
+app.use('/', avatarRoute); // Avatar proxy: GET /avatars/:key
 
 // -------------------------------------------------------
 app.use(errorMiddleware);

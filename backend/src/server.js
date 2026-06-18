@@ -17,9 +17,16 @@ const PORT = process.env.PORT || 3004;
     const server = http.createServer(app);
 
     // Attach Socket.IO to the same server
+    // Read CORS origins from environment variable
+    const socketCorsOrigins = process.env.CORS_ORIGINS
+      ? process.env.CORS_ORIGINS.split(',').map(s => s.trim())
+      : ["http://localhost:3000", "http://127.0.0.1:3000"];
+
+    console.log("[Socket.IO] CORS origins:", socketCorsOrigins);
+
     const io = new Server(server, {
       cors: {
-        origin: "http://localhost:3000",
+        origin: socketCorsOrigins,
         credentials: true,
         methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
       },
