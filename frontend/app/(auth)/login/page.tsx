@@ -26,19 +26,8 @@ const Login = () => {
         password,
       }),
     });
-    // const res = await fetch("http://localhost:3004/auth/login", {
-    //   method: "POST",
-    //   headers: {
-    //     "Content-Type": "application/json",
-    //   },
-    //   body: JSON.stringify({
-    //     identifier,
-    //     password,
-    //   }),
-    // });
 
     const json = await res.json();
-    console.log(json);
 
     if (!res.ok) {
       showRehashToast({
@@ -59,7 +48,7 @@ const Login = () => {
 
   return (
     <main>
-      <div className="min-h-screen flex flex-col items-center justify-center px-4">
+      <div className="min-h-dvh flex flex-col items-center justify-center px-4 bg-canvas">
         <RehashTitle className="mb-6 text-center">ورود به Rehash</RehashTitle>
 
         <RehashForm
@@ -92,7 +81,7 @@ const Login = () => {
         <div className="w-full max-w-xs mt-2 text-right">
           <Link
             href="/forgetpassword"
-            className="font-semibold text-green-600 text-sm"
+            className="font-semibold text-navy-700 dark:text-gold-400 text-sm hover:opacity-80"
           >
             رمزت رو فراموش کردی؟
           </Link>
@@ -110,7 +99,10 @@ const Login = () => {
 
         <div className="flex items-center justify-center gap-1 text-sm mt-4">
           <RehashText>حساب کاربری نداری؟</RehashText>
-          <Link href="/signup" className="font-semibold text-green-600">
+          <Link
+            href="/signup"
+            className="font-semibold text-navy-700 dark:text-gold-400 hover:opacity-80"
+          >
             ثبت نام
           </Link>
         </div>
