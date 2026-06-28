@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { create } from "zustand";
+import { Spinner } from "@heroui/react";
 
 import { apiFetch } from "@/lib/api";
 import { showRehashToast } from "@/components/ui/feedback/rehashToast";
@@ -402,18 +403,30 @@ export default function EditEventPage() {
     }
   };
 
-  if (!eventId || loadingEvent || eventError) {
+  if (!eventId || loadingEvent) {
     return (
-      <div className="flex h-full w-full items-center justify-center bg-white">
-        <RehashText className="text-sm text-gray-500">
-          {loadingEvent ? "در حال بارگذاری برای ویرایش..." : eventError ?? "خطا"}
+      <div className="flex h-full min-h-screen w-full flex-col items-center justify-center gap-3 bg-canvas">
+        <Spinner className="text-gold-500" size="lg" />
+        <RehashText className="text-sm text-content-muted">
+          در حال بارگذاری برای ویرایش...
         </RehashText>
       </div>
     );
   }
 
+  if (eventError) {
+    return (
+      <div className="flex h-full min-h-screen w-full flex-col items-center justify-center gap-3 bg-canvas px-6 text-center">
+        <RehashText className="text-sm text-content-muted">
+          {eventError}
+        </RehashText>
+        <RehashBackLink href={`/events/${eventId}`} label="بازگشت" />
+      </div>
+    );
+  }
+
   return (
-    <div dir="rtl" className="relative min-h-screen bg-white pb-28">
+    <div dir="rtl" className="relative min-h-screen bg-canvas pb-28">
       <div className="px-5 pt-6 mb-4">
         <RehashBackLink href={`/events/${eventId}`} />
       </div>
@@ -447,7 +460,7 @@ export default function EditEventPage() {
         <LocationPicker lat={form.lat} lng={form.lng} error={errors.location} url={pickerUrl} />
       </div>
 
-      <SubmitBar isLoading={isSubmitting} onSubmit={handleSubmit} texte="ادیت فعالیت" />
+      <SubmitBar isLoading={isSubmitting} onSubmit={handleSubmit} text="ویرایش فعالیت" />
 
       <JalaliDateTimeSheet
         isOpen={isDateModalOpen}

@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Avatar, Button, Chip } from "@heroui/react";
-import { X } from "lucide-react";
+import { X, Clock, Users, MapPin, Crown, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 import RehashButton from "@/components/ui/buttons/RehashButton";
@@ -321,9 +321,9 @@ export default function EventDetailsCard({
 
   if (errorMessage) {
     return (
-      <div className="flex h-full w-full items-center justify-center bg-white">
-        <div className="max-w-md rounded-2xl bg-white p-4 shadow-md">
-          <RehashText className="text-center text-sm font-medium text-red-600">
+      <div className="flex h-full w-full items-center justify-center bg-canvas px-6">
+        <div className="max-w-md rounded-2xl border border-line bg-surface p-4 shadow-sm">
+          <RehashText className="text-center text-sm font-medium text-danger">
             {errorMessage}
           </RehashText>
         </div>
@@ -340,11 +340,11 @@ export default function EventDetailsCard({
 
   return (
     <div
-      className="h-full w-full bg-[#F6FBFB] flex flex-col overflow-x-hidden"
+      className="h-full w-full bg-canvas flex flex-col overflow-x-hidden"
       dir="rtl"
     >
       {/* ✅ ONE top bar */}
-      <div className="sticky top-0 z-20 bg-[#F6FBFB]">
+      <div className="sticky top-0 z-20 bg-canvas/90 backdrop-blur">
         <div className="px-4 pt-4 pb-2">
           <div className="flex items-center justify-between gap-3">
             {/* Right: back */}
@@ -359,13 +359,14 @@ export default function EventDetailsCard({
                   type="button"
                   onClick={() => setDeleteSheetOpen(true)}
                   disabled={isJoining || !canHostDeleteBeforeStart}
-                  className="h-9 rounded-full border border-red-300 bg-white px-4 text-sm font-semibold text-red-600 disabled:opacity-50"
+                  className="inline-flex h-11 items-center gap-1.5 rounded-full border border-danger/40 bg-danger/10 px-4 text-sm font-semibold text-danger disabled:opacity-50"
                   title={
                     canHostDeleteBeforeStart
                       ? "حذف رویداد"
                       : "فقط قبل از شروع رویداد"
                   }
                 >
+                  <Trash2 className="h-4 w-4" />
                   حذف رویداد
                 </button>
               )}
@@ -375,7 +376,7 @@ export default function EventDetailsCard({
                   type="button"
                   onClick={handleLeaveEvent}
                   disabled={isJoining}
-                  className="h-9 rounded-full border border-red-300 bg-white px-4 text-sm font-semibold text-red-600 disabled:opacity-50"
+                  className="inline-flex h-11 items-center rounded-full border border-danger/40 bg-danger/10 px-4 text-sm font-semibold text-danger disabled:opacity-50"
                 >
                   ترک رویداد
                 </button>
@@ -392,30 +393,33 @@ export default function EventDetailsCard({
           <div className="mt-2 flex justify-end">
             <Chip
               radius="full"
-              className="bg-[#DFF5EA] text-[#2F7021] border border-[#BFE9CF]"
+              className="border border-success/30 bg-success/10 text-success"
+              startContent={
+                isHost ? <Crown className="ms-1 h-3.5 w-3.5" /> : undefined
+              }
             >
               <span className="text-xs font-semibold">{topStatusText}</span>
             </Chip>
           </div>
         )}
-        <div className="mt-3 rounded-[28px] bg-[#EAF7F6] p-4 shadow-sm border border-white/60">
+        <div className="mt-3 rounded-2xl bg-surface p-4 shadow-sm border border-line">
           <div className="flex items-start gap-3">
             <div className="shrink-0">
-              <div className="h-14 w-14 rounded-full bg-white/80 border border-[#BFE9CF] flex items-center justify-center">
+              <div className="h-14 w-14 rounded-2xl bg-navy-900 flex items-center justify-center">
                 <ActivityIcon
                   type={activity.id}
-                  className="w-5 h-5 text-sky-600"
+                  className="w-6 h-6 text-gold-500"
                 />
               </div>
             </div>
 
             <div className="min-w-0">
-              <RehashTitle className="text-xl font-black text-[#0B2B2B] leading-snug">
+              <RehashTitle className="text-xl font-black text-content leading-snug">
                 {name}
               </RehashTitle>
 
               <div className="mt-3 flex flex-wrap items-center gap-2">
-                <div className="rounded-full bg-[#DFF5EA] px-3 py-1 text-xs text-[#2F7021] border border-[#BFE9CF]">
+                <div className="rounded-full bg-navy-900/5 px-3 py-1 text-xs font-semibold text-navy-700 border border-line dark:bg-gold-400/10 dark:text-gold-400">
                   {activity.name}
                 </div>
               </div>
@@ -425,64 +429,73 @@ export default function EventDetailsCard({
 
         {/* Info cards */}
         <div className="mt-4 space-y-3">
-          <div className="rounded-[22px] bg-white p-4 shadow-sm border border-gray-100">
+          <div className="rounded-2xl bg-surface p-4 shadow-sm border border-line">
             <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-full bg-[#E8FAE2] flex items-center justify-center border border-[#CFF3C1]">
-                <span className="text-lg">🕒</span>
+              <div className="h-10 w-10 rounded-2xl bg-navy-900 flex items-center justify-center">
+                <Clock className="h-5 w-5 text-gold-500" />
               </div>
 
               <div className="min-w-0">
-                <RehashText className="text-xs text-gray-500">
+                <RehashText className="text-xs text-content-muted">
                   زمان شروع
                 </RehashText>
-                <RehashText className="mt-1 text-sm font-semibold text-gray-900">
+                <RehashText className="mt-1 text-sm font-semibold text-content">
                   {startDateTime}
                 </RehashText>
               </div>
             </div>
           </div>
 
-          <div className="rounded-[22px] bg-white p-4 shadow-sm border border-gray-100">
+          <div className="rounded-2xl bg-surface p-4 shadow-sm border border-line">
             <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-full bg-[#E8FAE2] flex items-center justify-center border border-[#CFF3C1]">
-                <span className="text-lg">👥</span>
+              <div className="h-10 w-10 rounded-2xl bg-navy-900 flex items-center justify-center">
+                <Users className="h-5 w-5 text-gold-500" />
               </div>
 
-              <div className="min-w-0">
-                <RehashText className="text-xs text-gray-500">
+              <div className="min-w-0 flex-1">
+                <RehashText className="text-xs text-content-muted">
                   ظرفیت و اعضا
                 </RehashText>
-                <RehashText className="mt-1 text-sm font-semibold text-gray-900">
+                <RehashText className="mt-1 text-sm font-semibold text-content">
                   ظرفیت: {capacity} نفر · اعضا: {localMembersCount} نفر
                 </RehashText>
               </div>
+
+              {isFull && (
+                <span className="shrink-0 rounded-full bg-warning/15 px-2.5 py-1 text-[11px] font-semibold text-warning">
+                  تکمیل
+                </span>
+              )}
             </div>
           </div>
         </div>
 
         {/* Description */}
         {description && (
-          <div className="mt-4 rounded-[22px] bg-white p-4 shadow-sm border border-gray-100">
-            <RehashText className="text-sm font-semibold text-gray-900">
+          <div className="mt-4 rounded-2xl bg-surface p-4 shadow-sm border border-line">
+            <RehashText className="text-sm font-semibold text-content">
               توضیحات
             </RehashText>
-            <RehashText className="mt-2 text-xs leading-relaxed text-gray-700">
+            <RehashText className="mt-2 text-xs leading-relaxed text-content-muted">
               {description}
             </RehashText>
           </div>
         )}
 
         {/* Location */}
-        <div className="mt-4 rounded-[22px] bg-white p-4 shadow-sm border border-gray-100">
-          <RehashText className="text-sm font-semibold text-gray-900">
-            مکان فعالیت
-          </RehashText>
+        <div className="mt-4 rounded-2xl bg-surface p-4 shadow-sm border border-line">
+          <div className="flex items-center gap-2">
+            <MapPin className="h-4 w-4 text-location" />
+            <RehashText className="text-sm font-semibold text-content">
+              مکان فعالیت
+            </RehashText>
+          </div>
 
           <div className="mt-3">
             <button
               type="button"
               onClick={openInGoogleMaps}
-              className="block w-full overflow-hidden rounded-[18px] border border-gray-200 bg-[#B8D7DE]"
+              className="block w-full overflow-hidden rounded-xl border border-line bg-elevated"
             >
               <div className="relative h-40 w-full">
                 <iframe
@@ -496,7 +509,8 @@ export default function EventDetailsCard({
                   loading="lazy"
                 />
               </div>
-              <div className="py-2 text-center text-xs font-semibold text-[#2F7021]">
+              <div className="flex items-center justify-center gap-1.5 py-2.5 text-xs font-semibold text-navy-700 dark:text-gold-400">
+                <MapPin className="h-3.5 w-3.5" />
                 نمایش در نقشه
               </div>
             </button>
@@ -504,11 +518,14 @@ export default function EventDetailsCard({
         </div>
 
         {/* Members */}
-        <div className="mt-4 rounded-[22px] bg-white p-4 shadow-sm border border-gray-100 overflow-x-hidden">
+        <div className="mt-4 rounded-2xl bg-surface p-4 shadow-sm border border-line overflow-x-hidden">
           <div className="flex items-center justify-between gap-3">
-            <RehashText className="text-sm font-semibold text-gray-900">
-              اعضای فعالیت
-            </RehashText>
+            <div className="flex items-center gap-2">
+              <Users className="h-4 w-4 text-content-muted" />
+              <RehashText className="text-sm font-semibold text-content">
+                اعضای فعالیت
+              </RehashText>
+            </div>
 
             {isHost && (
               <Button
@@ -516,8 +533,8 @@ export default function EventDetailsCard({
                 variant="bordered"
                 color={removeMode ? "danger" : "default"}
                 className={[
-                  "text-xs rounded-full",
-                  removeMode ? "border-red-300 text-red-600" : "",
+                  "text-xs rounded-full border-line text-content-muted",
+                  removeMode ? "border-danger/40 text-danger" : "",
                 ].join(" ")}
                 onPress={() => setRemoveMode((v) => !v)}
               >
@@ -528,32 +545,38 @@ export default function EventDetailsCard({
 
           <div className="mt-3">
             {localMembers.length === 0 ? (
-              <RehashText className="text-xs text-gray-500">
+              <RehashText className="text-xs text-content-muted">
                 هنوز عضوی ثبت نشده است.
               </RehashText>
             ) : (
-              <div className="rounded-[18px] bg-[#F3F4F6] p-3 space-y-2 overflow-x-hidden">
+              <div className="rounded-xl bg-elevated p-3 space-y-2 overflow-x-hidden">
                 {localMembers.map((member) => {
                   const isHostMember = member.role === "HOST";
                   return (
                     <div
                       key={member.memberId}
-                      className="relative flex items-center justify-between gap-3 rounded-[14px] bg-white px-3 py-2 overflow-hidden"
+                      className="relative flex items-center justify-between gap-3 rounded-xl bg-surface border border-line px-3 py-2 overflow-hidden"
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <Avatar
                           src={member.avatarUrl}
                           name={member.name}
-                          className="h-10 w-10 text-[10px] bg-[#40CF11] text-white"
+                          className="h-10 w-10 text-[10px] bg-navy-900 text-gold-500"
                           radius="full"
                         />
                         <Link
                           href={`/profile/${member.userId}`}
-                          className="min-w-0"
+                          className="min-w-0 flex items-center gap-2"
                         >
-                          <RehashText className="text-sm text-gray-900 truncate max-w-[220px]">
+                          <RehashText className="text-sm text-content truncate max-w-[180px]">
                             {member.name}
                           </RehashText>
+                          {isHostMember && (
+                            <span className="inline-flex items-center gap-1 shrink-0 rounded-full bg-success/10 px-2 py-0.5 text-[10px] font-semibold text-success">
+                              <Crown className="h-3 w-3" />
+                              میزبان
+                            </span>
+                          )}
                         </Link>
                       </div>
 
@@ -562,7 +585,7 @@ export default function EventDetailsCard({
                           type="button"
                           onClick={() => handleRemoveMember(member.memberId)}
                           disabled={removingMemberId === member.memberId}
-                          className="ml-1 flex h-9 w-9 items-center justify-center rounded-full border border-red-300 bg-white text-red-600 shadow-sm disabled:opacity-50"
+                          className="flex h-9 w-9 items-center justify-center rounded-full border border-danger/40 bg-danger/10 text-danger shadow-sm disabled:opacity-50"
                           aria-label="حذف عضو"
                           title="حذف عضو"
                         >
@@ -581,20 +604,20 @@ export default function EventDetailsCard({
               <Button
                 size="sm"
                 variant="bordered"
-                className="w-full text-xs rounded-full"
+                className="w-full text-xs rounded-full border-line text-content-muted"
                 onPress={() => setRemovedListOpen((v) => !v)}
               >
                 مدیریت اعضا حذف شده
               </Button>
 
               {removedListOpen && (
-                <div className="mt-3 rounded-[18px] border border-gray-200 bg-white p-3 overflow-x-hidden">
-                  <RehashText className="mb-2 text-xs font-semibold text-gray-800">
+                <div className="mt-3 rounded-xl border border-line bg-elevated p-3 overflow-x-hidden">
+                  <RehashText className="mb-2 text-xs font-semibold text-content">
                     اعضای حذف‌شده ({localRemovedMembers.length})
                   </RehashText>
 
                   {localRemovedMembers.length === 0 ? (
-                    <RehashText className="text-xs text-gray-500">
+                    <RehashText className="text-xs text-content-muted">
                       کسی در لیست حذف‌شده‌ها نیست.
                     </RehashText>
                   ) : (
@@ -602,20 +625,20 @@ export default function EventDetailsCard({
                       {localRemovedMembers.map((m) => (
                         <div
                           key={m.memberId}
-                          className="flex items-center justify-between gap-2 rounded-[14px] bg-gray-50 px-3 py-2"
+                          className="flex items-center justify-between gap-2 rounded-xl bg-surface border border-line px-3 py-2"
                         >
                           <div className="flex items-center gap-2 min-w-0">
                             <Avatar
                               src={m.avatarUrl}
                               name={m.name}
-                              className="h-8 w-8 text-[10px]"
+                              className="h-8 w-8 text-[10px] bg-navy-900 text-gold-500"
                               radius="full"
                             />
                             <Link
                               href={`/users/${m.userId}`}
                               className="min-w-0"
                             >
-                              <RehashText className="text-xs text-gray-800 truncate max-w-[180px]">
+                              <RehashText className="text-xs text-content truncate max-w-[180px]">
                                 {m.name}
                               </RehashText>
                             </Link>
@@ -645,12 +668,12 @@ export default function EventDetailsCard({
       </div>
 
       {/* Bottom bar */}
-      <div className="sticky bottom-0 bg-white border-t border-gray-100 px-4 pb-4 pt-3">
+      <div className="sticky bottom-0 bg-elevated border-t border-line px-4 pb-4 pt-3">
         <div className="space-y-2">
           {isMember && isHost && (
             <button
               type="button"
-              className="w-full rounded-full border-2 border-[#40CF11] bg-white py-3 text-sm font-semibold text-[#2F7021]"
+              className="w-full rounded-full border-2 border-accent bg-transparent py-3 text-sm font-semibold text-navy-700 dark:text-gold-400 hover:bg-accent/10 transition"
               onClick={() => {
                 if (id) router.push(`/events/${id}/edit`);
               }}
@@ -686,21 +709,21 @@ export default function EventDetailsCard({
       <RehashBottomSheet
         isOpen={deleteSheetOpen}
         onClose={() => setDeleteSheetOpen(false)}
-        contentClassName="bg-white"
+        contentClassName="bg-elevated"
       >
-        <div className="space-y-3">
-          <RehashTitle className="text-base font-black text-gray-900">
+        <div className="space-y-3" dir="rtl">
+          <RehashTitle className="text-base font-black text-content">
             حذف رویداد
           </RehashTitle>
 
-          <RehashText className="text-xs text-gray-600 leading-relaxed">
+          <RehashText className="text-xs text-content-muted leading-relaxed">
             آیا مطمئن هستید که می‌خواهید این رویداد را حذف کنید؟ این عملیات قابل
             بازگشت نیست.
           </RehashText>
 
           {!canHostDeleteBeforeStart && (
-            <div className="rounded-xl border border-yellow-200 bg-yellow-50 p-3">
-              <RehashText className="text-xs text-yellow-800">
+            <div className="rounded-xl border border-warning/30 bg-warning/10 p-3">
+              <RehashText className="text-xs text-warning">
                 فقط قبل از شروع رویداد می‌توانید آن را حذف کنید.
               </RehashText>
             </div>
@@ -709,7 +732,7 @@ export default function EventDetailsCard({
           <div className="flex gap-2">
             <button
               type="button"
-              className="flex-1 rounded-full border border-gray-200 bg-white py-3 text-sm font-semibold text-gray-700"
+              className="flex-1 rounded-full border border-line bg-surface py-3 text-sm font-semibold text-content disabled:opacity-50"
               onClick={() => setDeleteSheetOpen(false)}
               disabled={isJoining}
             >
@@ -718,7 +741,7 @@ export default function EventDetailsCard({
 
             <button
               type="button"
-              className="flex-1 rounded-full border border-red-300 bg-white py-3 text-sm font-semibold text-red-600 disabled:opacity-50"
+              className="flex-1 rounded-full border border-danger/40 bg-danger/10 py-3 text-sm font-semibold text-danger disabled:opacity-50"
               onClick={confirmDeleteEvent}
               disabled={isJoining || !canHostDeleteBeforeStart}
             >

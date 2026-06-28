@@ -46,7 +46,7 @@ export function MessageBubble({
     "shadow-sm border",
     paletteClass(variant, tone),
     radiusClass(variant, shape),
-    selected ? "ring-2 ring-emerald-400/40" : "",
+    selected ? "ring-2 ring-gold-400/50" : "",
     dimmed ? "opacity-60" : "",
     isSystem ? "text-center px-3 py-1.5 text-xs" : "",
     className
@@ -111,28 +111,29 @@ function BubbleTail({
 }
 
 function paletteClass(variant: BubbleVariant, tone: BubbleTone) {
-  if (variant === "system") return "bg-zinc-50 border-zinc-200 text-zinc-700";
+  if (variant === "system")
+    return "bg-elevated border-line text-content-muted";
 
-  // ✅ Received: white bubble
-  const baseReceived = "bg-white border-zinc-200 text-zinc-900";
+  // ✅ Received (other people): surface bubble with line border
+  const baseReceived = "bg-surface border-line text-content";
 
-  // ✅ Sent: lighter green bubble (still readable with white text)
-  const baseSent = "bg-emerald-500 border-emerald-600 text-white";
+  // ✅ Sent (current user): gold accent bubble with navy text
+  const baseSent = "bg-accent border-accent text-on-accent";
 
   const toneMapReceived: Record<BubbleTone, string> = {
     default: baseReceived,
-    info: "bg-white border-blue-200 text-blue-950",
-    success: "bg-white border-emerald-200 text-emerald-950",
-    warning: "bg-white border-amber-200 text-amber-950",
-    danger: "bg-white border-rose-200 text-rose-950",
+    info: "bg-surface border-info/40 text-content",
+    success: "bg-surface border-success/40 text-content",
+    warning: "bg-surface border-warning/40 text-content",
+    danger: "bg-surface border-danger/40 text-content",
   };
 
   const toneMapSent: Record<BubbleTone, string> = {
     default: baseSent,
-    info: "bg-blue-500 border-blue-600 text-white",
-    success: "bg-emerald-500 border-emerald-600 text-white",
-    warning: "bg-amber-500 border-amber-600 text-white",
-    danger: "bg-rose-500 border-rose-600 text-white",
+    info: "bg-info border-info text-white",
+    success: "bg-success border-success text-white",
+    warning: "bg-warning border-warning text-white",
+    danger: "bg-danger border-danger text-white",
   };
 
   return variant === "sent" ? toneMapSent[tone] : toneMapReceived[tone];
