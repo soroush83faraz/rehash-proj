@@ -3,30 +3,141 @@
 @source "../node_modules/@heroui/theme/dist/**/*.{js,ts,jsx,tsx}";
 @custom-variant dark (&:is(.dark *));
 
-/* ---- CSS variables for theme ---- */
+/* =====================================================================
+   Rehash — "Golden Twilight" design tokens (navy + gold)
+   Light is the default; .dark (set by next-themes on <html>) overrides.
+   ===================================================================== */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+  /* --- brand primitives --- */
+  --gold-500: #ffc300;
+  --gold-400: #ffd60a;
+  --gold-100: #fff4d1;
+  --navy-950: #000814;
+  --navy-900: #001d3d;
+  --navy-700: #003566;
+  --navy-500: #1e63a8;
+  --cyan-500: #22d3ee;
 
+  /* --- semantic (light) --- */
+  --bg-canvas: #f5f7fa;
+  --bg-surface: #ffffff;
+  --bg-elevated: #ffffff;
+  --content: #0e1e3c;
+  --content-muted: #7c8aa0;
+  --line: #e2e8f0;
+  --accent: #ffc300;
+  --accent-strong: #ffd60a;
+  --on-accent: #000814;
+  --brand: #001d3d;
+  --success: #12b886;
+  --success-subtle: #e5f7ef;
+  --danger: #fa5252;
+  --danger-subtle: #ffebeb;
+  --warning: #f08c00;
+  --warning-subtle: #fff1e0;
+  --info: #339af0;
+  --location: #22d3ee;
+  --ring: #ffc300;
+
+  /* --- map (light) --- */
+  --map-base: #e8eef6;
+  --map-road: #ffffff;
+  --map-water: #d2e2f3;
+  --map-park: #d7ebdd;
+
+  /* --- radii --- */
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
+
+  /* HeroUI / app bridge */
+  --background: var(--bg-canvas);
+  --foreground: var(--content);
+}
 
 html.dark {
-  --background: #0a0a0a;
-  --foreground: #ededed;
+  --bg-canvas: #0b1c33;
+  --bg-surface: #142845;
+  --bg-elevated: #0e1f38;
+  --content: #ecf2fa;
+  --content-muted: #93a2bc;
+  --line: #21385c;
+  --accent: #ffc300;
+  --accent-strong: #ffd60a;
+  --on-accent: #000814;
+  --brand: #16294a;
+  --success: #2bd4a0;
+  --success-subtle: #13362a;
+  --danger: #ff6b6b;
+  --danger-subtle: #3a1b1b;
+  --warning: #ffa94d;
+  --warning-subtle: #33290b;
+  --info: #4dabf7;
+  --location: #22d3ee;
+  --ring: #ffc300;
+
+  --map-base: #0b1c33;
+  --map-road: #22385c;
+  --map-water: #0e2740;
+  --map-park: #112a23;
+
+  --background: var(--bg-canvas);
+  --foreground: var(--content);
 }
 
-/* Tailwind v4 inline theme tokens (اگر از geist/vazirmatn استفاده می‌کنی) */
+/* Expose tokens as Tailwind v4 utilities (bg-surface, text-content, bg-accent, …) */
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-vazirmatn: var(--font-vazirmatn);
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-elevated: var(--bg-elevated);
+  --color-content: var(--content);
+  --color-content-muted: var(--content-muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-on-accent: var(--on-accent);
+  --color-brand: var(--brand);
+  --color-success: var(--success);
+  --color-success-subtle: var(--success-subtle);
+  --color-danger: var(--danger);
+  --color-danger-subtle: var(--danger-subtle);
+  --color-warning: var(--warning);
+  --color-warning-subtle: var(--warning-subtle);
+  --color-info: var(--info);
+  --color-location: var(--location);
+  --color-gold-500: var(--gold-500);
+  --color-gold-400: var(--gold-400);
+  --color-gold-100: var(--gold-100);
+  --color-navy-950: var(--navy-950);
+  --color-navy-900: var(--navy-900);
+  --color-navy-700: var(--navy-700);
+  --color-navy-500: var(--navy-500);
+  --color-cyan-500: var(--cyan-500);
+  --color-map-base: var(--map-base);
+  --color-map-road: var(--map-road);
+  --color-map-water: var(--map-water);
+  --color-map-park: var(--map-park);
+
+  --font-sans: "Vazirmatn", ui-sans-serif, system-ui, sans-serif;
+  --font-vazirmatn: "Vazirmatn", sans-serif;
+
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+  --radius-xl: var(--radius-xl);
 }
 
-.maplibregl-ctrl {
+/* Map controls: keep the required OSM/ODbL attribution (bottom-right),
+   hide only the zoom/extra controls for a clean canvas. */
+.maplibregl-ctrl-top-right,
+.maplibregl-ctrl-top-left,
+.maplibregl-ctrl-bottom-left {
   display: none !important;
 }
+
 /* ---- Vazirmatn font faces ---- */
 @font-face {
   font-family: "Vazirmatn";
@@ -90,4 +201,9 @@ html.dark {
   font-weight: 900;
   font-style: normal;
   font-display: swap;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
 }
