@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState, useMemo } from "react";
-import { Chip } from "@heroui/react";
 import { apiFetch } from "@/lib/api";
+import RehashLabel from "@/components/ui/typography/RehashLabel";
 
 type ActivityCategory = "sports" | "fun" | "intellectual";
 
@@ -101,30 +101,28 @@ export default function SubcategoryField({ category, value, error, onChange }: P
   }, [value, options]);
 
   return (
-    <section className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
-      <label className="block text-sm font-medium mb-2">
-        نوع فعالیت (جزئی‌تر) <span className="text-red-500">*</span>
-      </label>
+    <section className="bg-surface rounded-2xl p-4 border border-line">
+      <RehashLabel required>نوع فعالیت (جزئی‌تر)</RehashLabel>
 
       {!category ? (
-        <p className="text-xs text-gray-500">
+        <p className="text-xs text-content-muted">
           ابتدا دسته کلی فعالیت را انتخاب کن تا پیشنهادها نمایش داده شوند.
         </p>
       ) : (
         <>
-          <p className="text-xs text-gray-500 mb-2">
+          <p className="text-xs text-content-muted mb-2">
             یکی از گزینه‌های پیشنهادی را انتخاب کن.
           </p>
 
           {isLoading && (
-            <p className="text-[11px] text-gray-400 mb-1">در حال گرفتن لیست فعالیت‌ها…</p>
+            <p className="text-[11px] text-content-muted mb-1">در حال گرفتن لیست فعالیت‌ها…</p>
           )}
 
-          {fetchError && <p className="text-[11px] text-red-500 mb-1">{fetchError}</p>}
+          {fetchError && <p className="text-[11px] text-danger mb-1">{fetchError}</p>}
 
           {!!selectedName && (
-            <p className="text-[11px] text-gray-500 mb-2">
-              انتخاب شده: <span className="font-medium">{selectedName}</span>
+            <p className="text-[11px] text-content-muted mb-2">
+              انتخاب شده: <span className="font-medium text-content">{selectedName}</span>
             </p>
           )}
 
@@ -132,22 +130,25 @@ export default function SubcategoryField({ category, value, error, onChange }: P
             {items.map((item) => {
               const selected = value === item.id;
               return (
-                <Chip
+                <button
                   key={item.id}
+                  type="button"
                   onClick={() => onChange(item.id)} // ✅ set activityId
-                  variant={selected ? "solid" : "bordered"}
-                  color={selected ? "success" : "default"}
-                  className="cursor-pointer text-xs px-3 py-1"
+                  className={`cursor-pointer rounded-full text-xs px-3 py-1.5 border transition-colors ${
+                    selected
+                      ? "bg-accent text-on-accent border-accent font-semibold"
+                      : "bg-surface text-content border-line hover:border-content-muted"
+                  }`}
                 >
                   {item.name} {/* ✅ display name */}
-                </Chip>
+                </button>
               );
             })}
           </div>
         </>
       )}
 
-      {error && <p className="text-red-500 text-xs mt-1">{error}</p>}
+      {error && <p className="text-danger text-xs mt-1">{error}</p>}
     </section>
   );
 }

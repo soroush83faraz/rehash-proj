@@ -1,6 +1,7 @@
 "use client";
 
 import { Input, Textarea } from "@heroui/react";
+import RehashLabel from "@/components/ui/typography/RehashLabel";
 
 type Props = {
   name: string;
@@ -8,6 +9,12 @@ type Props = {
   nameError?: string;
   onChangeName: (v: string) => void;
   onChangeDescription: (v: string) => void;
+};
+
+const fieldClassNames = {
+  inputWrapper:
+    "bg-surface border border-line hover:border-content-muted data-[focus-visible=true]:border-accent group-data-[focus=true]:border-accent",
+  input: "text-right text-sm text-content placeholder:text-content-muted",
 };
 
 export default function NameDescriptionFields({
@@ -20,31 +27,23 @@ export default function NameDescriptionFields({
   return (
     <>
       {/* Name */}
-      <section className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
-
-        <label className="block text-sm font-medium mb-2">
-          نام فعالیت <span className="text-red-500">*</span>
-        </label>
+      <section className="bg-surface rounded-2xl p-4 border border-line">
+        <RehashLabel required>نام فعالیت</RehashLabel>
 
         <Input
           value={name}
           onChange={(e) => onChangeName(e.target.value)}
           placeholder="مثلاً: فوتبال پنج‌شنبه شب"
           radius="lg"
-          classNames={{
-            inputWrapper:
-              "bg-white border border-gray-200 hover:border-gray-300 data-[focus-visible=true]:border-[#17C964]",
-            input: "text-right text-sm",
-          }}
+          classNames={fieldClassNames}
         />
 
-        {nameError && <p className="text-red-500 text-xs mt-1">{nameError}</p>}
+        {nameError && <p className="text-danger text-xs mt-1">{nameError}</p>}
       </section>
 
       {/* Description */}
-      <section className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
-
-        <label className="block text-sm font-medium mb-2">توضیحات</label>
+      <section className="bg-surface rounded-2xl p-4 border border-line">
+        <RehashLabel>توضیحات</RehashLabel>
 
         <Textarea
           value={description}
@@ -52,11 +51,7 @@ export default function NameDescriptionFields({
           placeholder="اگر توضیحی لازم است بنویس..."
           minRows={4}
           radius="lg"
-          classNames={{
-            inputWrapper:
-              "bg-white border border-gray-200 hover:border-gray-300 data-[focus-visible=true]:border-[#17C964]",
-            input: "text-right text-sm",
-          }}
+          classNames={fieldClassNames}
         />
       </section>
     </>

@@ -6,7 +6,7 @@ import { Map as MapView, Marker } from "@vis.gl/react-maplibre";
 import maplibregl from "maplibre-gl";
 
 import { Button, Divider, Input, Listbox, ListboxItem } from "@heroui/react";
-import { Search, X } from "lucide-react";
+import { Search, X, MapPin } from "lucide-react";
 
 import RehashBottomSheet from "@/components/ui/drawer/RehashBottomSheet";
 
@@ -30,21 +30,17 @@ type GeocodeResult = {
   raw?: any; // includes fullFaAddress, etc.
 };
 
-function RedPin({ size = 34 }: { size?: number }) {
+function ResultPin({ size = 34 }: { size?: number }) {
   return (
-    <svg
+    <MapPin
       width={size}
       height={size}
-      viewBox="0 0 24 24"
       aria-hidden="true"
+      className="text-location"
+      fill="currentColor"
+      strokeWidth={1.5}
       style={{ filter: "drop-shadow(0px 2px 4px rgba(0,0,0,0.25))" }}
-    >
-      <path
-        d="M12 2c-3.86 0-7 3.14-7 7 0 5.25 6.03 12.56 6.28 12.87.38.46 1.06.46 1.44 0C12.97 21.56 19 14.25 19 9c0-3.86-3.14-7-7-7z"
-        fill="#ef4444"
-      />
-      <circle cx="12" cy="9" r="2.6" fill="#fff" />
-    </svg>
+    />
   );
 }
 
@@ -364,11 +360,11 @@ export default function LocationPickerFullscreen() {
                     max-w-[150px]
                     px-2 py-1
                     rounded-full
-                    bg-white
-                    border border-gray-200
+                    bg-surface
+                    border border-line
                     shadow-sm
                     text-[11px]
-                    text-gray-800
+                    text-content
                     whitespace-nowrap
                     overflow-hidden
                     text-ellipsis
@@ -378,7 +374,7 @@ export default function LocationPickerFullscreen() {
                 >
                   {p.name}
                 </div>
-                <RedPin />
+                <ResultPin />
               </div>
             </div>
           </Marker>
@@ -387,25 +383,20 @@ export default function LocationPickerFullscreen() {
 
       {/* FIXED MARKER IN CENTER */}
       <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-full z-10">
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24"
-          className="w-16 h-16 drop-shadow-xl"
-        >
-          <path
-            fill="#009E67"
-            d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"
-          />
-          <circle cx="12" cy="9" r="3" fill="white" />
-        </svg>
+        <MapPin
+          className="w-14 h-14 text-navy-900 drop-shadow-xl"
+          fill="currentColor"
+          strokeWidth={1.5}
+        />
       </div>
 
       <button
         onClick={confirm}
         className="
-          absolute bottom-6 left-1/2 -translate-x-1/2 z-20
+          absolute bottom-[calc(1.5rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-20
           w-[90%] py-3 rounded-xl
-          bg-blue-600 text-white text-sm font-semibold
+          bg-accent text-on-accent text-sm font-semibold
+          shadow-lg hover:opacity-90 transition-opacity
         "
       >
         تایید موقعیت
@@ -420,21 +411,21 @@ export default function LocationPickerFullscreen() {
               onClick={() => setIsSearchOpen(true)}
               className="
                 w-full
-                bg-white/95 backdrop-blur
+                bg-surface/95 backdrop-blur
                 shadow-xl
                 rounded-full
                 px-4 py-3
                 flex items-center gap-3
-                border border-gray-200
+                border border-line
               "
             >
               <div className="shrink-0">
-                <Search className="w-5 h-5 text-gray-500" />
+                <Search className="w-5 h-5 text-content-muted" />
               </div>
 
               <div className="flex-1 text-right min-w-0">
                 <div
-                  className="text-sm text-gray-900 font-medium whitespace-nowrap overflow-hidden text-ellipsis"
+                  className="text-sm text-content font-medium whitespace-nowrap overflow-hidden text-ellipsis"
                   style={{ direction: "rtl", unicodeBidi: "plaintext" }}
                 >
                   {searchBarLabel}
@@ -455,11 +446,11 @@ export default function LocationPickerFullscreen() {
                   w-8 h-8
                   rounded-full
                   flex items-center justify-center
-                  hover:bg-gray-100
+                  hover:bg-content/5
                 "
                 aria-label="پاک کردن"
               >
-                <X className="w-4 h-4 text-gray-600" />
+                <X className="w-4 h-4 text-content-muted" />
               </button>
             )}
           </div>
@@ -469,7 +460,7 @@ export default function LocationPickerFullscreen() {
       {/* Search Overlay Page */}
       <div
         className={[
-          "fixed inset-0 z-[70] bg-white rtl",
+          "fixed inset-0 z-[70] bg-canvas rtl",
           "transition-all duration-200",
           isSearchOpen
             ? "opacity-100 pointer-events-auto"
@@ -497,16 +488,16 @@ export default function LocationPickerFullscreen() {
                 placeholder="جستجوی مکان..."
                 value={searchQuery}
                 onValueChange={setSearchQuery}
-                startContent={<Search className="w-5 h-5 text-gray-500" />}
+                startContent={<Search className="w-5 h-5 text-content-muted" />}
                 endContent={
                   searchQuery.trim() ? (
                     <button
                       type="button"
                       onClick={clearSearch}
-                      className="p-1 rounded-full hover:bg-gray-100"
+                      className="p-1 rounded-full hover:bg-content/5"
                       aria-label="پاک کردن"
                     >
-                      <X className="w-4 h-4 text-gray-600" />
+                      <X className="w-4 h-4 text-content-muted" />
                     </button>
                   ) : null
                 }
@@ -529,7 +520,7 @@ export default function LocationPickerFullscreen() {
           style={{ maxHeight: "calc(100vh - 110px)" }}
         >
           <div className="flex items-center justify-between">
-            <div className="text-xs text-gray-500">
+            <div className="text-xs text-content-muted">
               {searchQuery.trim().length < 2
                 ? "برای شروع، حداقل ۲ حرف تایپ کن."
                 : isSearchingPlaces
@@ -540,8 +531,8 @@ export default function LocationPickerFullscreen() {
             </div>
 
             {placeResults.length > 0 && (
-              <div className="text-[11px] text-gray-500">
-                همه نتایج روی نقشه با پین قرمز نمایش داده می‌شوند.
+              <div className="text-[11px] text-content-muted">
+                همه نتایج روی نقشه با پین نمایش داده می‌شوند.
               </div>
             )}
           </div>
@@ -562,16 +553,16 @@ export default function LocationPickerFullscreen() {
                 >
                   <div className="flex items-start gap-3">
                     <div className="shrink-0 pt-1">
-                      <RedPin size={26} />
+                      <ResultPin size={26} />
                     </div>
                     <div className="flex-1 min-w-0">
                       <div
-                        className="font-semibold text-sm text-gray-900 whitespace-nowrap overflow-hidden text-ellipsis text-right"
+                        className="font-semibold text-sm text-content whitespace-nowrap overflow-hidden text-ellipsis text-right"
                         style={{ direction: "rtl", unicodeBidi: "plaintext" }}
                       >
                         {p.name}
                       </div>
-                      <div className="text-[11px] text-gray-500 mt-1">
+                      <div className="text-[11px] text-content-muted mt-1">
                         {(p.distanceKm ?? 0).toFixed(1)} کیلومتر تا مرکز فعلی
                       </div>
                     </div>
@@ -585,7 +576,7 @@ export default function LocationPickerFullscreen() {
             !isSearchingPlaces &&
             placeResults.length === 0 &&
             !placesError && (
-              <div className="text-sm text-gray-600">
+              <div className="text-sm text-content-muted">
                 نتیجه‌ای نزدیک مرکز فعلی پیدا نشد.
               </div>
             )}
@@ -604,14 +595,14 @@ export default function LocationPickerFullscreen() {
         <div className="rtl text-right space-y-3">
           <div className="flex items-start justify-between gap-3">
             <div className="flex-1 min-w-0">
-              <h3 className="text-base font-bold text-gray-900">
+              <h3 className="text-base font-bold text-content">
                 {activePlace?.name || "جزئیات مکان"}
               </h3>
 
               {/* آدرس فارسی */}
               {activePlaceDetails && !activePlaceDetails?.error && (
-                <div className="text-[12px] text-gray-700 leading-6 mt-2">
-                  <span className="text-gray-500">آدرس:</span>{" "}
+                <div className="text-[12px] text-content leading-6 mt-2">
+                  <span className="text-content-muted">آدرس:</span>{" "}
                   {getPersianFullAddress(
                     activePlaceDetails,
                     (activePlace?.raw?.fullFaAddress as string) || null
@@ -621,18 +612,18 @@ export default function LocationPickerFullscreen() {
             </div>
 
             <div className="shrink-0">
-              <RedPin size={30} />
+              <ResultPin size={30} />
             </div>
           </div>
 
           <Divider />
 
           {isLoadingPlaceDetails && (
-            <div className="text-sm text-gray-600">در حال دریافت جزئیات...</div>
+            <div className="text-sm text-content-muted">در حال دریافت جزئیات...</div>
           )}
 
           {!isLoadingPlaceDetails && activePlaceDetails?.error && (
-            <div className="text-sm text-red-500">{activePlaceDetails.error}</div>
+            <div className="text-sm text-danger">{activePlaceDetails.error}</div>
           )}
 
           {!isLoadingPlaceDetails &&
@@ -645,12 +636,12 @@ export default function LocationPickerFullscreen() {
                     {friendlyPlaceMeta.map((row) => (
                       <div
                         key={row.label}
-                        className="p-3 rounded-xl border border-gray-200 bg-white"
+                        className="p-3 rounded-xl border border-line bg-surface"
                       >
-                        <div className="text-[11px] text-gray-500">
+                        <div className="text-[11px] text-content-muted">
                           {row.label}
                         </div>
-                        <div className="text-sm font-semibold text-gray-900 mt-1">
+                        <div className="text-sm font-semibold text-content mt-1">
                           {row.value}
                         </div>
                       </div>
@@ -658,7 +649,7 @@ export default function LocationPickerFullscreen() {
                   </div>
                 )}
 
-                <div className="p-3 rounded-xl border border-gray-200 bg-gray-50 text-[11px] text-gray-600 leading-6">
+                <div className="p-3 rounded-xl border border-line bg-canvas text-[11px] text-content-muted leading-6">
                   برای انتخاب این موقعیت، می‌توانی همینجا «رفتن روی نقشه» را بزنی و
                   سپس «تایید موقعیت» پایین صفحه را انتخاب کنی.
                 </div>
@@ -679,7 +670,8 @@ export default function LocationPickerFullscreen() {
             {activePlace && (
               <Button
                 fullWidth
-                color="success"
+                color="primary"
+                className="font-semibold"
                 onPress={() => {
                   flyTo(activePlace.lng, activePlace.lat, 16);
                   setIsPlaceSheetOpen(false);

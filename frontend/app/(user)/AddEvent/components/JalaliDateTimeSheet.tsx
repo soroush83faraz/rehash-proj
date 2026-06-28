@@ -102,19 +102,19 @@ export default function JalaliDateTimeSheet({
       onOpenChange={(o) => !o && onClose()}
       placement="bottom-center"
       hideCloseButton
-      className="max-h-[80vh] overflow-y-auto rounded-t-3xl rounded-b-none bg-white"
+      className="max-h-[80vh] overflow-y-auto rounded-t-3xl rounded-b-none bg-elevated"
       backdrop="blur"
     >
       <ModalContent>
         <ModalHeader className="flex flex-col text-center pt-4">
-          <span className="mx-auto mb-2 h-1 w-12 rounded-full bg-gray-300" />
-          <span className="text-lg font-bold">انتخاب تاریخ و ساعت</span>
+          <span className="mx-auto mb-2 h-1 w-12 rounded-full bg-line" />
+          <span className="text-lg font-bold text-content">انتخاب تاریخ و ساعت</span>
         </ModalHeader>
 
         <ModalBody className="space-y-6 pb-2">
           {/* === تاریخ === */}
           <div>
-            <h3 className="font-semibold text-sm mb-3 text-right">تاریخ</h3>
+            <h3 className="font-semibold text-sm mb-3 text-right text-content">تاریخ</h3>
 
             {/* سال + ماه */}
             <div className="flex gap-3 mb-4">
@@ -128,8 +128,8 @@ export default function JalaliDateTimeSheet({
                   if (first) setYear(parseInt(first as string, 10));
                 }}
                 classNames={{
-                  trigger: "border border-gray-200",
-                  value: "text-right",
+                  trigger: "bg-surface border border-line data-[open=true]:border-accent",
+                  value: "text-right text-content",
                 }}
               >
                 {[1403, 1404, 1405].map((y) => (
@@ -151,8 +151,8 @@ export default function JalaliDateTimeSheet({
                     setDay(getDaysInJalaliMonth(year, m));
                 }}
                 classNames={{
-                  trigger: "border border-gray-200",
-                  value: "text-right",
+                  trigger: "bg-surface border border-line data-[open=true]:border-accent",
+                  value: "text-right text-content",
                 }}
               >
                 {PERSIAN_MONTHS.map((m, i) => (
@@ -172,8 +172,8 @@ export default function JalaliDateTimeSheet({
                   onClick={() => setDay(d)}
                   className={`aspect-square rounded-xl flex items-center justify-center text-sm transition-colors ${
                     day === d
-                      ? "bg-[#17C964] text-white font-bold"
-                      : "bg-gray-50 text-gray-700 hover:bg-gray-100"
+                      ? "bg-accent text-on-accent font-bold"
+                      : "bg-surface text-content hover:bg-content/5 border border-line"
                   }`}
                 >
                   {toPersian(d)}
@@ -184,21 +184,21 @@ export default function JalaliDateTimeSheet({
 
           {/* === ساعت === */}
           <div>
-            <h3 className="font-semibold text-sm mb-3 text-right">ساعت</h3>
+            <h3 className="font-semibold text-sm mb-3 text-right text-content">ساعت</h3>
 
             <div className="flex gap-4 justify-center">
               {/* Minutes */}
               <div className="flex-1">
-                <p className="text-xs text-gray-500 text-center mb-1">دقیقه</p>
+                <p className="text-xs text-content-muted text-center mb-1">دقیقه</p>
                 <div className="grid grid-cols-3 gap-2">
                   {Array.from({ length: 12 }, (_, i) => i * 5).map((m) => (
                     <button
                       key={m}
                       onClick={() => setMinute(m)}
-                      className={`py-2 rounded-xl text-sm ${
+                      className={`py-2 rounded-xl text-sm transition-colors ${
                         minute === m
-                          ? "bg-[#17C964] text-white font-bold"
-                          : "bg-gray-50 text-gray-700 hover:bg-gray-100"
+                          ? "bg-accent text-on-accent font-bold"
+                          : "bg-surface text-content hover:bg-content/5 border border-line"
                       }`}
                     >
                       {toPersian(m.toString().padStart(2, "0"))}
@@ -207,22 +207,22 @@ export default function JalaliDateTimeSheet({
                 </div>
               </div>
 
-              <div className="flex items-center text-2xl font-bold text-gray-400">
+              <div className="flex items-center text-2xl font-bold text-content-muted">
                 :
               </div>
 
               {/* Hours */}
               <div className="flex-1">
-                <p className="text-xs text-gray-500 text-center mb-1">ساعت</p>
+                <p className="text-xs text-content-muted text-center mb-1">ساعت</p>
                 <div className="grid grid-cols-3 gap-2">
                   {Array.from({ length: 24 }, (_, i) => i).map((h) => (
                     <button
                       key={h}
                       onClick={() => setHour(h)}
-                      className={`py-2 rounded-xl text-sm ${
+                      className={`py-2 rounded-xl text-sm transition-colors ${
                         hour === h
-                          ? "bg-[#17C964] text-white font-bold"
-                          : "bg-gray-50 text-gray-700 hover:bg-gray-100"
+                          ? "bg-accent text-on-accent font-bold"
+                          : "bg-surface text-content hover:bg-content/5 border border-line"
                       }`}
                     >
                       {toPersian(h.toString().padStart(2, "0"))}
@@ -238,7 +238,6 @@ export default function JalaliDateTimeSheet({
           <RehashButton
             text="تایید زمان و تاریخ"
             onPress={handleConfirm}
-            customColor="green"
             customSize="medium"
             isFullWidth
           />
@@ -247,7 +246,7 @@ export default function JalaliDateTimeSheet({
             variant="light"
             fullWidth
             onPress={onClose}
-            className="text-gray-600 text-sm"
+            className="text-content-muted hover:text-content text-sm"
           >
             انصراف
           </Button>

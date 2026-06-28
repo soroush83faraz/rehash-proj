@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Select, SelectItem } from "@heroui/react";
 import { apiFetch } from "@/lib/api";
+import RehashLabel from "@/components/ui/typography/RehashLabel";
 
 type ActivityCategory = "sports" | "fun" | "intellectual";
 
@@ -98,17 +99,15 @@ export default function CategoryField({ value, error, onChange }: Props) {
   }, []);
 
   return (
-    <section className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
-      <label className="block text-sm font-medium mb-2">
-        نوع فعالیت <span className="text-red-500">*</span>
-      </label>
+    <section className="bg-surface rounded-2xl p-4 border border-line">
+      <RehashLabel required>نوع فعالیت</RehashLabel>
 
       {isLoading && (
-        <p className="text-[11px] text-gray-400 mb-1">در حال دریافت دسته‌ها…</p>
+        <p className="text-[11px] text-content-muted mb-1">در حال دریافت دسته‌ها…</p>
       )}
 
       {fetchError && (
-        <p className="text-[11px] text-red-500 mb-1">{fetchError}</p>
+        <p className="text-[11px] text-danger mb-1">{fetchError}</p>
       )}
 
       <Select
@@ -122,8 +121,9 @@ export default function CategoryField({ value, error, onChange }: Props) {
         isDisabled={isLoading}
         classNames={{
           trigger:
-            "bg-white border border-gray-200 hover:border-gray-300 data-[focus-visible=true]:border-[#17C964]",
-          value: "text-right",
+            "bg-surface border border-line hover:border-content-muted data-[focus-visible=true]:border-accent data-[open=true]:border-accent",
+          value: "text-right text-content",
+          listboxWrapper: "bg-elevated",
         }}
       >
         {categories.map((cat) => (
@@ -131,7 +131,7 @@ export default function CategoryField({ value, error, onChange }: Props) {
         ))}
       </Select>
 
-      {error && <p className="text-red-500 text-xs mt-1">{error}</p>}
+      {error && <p className="text-danger text-xs mt-1">{error}</p>}
     </section>
   );
 }

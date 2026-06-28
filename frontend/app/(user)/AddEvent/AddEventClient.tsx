@@ -324,8 +324,8 @@ export default function AddEventClient() {
         activityId: resolvedActivityId,
         name: form.name.trim(),
         description: form.description?.trim() || undefined,
-        latitude: form.lng!,
-        longitude: form.lat!,
+        latitude: form.lat!,
+        longitude: form.lng!,
         startTime: jalaliToGregorian(form.startTime),
         maxParticipants: Number(form.capacity),
       };
@@ -367,7 +367,7 @@ export default function AddEventClient() {
   };
 
   return (
-    <div dir="rtl" className="relative min-h-screen bg-white pb-28">
+    <div dir="rtl" className="relative min-h-screen bg-canvas pb-28">
       <AddActivityHeader />
 
       <div className="px-5 flex flex-col gap-5 mt-4">
@@ -415,7 +415,7 @@ export default function AddEventClient() {
         <LocationPicker lat={form.lat} lng={form.lng} error={errors.location} />
       </div>
 
-      <SubmitBar isLoading={isSubmitting} onSubmit={handleSubmit} texte="افزودن فعالیت" />
+      <SubmitBar isLoading={isSubmitting} onSubmit={handleSubmit} text="افزودن فعالیت" />
 
       <JalaliDateTimeSheet
         isOpen={isDateModalOpen}
