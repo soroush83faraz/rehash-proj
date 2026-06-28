@@ -29,8 +29,10 @@ import React from "react";
 import BottomSheet from "../ui/drawer/RehashBottomSheetScrollable";
 import AppSidebar, { SidebarItem } from "../ui/drawer/SideBar";
 import { useRouter } from "next/navigation";
+import { useTheme } from "next-themes";
 import NearbyActivitiesDynamic from "../NearbyActivitiesDynamic";
 import RehashButton from "../ui/buttons/RehashButton";
+import ThemeToggle from "../ui/ThemeToggle";
 
 const INITIAL_VIEW_STATE = {
   longitude: 51.4078,
@@ -240,6 +242,11 @@ export default function MapClient() {
   }, []);
 
   const mapRef = useRef<maplibregl.Map | null>(null);
+  const { resolvedTheme } = useTheme();
+  const mapStyleUrl =
+    resolvedTheme === "dark"
+      ? "/map-styles/rehash-dark.json"
+      : "/map-styles/rehash-light.json";
 
   const [events, setEvents] = useState<Event[]>([]);
   const [activeEventId, setActiveEventId] = useState<string | null>(null);
@@ -319,11 +326,7 @@ export default function MapClient() {
     }
   }, [draftIsHostOnly, draftMemberFilter]);
 
-  // فقط برای debug
   const accessToken = useAuthStore((s) => s.accessToken);
-  useEffect(() => {
-    console.log("accessToken", accessToken);
-  }, [accessToken]);
 
   const items: SidebarItem[] = [
     {
@@ -907,7 +910,7 @@ export default function MapClient() {
       <MapView
         mapLib={maplibregl}
         initialViewState={INITIAL_VIEW_STATE}
-        mapStyle="/map-styles/persianv1.json"
+        mapStyle={mapStyleUrl}
         style={{ width: "100%", height: "100%", direction: "ltr" }}
         onMoveEnd={handleMapMoveEnd}
         onLoad={(e) => {
@@ -926,16 +929,18 @@ export default function MapClient() {
               onClick={(e) => handleMarkerClick(e, ev)}
               className="flex flex-col items-center gap-1 cursor-pointer"
             >
-              <div className="relative flex items-center justify-center w-9 h-9 rounded-full border border-gray-300 bg-white shadow-md">
+              <div
+                className={`relative flex items-center justify-center rounded-full bg-accent border-[3px] border-white shadow-[0_4px_10px_rgba(8,17,40,0.4)] transition-transform ${
+                  activeEventId === ev.id ? "w-11 h-11 scale-105" : "w-9 h-9"
+                }`}
+              >
                 {ev.activity && (
                   <ActivityIcon
                     type={ev.activity.id as any}
-                    className="w-5 h-5 text-sky-600"
+                    className="w-5 h-5 text-navy-900"
                   />
                 )}
               </div>
-
-              <div className="w-0 h-0 -mt-1 border-l-[6px] border-r-[6px] border-l-transparent border-r-transparent border-t-8 border-t-white drop-shadow-md" />
             </div>
           </Marker>
         ))}
@@ -990,11 +995,10 @@ export default function MapClient() {
           isIconOnly
           radius="full"
           variant="solid"
-          color="success"
           onPress={openFilterSheet}
-          className="shadow-lg"
+          className="bg-surface! text-content shadow-lg border border-line"
         >
-          <SlidersHorizontal className="w-5 h-5 text-white" />
+          <SlidersHorizontal className="w-5 h-5 text-content" />
         </Button>
       </div>
 
@@ -1004,14 +1008,14 @@ export default function MapClient() {
           radius="full"
           size="lg"
           variant="solid"
-          color="success"
+          color="primary"
           onPress={() => {
             router.push("/AddEvent");
           }}
-          className="shadow-xl"
-          aria-label="افزودن"
+          className="shadow-[0_8px_24px_rgba(255,195,0,0.5)]"
+          aria-label="افزودن رویداد"
         >
-          <Plus className="text-white" />
+          <Plus className="text-on-accent" />
         </Button>
       </div>
 
@@ -1020,12 +1024,12 @@ export default function MapClient() {
           isIconOnly
           radius="full"
           variant="solid"
-          color="success"
+          color="secondary"
           onPress={() => setSidebarOpen(true)}
           className="shadow-lg size-10"
           aria-label="منو"
         >
-          <Menu className="w-6 h-6 text-white" />
+          <Menu className="w-6 h-6 text-gold-500" />
         </Button>
       </div>
 
@@ -1037,17 +1041,20 @@ export default function MapClient() {
         closeLabel="بستن"
       />
 
+      <div className="absolute bottom-28 left-4 z-30">
+        <ThemeToggle />
+      </div>
+
       <div className="absolute bottom-16 left-4 z-30">
         <Button
           isIconOnly
           radius="full"
           variant="solid"
-          color="success"
           onPress={() => setIsOpen(true)}
-          className="shadow-lg"
+          className="bg-surface! text-content shadow-lg border border-line"
         >
           <svg
-            fill="#fff"
+            fill="currentColor"
             height="24px"
             width="24px"
             version="1.1"
@@ -1066,18 +1073,15 @@ export default function MapClient() {
       <BottomSheet isOpen={isOpen} onClose={() => setIsOpen(false)}>
         <div className="px-4">
           <header className="text-center mb-2">
-            <h1 className="text-2xl font-bold text-[#071D1D]">
-              فعالیت‌های نزدیک من
+            <h1 className="text-2xl font-bold text-content">
+              فعالیت‌های نزدیک تو
             </h1>
-            <p className="mt-1 text-xs text-gray-500">
-              این‌ها نمونه فعالیت‌هایی هستن که می‌تونی نزدیک خودت پیدا کنی.
-            </p>
           </header>
 
           <Spacer y={2} />
           <NearbyActivitiesDynamic
-            lat={35.72}
-            long={51.4}
+            lat={userLocation?.lat ?? currentCenter.lat}
+            long={userLocation?.lng ?? currentCenter.lng}
             dist={5000}
             selectedActivities={selectedActivities}
             selectedType={selectedType}
@@ -1318,12 +1322,12 @@ export default function MapClient() {
         <div
           className="
             w-full max-w-xl mx-auto
-            bg-white/95 backdrop-blur
-            shadow-xl
+            bg-surface/90 backdrop-blur
+            shadow-[0_8px_24px_rgba(8,17,40,0.12)]
             rounded-full
             px-4 h-12
             flex items-center gap-3
-            border border-gray-200
+            border border-line
           "
         >
           <button
@@ -1332,12 +1336,12 @@ export default function MapClient() {
             className="flex items-center gap-3 flex-1 min-w-0"
           >
             <div className="shrink-0">
-              <Search className="w-5 h-5 text-gray-500" />
+              <Search className="w-5 h-5 text-content-muted" />
             </div>
 
             <div className="flex-1 text-right min-w-0">
-              <div className="text-sm text-gray-800 font-medium truncate">
-                {activeSearchQuery ? activeSearchQuery : "جست‌وجو"}
+              <div className="text-sm text-content font-medium truncate">
+                {activeSearchQuery ? activeSearchQuery : "جای خوبی نزدیکته؟"}
               </div>
             </div>
           </button>
@@ -1355,6 +1359,36 @@ export default function MapClient() {
               <X className="w-4 h-4" />
             </Button>
           )}
+        </div>
+      </div>
+
+      {/* Category quick filters */}
+      <div className="fixed top-[68px] right-4 left-4 z-40">
+        <div className="flex gap-2 overflow-x-auto justify-end [&::-webkit-scrollbar]:hidden">
+          {[
+            { id: "", label: "همه" },
+            { id: "SPORTS", label: "ورزشی" },
+            { id: "FUN", label: "تفریحی" },
+            { id: "INTELLECTUAL", label: "فکری" },
+          ].map((c) => {
+            const active = selectedType === c.id;
+            return (
+              <button
+                key={c.label}
+                type="button"
+                onClick={() =>
+                  setSelectedType(c.id as ActivityCategory | "")
+                }
+                className={`shrink-0 px-4 py-2 rounded-full text-sm font-semibold whitespace-nowrap transition border ${
+                  active
+                    ? "bg-accent text-on-accent border-transparent shadow-[0_4px_14px_rgba(255,195,0,0.45)]"
+                    : "bg-surface/90 backdrop-blur text-content border-line shadow-sm"
+                }`}
+              >
+                {c.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 

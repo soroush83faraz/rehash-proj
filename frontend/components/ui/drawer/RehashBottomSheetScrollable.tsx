@@ -111,7 +111,7 @@ const BottomSheet: React.FC<BottomSheetProps> = ({
     >
       <div
         style={{ height: `${height * 100}vh` }}
-        className="bg-white rounded-t-3xl shadow-xl flex flex-col overflow-hidden"
+        className="bg-elevated border-t border-line rounded-t-3xl shadow-[0_-8px_30px_rgba(8,17,40,0.16)] flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()} // کلیک داخل شیت، به بک‌گراند نرسه
       >
         {/* handle + close */}
@@ -120,7 +120,7 @@ const BottomSheet: React.FC<BottomSheetProps> = ({
           onMouseDown={(e) => startDrag(e.clientY)}
           onTouchStart={(e) => startDrag(e.touches[0].clientY)}
         >
-        <div className="w-12 h-1.5 rounded-full bg-gray-300 mb-2" />
+        <div className="w-11 h-1.5 rounded-full bg-line mb-2" />
         </div>
         <div className="flex-1 overflow-y-auto">{children}</div>
       </div>
