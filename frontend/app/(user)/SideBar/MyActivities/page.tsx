@@ -26,7 +26,7 @@ import {
 
 import { I18nProvider } from "@react-aria/i18n";
 import { CalendarDate } from "@internationalized/date";
-import { SlidersHorizontal } from "lucide-react";
+import { SlidersHorizontal, MapPin } from "lucide-react";
 
 import ActivityCard from "@/components/ui/cards/RehashEventCard";
 import RehashBackLink from "@/components/ui/navigation/RehashBackLink";
@@ -85,9 +85,13 @@ function NearActivitiesList({ activities }: { activities: Event[] }) {
 
   if (activities.length === 0) {
     return (
-      <div className="flex-1 flex flex-col items-center justify-center gap-2 text-center">
-        <div className="text-5xl opacity-30">📍</div>
-        <p className="text-gray-600 text-sm">فعالیـتی در لیست شما پیدا نشد.</p>
+      <div className="flex-1 flex flex-col items-center justify-center gap-3 text-center py-10">
+        <div className="w-14 h-14 rounded-2xl bg-content/5 flex items-center justify-center">
+          <MapPin className="w-7 h-7 text-content-muted" />
+        </div>
+        <p className="text-content-muted text-sm">
+          فعالیـتی در لیست شما پیدا نشد.
+        </p>
       </div>
     );
   }
@@ -334,22 +338,22 @@ function MyActivitiesDynamic(props: MyActivitiesDynamicProps) {
   return (
     <div>
       {loading && events.length === 0 ? (
-        <div style={{ display: "flex", justifyContent: "center", padding: 16 }}>
-          <Spinner />
+        <div className="flex justify-center p-4">
+          <Spinner color="warning" />
         </div>
       ) : (
         <NearActivitiesList activities={events} />
       )}
 
-      <div ref={sentinelRef} style={{ height: 1 }} />
+      <div ref={sentinelRef} className="h-px" />
 
-      <div style={{ display: "flex", justifyContent: "center", padding: 16 }}>
-        {loadingMore ? <Spinner /> : null}
+      <div className="flex justify-center p-4">
+        {loadingMore ? <Spinner color="warning" /> : null}
       </div>
 
       {error ? (
-        <div style={{ padding: 12 }}>
-          <div style={{ color: "var(--danger, #c00)" }}>{error}</div>
+        <div className="p-3">
+          <p className="text-sm text-danger">{error}</p>
         </div>
       ) : null}
     </div>
@@ -485,14 +489,14 @@ export default function MyActivitiesPage() {
   };
 
   return (
-    <main className="rtl text-right w-full h-full flex flex-col">
+    <main className="rtl text-right w-full h-full flex flex-col bg-canvas">
       {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200">
+      <div className="flex items-center justify-between px-4 py-3 border-b border-line">
         <RehashBackLink href="/map" />
 
         <div>
-          <h1 className="text-base font-semibold">فعالیت‌های من</h1>
-          <p className="text-[11px] text-gray-500">
+          <h1 className="text-base font-semibold text-content">فعالیت‌های من</h1>
+          <p className="text-[11px] text-content-muted">
             رویدادهایی که عضو آن‌ها هستید
           </p>
         </div>
@@ -501,12 +505,11 @@ export default function MyActivitiesPage() {
           isIconOnly
           radius="full"
           variant="solid"
-          color="success"
           onPress={openFilterSheet}
-          className="shadow-lg"
+          className="bg-accent text-on-accent shadow-[0_4px_14px_rgba(255,195,0,0.45)] hover:brightness-105"
           aria-label="فیلتر"
         >
-          <SlidersHorizontal className="w-5 h-5 text-white" />
+          <SlidersHorizontal className="w-5 h-5" />
         </Button>
       </div>
 
@@ -531,29 +534,31 @@ export default function MyActivitiesPage() {
         <div className="rtl text-right flex flex-col h-[80vh]">
           <div className="flex-1 overflow-y-auto px-4 pt-4 pb-20">
             <div className="flex items-center justify-between mb-1">
-              <h2 className="text-base font-semibold">فیلتر فعالیت‌های من</h2>
+              <h2 className="text-base font-semibold text-content">
+                فیلتر فعالیت‌های من
+              </h2>
               <Button
                 size="sm"
                 variant="light"
-                className="text-xs"
+                className="text-xs text-navy-700 dark:text-gold-400 font-semibold hover:opacity-80"
                 onPress={handleClearFilters}
               >
                 حذف همه فیلترها
               </Button>
             </div>
 
-            <Divider className="my-3" />
+            <Divider className="my-3 bg-line" />
 
             {/* Date range (UI only) */}
             <section className="space-y-2">
-              <h3 className="text-sm font-semibold">بازه زمانی</h3>
-              <p className="text-[11px] text-gray-500">
+              <h3 className="text-sm font-semibold text-content">بازه زمانی</h3>
+              <p className="text-[11px] text-content-muted">
                 (فقط برای نمایش است و روی لیست اثر ندارد)
               </p>
               <div className="flex justify-center">
                 <I18nProvider locale="fa-IR-u-ca-persian">
                   <RangeCalendar
-                    color="success"
+                    color="warning"
                     aria-label="بازه تاریخی رویدادها"
                     value={draftDateRange}
                     onChange={setDraftDateRange}
@@ -568,14 +573,16 @@ export default function MyActivitiesPage() {
               />
             </section>
 
-            <Divider className="my-3" />
+            <Divider className="my-3 bg-line" />
 
             {/* ✅ isHost (مثل پنهان کردن گذشته) */}
             <section className="grid grid-cols-1 gap-3">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex flex-col text-right">
-                  <span className="text-sm font-semibold">فقط میزبان‌ها</span>
-                  <span className="text-[11px] text-gray-500">
+                  <span className="text-sm font-semibold text-content">
+                    فقط میزبان‌ها
+                  </span>
+                  <span className="text-[11px] text-content-muted">
                     فقط رویدادهایی را نشان بده که من میزبان‌شان هستم.
                   </span>
                 </div>
@@ -583,7 +590,7 @@ export default function MyActivitiesPage() {
                 <Button
                   size="sm"
                   variant={draftIsHostOnly ? "solid" : "flat"}
-                  color={draftIsHostOnly ? "success" : "default"}
+                  color={draftIsHostOnly ? "warning" : "default"}
                   onPress={() => {
                     setDraftIsHostOnly((p) => !p);
                     // Sync سریع: اگر روشن شد، "عضو نیستم" را حذف کن
@@ -596,16 +603,16 @@ export default function MyActivitiesPage() {
                 </Button>
               </div>
             </section>
-            <Divider className="my-3" />
+            <Divider className="my-3 bg-line" />
 
             {/* excludePast */}
             <section className="grid grid-cols-1 gap-3">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex flex-col text-right">
-                  <span className="text-sm font-semibold">
+                  <span className="text-sm font-semibold text-content">
                     پنهان کردن گذشته
                   </span>
-                  <span className="text-[11px] text-gray-500">
+                  <span className="text-[11px] text-content-muted">
                     رویدادهایی که زمان شروع‌شان گذشته را نمایش نده.
                   </span>
                 </div>
@@ -613,7 +620,7 @@ export default function MyActivitiesPage() {
                 <Button
                   size="sm"
                   variant={draftExcludePast ? "solid" : "flat"}
-                  color={draftExcludePast ? "success" : "default"}
+                  color={draftExcludePast ? "warning" : "default"}
                   onPress={() => setDraftExcludePast((p) => !p)}
                 >
                   {draftExcludePast ? "فعال" : "غیرفعال"}
@@ -621,15 +628,19 @@ export default function MyActivitiesPage() {
               </div>
             </section>
 
-            <Divider className="my-3" />
+            <Divider className="my-3 bg-line" />
 
             {/* Activities chips */}
             <section className="space-y-3">
-              <h3 className="text-sm font-semibold">نوع فعالیت‌ها</h3>
+              <h3 className="text-sm font-semibold text-content">
+                نوع فعالیت‌ها
+              </h3>
 
               {groupedActivities.SPORTS.length > 0 && (
                 <div className="space-y-1">
-                  <h4 className="text-xs font-semibold text-gray-600">ورزشی</h4>
+                  <h4 className="text-xs font-semibold text-content-muted">
+                    ورزشی
+                  </h4>
                   <div className="flex flex-wrap gap-2">
                     {groupedActivities.SPORTS.map((opt) => {
                       const selected = draftActivities.includes(opt.id);
@@ -652,7 +663,7 @@ export default function MyActivitiesPage() {
 
               {groupedActivities.FUN.length > 0 && (
                 <div className="space-y-1">
-                  <h4 className="text-xs font-semibold text-gray-600">
+                  <h4 className="text-xs font-semibold text-content-muted">
                     تفریحی
                   </h4>
                   <div className="flex flex-wrap gap-2">
@@ -677,7 +688,7 @@ export default function MyActivitiesPage() {
 
               {groupedActivities.INTELLECTUAL.length > 0 && (
                 <div className="space-y-1">
-                  <h4 className="text-xs font-semibold text-gray-600">
+                  <h4 className="text-xs font-semibold text-content-muted">
                     فکری / آموزشی
                   </h4>
                   <div className="flex flex-wrap gap-2">
@@ -703,7 +714,7 @@ export default function MyActivitiesPage() {
           </div>
 
           {/* Footer */}
-          <div className="fixed right-0 left-0 bottom-0 bg-white border-t border-gray-200 p-4">
+          <div className="fixed right-0 left-0 bottom-0 bg-elevated border-t border-line p-4">
             <div className="flex gap-3">
               <Button
                 fullWidth
@@ -712,7 +723,11 @@ export default function MyActivitiesPage() {
               >
                 بستن
               </Button>
-              <Button color="success" fullWidth onPress={handleApplyFilters}>
+              <Button
+                fullWidth
+                onPress={handleApplyFilters}
+                className="bg-accent text-on-accent font-semibold shadow-[0_4px_14px_rgba(255,195,0,0.45)] hover:brightness-105"
+              >
                 اعمال فیلتر
               </Button>
             </div>
