@@ -11,15 +11,15 @@ const RehashRadio = ({ value, text }: Props) => {
       value={value}
       classNames={{
         base: `
-          flex w-full cursor-pointer rounded-xl border p-3
-          border-gray-300
+          flex w-full min-h-11 cursor-pointer items-center rounded-xl border p-3
+          bg-surface border-line text-content
           transition-colors
-          data-[selected=true]:bg-success-500
-          data-[selected=true]:border-success-500
+          data-[selected=true]:bg-accent
+          data-[selected=true]:border-accent
         `,
         label: `
-          text-sm
-          data-[selected=true]:text-white
+          text-sm text-content
+          data-[selected=true]:text-on-accent data-[selected=true]:font-semibold
         `,
         control: `
           hidden

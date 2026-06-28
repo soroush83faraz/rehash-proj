@@ -17,6 +17,7 @@ import { apiFetch } from "@/lib/api";
 import RehashBottomSheet from "@/components/ui/drawer/RehashBottomSheet";
 import { showRehashToast } from "@/components/ui/feedback/rehashToast";
 import { uploadProfileAvatar } from "@/lib/avatarUploader";
+import { Pencil, Camera } from "lucide-react";
 
 type Gender = "MALE" | "FEMALE" | "none";
 
@@ -71,10 +72,10 @@ function formatJalaliDate(iso: string | null | undefined) {
 function fieldBox(label: string, value: string) {
   return (
     <div className="space-y-2">
-      <div className="text-right text-sm font-semibold text-gray-800">
+      <div className="text-right text-sm font-semibold text-content">
         {label}
       </div>
-      <div className="rounded-2xl bg-gray-50 px-4 py-4 text-right text-sm text-gray-700 shadow-sm ring-1 ring-gray-100">
+      <div className="rounded-2xl bg-surface px-4 py-4 text-right text-sm text-content-muted border border-line shadow-sm">
         {value || "—"}
       </div>
     </div>
@@ -327,44 +328,30 @@ export default function ProfilePage() {
   const memberSinceDisplay = "—";
 
   return (
-    <div dir="rtl" className="min-h-screen bg-white">
-      <div className="sticky top-1 z-10 bg-white">
+    <div dir="rtl" className="min-h-screen bg-canvas">
+      <div className="sticky top-1 z-10 bg-canvas">
         <RehashBackLink href="/map" className="justify-start px-4" />
-        <div className="flex justify-center items-center text-base font-bold text-gray-900">
+        <div className="flex justify-center items-center text-base font-bold text-content">
           پروفایل کاربر
         </div>
       </div>
 
       <div className="mx-auto max-w-md px-4 pb-10 pt-4">
-        <div className="relative rounded-3xl bg-white p-4 shadow-sm ring-1 ring-gray-100">
+        <div className="relative rounded-3xl bg-surface p-4 shadow-sm border border-line">
           {!isEditing ? (
             <button
               onClick={startEdit}
-              className="absolute left-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-gray-50 text-gray-700 ring-1 ring-gray-100 hover:bg-gray-100"
-              aria-label="edit profile"
+              className="absolute left-4 top-4 flex h-11 w-11 items-center justify-center rounded-full bg-elevated text-navy-700 dark:text-gold-400 border border-line hover:bg-content/5"
+              aria-label="ویرایش پروفایل"
               type="button"
             >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-                <path
-                  d="M12 20h9"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                />
-                <path
-                  d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5Z"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
+              <Pencil className="h-[18px] w-[18px]" />
             </button>
           ) : null}
 
           <div className="flex items-center justify-start gap-3 pl-12">
             <div className="relative h-16 w-16">
-              <div className="h-16 w-16 overflow-hidden rounded-full bg-gray-100 ring-1 ring-gray-200">
+              <div className="h-16 w-16 overflow-hidden rounded-full bg-elevated ring-2 ring-gold-400">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={avatarSrc}
@@ -377,31 +364,19 @@ export default function ProfilePage() {
                 <button
                   type="button"
                   onClick={() => setIsAvatarSheetOpen(true)}
-                  className="absolute -bottom-1 -left-1 flex h-7 w-7 items-center justify-center rounded-full bg-white text-gray-700 shadow-sm ring-1 ring-gray-200"
-                  aria-label="change avatar"
+                  className="absolute -bottom-1 -left-1 flex h-7 w-7 items-center justify-center rounded-full bg-accent text-on-accent shadow-sm"
+                  aria-label="تغییر تصویر پروفایل"
                 >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-                    <path
-                      d="M4 7h3l2-2h6l2 2h3v12H4V7Z"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinejoin="round"
-                    />
-                    <path
-                      d="M12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                    />
-                  </svg>
+                  <Camera className="h-4 w-4" />
                 </button>
               ) : null}
             </div>
 
             <div className="min-w-0 text-right">
-              <div className="text-lg font-bold text-gray-900">
+              <div className="text-lg font-bold text-content">
                 {loading ? "..." : headerTitle || "—"}
               </div>
-              <div className="mt-1 text-xs text-gray-500">
+              <div className="mt-1 text-xs text-content-muted">
                 تاریخ عضویت: {memberSinceDisplay}
               </div>
             </div>
@@ -425,15 +400,15 @@ export default function ProfilePage() {
               )}
               {fieldBox("سن", age == null ? "—" : `${age}`)}
 
-              <div className="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-gray-100">
+              <div className="rounded-3xl bg-surface p-4 shadow-sm border border-line">
                 <div className="mb-3 flex items-center justify-between">
-                  <div className="text-right text-sm font-bold text-gray-900">
+                  <div className="text-right text-sm font-bold text-content">
                     فعالیت‌های مورد علاقه
                   </div>
 
                   <Link
                     href="/profile/activity"
-                    className="inline-flex items-center gap-2 rounded-full bg-gray-50 px-3 py-2 text-xs font-semibold text-gray-700 ring-1 ring-gray-100 hover:bg-gray-100"
+                    className="inline-flex min-h-11 items-center gap-2 rounded-full bg-elevated px-4 py-2 text-xs font-semibold text-navy-700 dark:text-gold-400 border border-line hover:opacity-80"
                   >
                     ویرایش
                   </Link>
@@ -444,14 +419,14 @@ export default function ProfilePage() {
                     {safeFavoriteActivities.map((a) => (
                       <span
                         key={a.id}
-                        className="rounded-full bg-emerald-500 px-4 py-2 text-xs font-semibold text-white shadow-sm"
+                        className="rounded-full bg-accent px-4 py-2 text-xs font-semibold text-on-accent shadow-sm"
                       >
                         {a.name}
                       </span>
                     ))}
                   </div>
                 ) : (
-                  <div className="rounded-2xl bg-gray-50 px-4 py-4 text-sm text-gray-500 ring-1 ring-gray-100">
+                  <div className="rounded-2xl bg-elevated px-4 py-4 text-sm text-content-muted border border-line">
                     هنوز فعالیت مورد علاقه‌ای ثبت نشده است.
                   </div>
                 )}
@@ -460,7 +435,7 @@ export default function ProfilePage() {
           ) : (
             <>
               <div className="space-y-2">
-                <div className="text-right text-sm font-semibold text-gray-800">
+                <div className="text-right text-sm font-semibold text-content">
                   نام
                 </div>
                 <input
@@ -470,12 +445,12 @@ export default function ProfilePage() {
                       p ? { ...p, firstName: e.target.value } : p
                     )
                   }
-                  className="w-full rounded-2xl bg-gray-50 px-4 py-4 text-right text-sm text-gray-800 shadow-sm ring-1 ring-gray-100 outline-none focus:ring-2 focus:ring-emerald-200"
+                  className="w-full rounded-2xl bg-surface px-4 py-4 text-right text-sm text-content border border-line shadow-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/40"
                 />
               </div>
 
               <div className="space-y-2">
-                <div className="text-right text-sm font-semibold text-gray-800">
+                <div className="text-right text-sm font-semibold text-content">
                   نام خانوادگی
                 </div>
                 <input
@@ -485,12 +460,12 @@ export default function ProfilePage() {
                       p ? { ...p, lastName: e.target.value } : p
                     )
                   }
-                  className="w-full rounded-2xl bg-gray-50 px-4 py-4 text-right text-sm text-gray-800 shadow-sm ring-1 ring-gray-100 outline-none focus:ring-2 focus:ring-emerald-200"
+                  className="w-full rounded-2xl bg-surface px-4 py-4 text-right text-sm text-content border border-line shadow-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/40"
                 />
               </div>
 
               <div className="space-y-2">
-                <div className="text-right text-sm font-semibold text-gray-800">
+                <div className="text-right text-sm font-semibold text-content">
                   نام مستعار
                 </div>
                 <input
@@ -500,23 +475,23 @@ export default function ProfilePage() {
                       p ? { ...p, nickname: e.target.value } : p
                     )
                   }
-                  className="w-full rounded-2xl bg-gray-50 px-4 py-4 text-right text-sm text-gray-800 shadow-sm ring-1 ring-gray-100 outline-none focus:ring-2 focus:ring-emerald-200"
+                  className="w-full rounded-2xl bg-surface px-4 py-4 text-right text-sm text-content border border-line shadow-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/40"
                 />
               </div>
 
-              <div className="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-gray-100">
+              <div className="rounded-3xl bg-surface p-4 shadow-sm border border-line">
                 <RehashLabel required={false}>تاریخ تولد (اختیاری)</RehashLabel>
                 <div className="mt-2" dir="ltr">
                   <I18nProvider locale="fa-IR-u-ca-persian">
                     <DatePicker
                       className="w-full"
-                      classNames={{ label: "text-black dark:text-white" }}
+                      classNames={{ label: "text-content" }}
                       name="birthdate"
                       label={undefined}
                       aria-labelledby="birthdate-label"
                       labelPlacement="inside"
                       variant="bordered"
-                      color="success"
+                      color="primary"
                       isRequired={false}
                       granularity="day"
                       onChange={(date: DateValue | null) => {
@@ -529,7 +504,7 @@ export default function ProfilePage() {
                 </div>
               </div>
 
-              <div className="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-gray-100">
+              <div className="rounded-3xl bg-surface p-4 shadow-sm border border-line">
                 <GenderSelector
                   formId="profile-form"
                   defaultValue={(draft?.gender ?? "none") as Gender}
@@ -588,9 +563,10 @@ export default function ProfilePage() {
       <RehashBottomSheet
         isOpen={isAvatarSheetOpen}
         onClose={() => setIsAvatarSheetOpen(false)}
+        contentClassName="bg-elevated"
       >
         <div className="space-y-3" dir="rtl">
-          <div className="text-right text-sm font-bold text-gray-900">
+          <div className="text-right text-sm font-bold text-content">
             انتخاب تصویر پروفایل
           </div>
 

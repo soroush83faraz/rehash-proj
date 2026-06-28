@@ -156,25 +156,15 @@ export default function ActivitiesPage() {
   };
 
   return (
-    <div className="relative flex min-h-screen flex-col" dir="rtl">
+    <div className="relative flex min-h-screen flex-col bg-canvas" dir="rtl">
       <div className="absolute inset-0 z-0 overflow-hidden">
         <div
-          className="absolute -top-32 -right-32 rounded-full"
-          style={{
-            width: "400px",
-            height: "400px",
-            background:
-              "radial-gradient(circle, rgba(65, 223, 229, 0.03) 0%, rgba(65, 223, 229, 0) 70%)",
-          }}
+          className="absolute -top-32 -right-32 rounded-full bg-gold-400/10 blur-3xl"
+          style={{ width: "400px", height: "400px" }}
         />
         <div
-          className="absolute -bottom-40 -left-40 rounded-full"
-          style={{
-            width: "500px",
-            height: "500px",
-            background:
-              "radial-gradient(circle, rgba(64, 207, 17, 0.025) 0%, rgba(64, 207, 17, 0) 70%)",
-          }}
+          className="absolute -bottom-40 -left-40 rounded-full bg-navy-900/5 blur-3xl"
+          style={{ width: "500px", height: "500px" }}
         />
       </div>
 
@@ -183,32 +173,29 @@ export default function ActivitiesPage() {
           <RehashBackLink href="/profile" />
 
           <h1
-            className="m-0 mb-2 text-right"
+            className="m-0 mb-2 text-right text-content"
             style={{ fontSize: "1.75rem", fontWeight: 700 }}
           >
             فعالیت‌های مورد علاقه‌ات را انتخاب کن
           </h1>
-          <p
-            className="m-0 text-right"
-            style={{ fontSize: "0.938rem", opacity: 0.6 }}
-          >
+          <p className="m-0 text-right text-content-muted text-[0.938rem]">
             می‌توانی از هر دسته چند تا انتخاب کنی
           </p>
         </div>
 
         <div className="px-6 pt-4">
           {isLoadingActivities && (
-            <p className="text-sm text-gray-500">در حال دریافت فعالیت‌ها…</p>
+            <p className="text-sm text-content-muted">در حال دریافت فعالیت‌ها…</p>
           )}
 
           {activitiesError && (
-            <p className="text-sm text-red-500">{activitiesError}</p>
+            <p className="text-sm text-danger">{activitiesError}</p>
           )}
 
           {!isLoadingActivities &&
             !activitiesError &&
             categories.length === 0 && (
-              <p className="text-sm text-gray-500">
+              <p className="text-sm text-content-muted">
                 فعلاً فعالیتی برای نمایش وجود ندارد.
               </p>
             )}
@@ -220,13 +207,8 @@ export default function ActivitiesPage() {
             return (
               <div key={cat} className="mb-8">
                 <h2
-                  className="m-0 mb-4 text-right"
-                  style={{
-                    fontFamily: "'Vazirmatn', sans-serif",
-                    fontSize: "1.125rem",
-                    fontWeight: 700,
-                    color: "#071D1D",
-                  }}
+                  className="m-0 mb-4 text-right text-content text-[1.125rem] font-bold"
+                  style={{ fontFamily: "'Vazirmatn', sans-serif" }}
                 >
                   {title}
                 </h2>

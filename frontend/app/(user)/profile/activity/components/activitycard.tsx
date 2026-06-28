@@ -1,6 +1,7 @@
 "use client";
 
 import { Image } from "@heroui/react";
+import { Check } from "lucide-react";
 
 // ✅ Match backend shape (id, name, showcaseImageUrl)
 export type Activity = {
@@ -37,8 +38,8 @@ export function ActivityCard({
       className={`
         group relative overflow-hidden rounded-2xl transition-all duration-200
         active:scale-[0.97]
-        bg-white
-        ${isSelected ? "border-[3px] border-[#17C964]" : "border-[1.5px] border-black/10"}
+        bg-surface
+        ${isSelected ? "border-[3px] border-accent" : "border-[1.5px] border-line"}
       `}
     >
       {/* Image wrapper */}
@@ -60,13 +61,20 @@ export function ActivityCard({
 
         {/* Selected overlay */}
         {isSelected && (
-          <div className="absolute inset-0 bg-black/10 pointer-events-none" />
+          <div className="absolute inset-0 bg-accent/20 pointer-events-none" />
+        )}
+
+        {/* Selected check badge */}
+        {isSelected && (
+          <div className="absolute top-2 left-2 flex h-7 w-7 items-center justify-center rounded-full bg-accent text-on-accent shadow-sm">
+            <Check className="h-4 w-4" strokeWidth={3} />
+          </div>
         )}
       </div>
 
       {/* Name under image */}
       <div className="px-2 pb-2 pt-2 text-right">
-        <span className="block text-sm font-semibold text-[#071D1D] leading-5 line-clamp-2">
+        <span className="block text-sm font-semibold text-content leading-5 line-clamp-2">
           {activity.name}
         </span>
       </div>

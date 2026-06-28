@@ -112,9 +112,9 @@ export default function ChangePasswordPage() {
   // ------------------ UI ------------------
 
   return (
-    <div className="flex justify-center">
-      <div className="w-full max-w-md rounded-2xl" dir="rtl">
-        {/* 🔙 Back */}
+    <div className="flex min-h-screen justify-center bg-canvas px-4 py-6">
+      <div className="w-full max-w-md" dir="rtl">
+        {/* Back */}
         <div className="mb-4 flex justify-start">
           {step === "request" ? (
             <RehashBackLink href="/profile" />
@@ -127,10 +127,10 @@ export default function ChangePasswordPage() {
 
         {/* STEP 1 — Request */}
         {step === "request" && (
-          <>
+          <div className="rounded-2xl border border-line bg-surface p-5 shadow-sm">
             <div className="mb-4 text-center">
               <RehashSubTitle className="mb-2">تغییر رمز عبور</RehashSubTitle>
-              <RehashText className="text-gray-600">
+              <RehashText className="text-content-muted">
                 ایمیل یا شماره موبایل خود را وارد کن تا کد تأیید ارسال شود
               </RehashText>
             </div>
@@ -149,11 +149,12 @@ export default function ChangePasswordPage() {
                 text="ارسال کد تأیید"
                 type="submit"
                 form="change-password-request-form"
+                customColor="green"
                 customSize="medium"
                 isDisabled={!isRequestFilled}
               />
             </div>
-          </>
+          </div>
         )}
 
         {/* STEP 2 — OTP */}
@@ -169,10 +170,10 @@ export default function ChangePasswordPage() {
 
         {/* STEP 3 — New Password */}
         {step === "reset" && (
-          <>
+          <div className="rounded-2xl border border-line bg-surface p-5 shadow-sm">
             <div className="mb-4 text-center">
               <RehashSubTitle className="mb-2">رمز عبور جدید</RehashSubTitle>
-              <RehashText className="text-gray-600">
+              <RehashText className="text-content-muted">
                 رمز عبور جدیدت را وارد کن
               </RehashText>
             </div>
@@ -193,7 +194,7 @@ export default function ChangePasswordPage() {
                 customSize="medium"
               />
             </div>
-          </>
+          </div>
         )}
       </div>
     </div>

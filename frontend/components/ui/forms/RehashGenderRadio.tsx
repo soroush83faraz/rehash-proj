@@ -10,16 +10,17 @@ export const GenderRadio = (props: any) => {
       classNames={{
         base: cn(
           "inline-flex items-center justify-center cursor-pointer select-none",
-          "rounded-full px-5 py-3",
-          "bg-content1 border border-default-200",
-          "hover:bg-default-100 transition-all",
-          "min-w-[120px]",                // ← اینجاست! حداقل عرض برای دکمه خوب
+          "rounded-full px-5 py-3 min-h-11",
+          "bg-surface border border-line text-content",
+          "hover:bg-content/5 transition-all",
+          "min-w-[120px]",                // ← حداقل عرض برای دکمه خوب
           "text-center",
 
           // حالت انتخاب
-          "data-[selected=true]:bg-success-100",
-          "data-[selected=true]:border-success",
-          "data-[selected=true]:text-success-700",
+          "data-[selected=true]:bg-accent",
+          "data-[selected=true]:border-accent",
+          "data-[selected=true]:text-on-accent",
+          "data-[selected=true]:font-semibold",
         ),
 
         // مخفی‌سازی دکمه رادیو

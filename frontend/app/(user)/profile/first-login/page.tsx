@@ -16,6 +16,7 @@ import { apiFetch } from "@/lib/api";
 import { showRehashToast } from "@/components/ui/feedback/rehashToast";
 import { useRouter } from "next/navigation";
 import { uploadProfileAvatar } from "@/lib/avatarUploader";
+import { Camera } from "lucide-react";
 
 type Gender = "MALE" | "FEMALE" | "none";
 
@@ -77,7 +78,7 @@ export default function SignupForm() {
     {
       kind: "input",
       name: "lastName",
-      label: "نام حانوادگی (اختیاری)",
+      label: "نام خانوادگی (اختیاری)",
       placeholder: "در صورت تمایل وارد کنید",
       type: "text",
       isRequired: false,
@@ -256,8 +257,8 @@ export default function SignupForm() {
     "https://placehold.co/128x128/png?text=%20";
 
   return (
-    <main>
-      <div className="w-full max-w-sm rounded-2xl p-6">
+    <main className="flex min-h-screen justify-center bg-canvas px-4 py-6" dir="rtl">
+      <div className="w-full max-w-sm rounded-2xl border border-line bg-surface p-6 shadow-sm">
         <RehashBackLink href="/login" />
         <RehashTitle className="mb-4 text-center text-xl font-semibold">
           تکمیل پروفایل کاربر
@@ -271,7 +272,7 @@ export default function SignupForm() {
         {/* Profile picture selector */}
         <div className="mb-6 flex flex-col items-center">
           <div className="relative">
-            <div className="h-24 w-24 overflow-hidden rounded-full bg-gray-200">
+            <div className="h-24 w-24 overflow-hidden rounded-full bg-elevated ring-2 ring-gold-400">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={avatarSrc}
@@ -288,22 +289,9 @@ export default function SignupForm() {
               customSize="small"
               isDisabled={isUploadingAvatar || loading}
               onPress={() => setShowProfileActions(true)}
-              className="absolute -bottom-1 -left-1 flex h-8 w-8 min-w-0 items-center justify-center rounded-full bg-white shadow-md border border-gray-200 p-0"
-              startContent={
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  className="h-4 w-4"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M4 7h3l2-3h6l2 3h3a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z" />
-                  <circle cx="12" cy="13" r="3" />
-                </svg>
-              }
+              aria-label="انتخاب تصویر پروفایل"
+              className="absolute -bottom-1 -left-1 flex h-9 w-9 min-w-0 items-center justify-center rounded-full bg-accent text-on-accent shadow-md p-0"
+              startContent={<Camera className="h-4 w-4" />}
             />
           </div>
 
@@ -356,12 +344,12 @@ export default function SignupForm() {
         {showProfileActions && (
           <div>
             <div
-              className="fixed inset-0 bg-black/40 z-40"
+              className="fixed inset-0 bg-navy-950/50 z-40"
               onClick={() => setShowProfileActions(false)}
             />
 
-            <div className="fixed inset-x-0 bottom-0 z-50 rounded-t-2xl bg-white p-4 shadow-lg">
-              <div className="mx-auto mb-3 h-1 w-12 rounded-full bg-gray-300" />
+            <div className="fixed inset-x-0 bottom-0 z-50 rounded-t-2xl bg-elevated p-4 shadow-lg" dir="rtl">
+              <div className="mx-auto mb-3 h-1 w-12 rounded-full bg-line" />
               <RehashText className="mb-3 text-center" size="sm" muted>
                 انتخاب تصویر پروفایل
               </RehashText>
