@@ -23,7 +23,7 @@ export default function RehashTitle({
   return (
     <h1
       className={clsx(
-        "text-gray-900 leading-snug tracking-tight",
+        "text-content leading-snug tracking-tight",
         sizeClasses[size],
         className
       )}

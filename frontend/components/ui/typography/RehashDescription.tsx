@@ -10,7 +10,7 @@ type Props = {
 export default function RehashDescription({ children, className }: Props) {
   return (
     <p
-      className={clsx("text-sm text-gray-600 leading-relaxed mb-3", className)}
+      className={clsx("text-sm text-content-muted leading-relaxed mb-3", className)}
     >
       {children}
     </p>

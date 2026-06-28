@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ChevronRight } from "lucide-react";
 
 type Props = {
   href: string;
@@ -16,9 +17,10 @@ export default function RehashBackLink({
   return (
     <Link
       href={href}
-      className={`text-sm text-gray-500 hover:opacity-70 ${className}`}
+      className={`inline-flex items-center gap-1 py-2 pr-1 text-sm text-content-muted hover:text-content transition-colors ${className}`}
     >
-      &lt; {label}
+      <ChevronRight className="w-4 h-4" />
+      {label}
     </Link>
   );
 }

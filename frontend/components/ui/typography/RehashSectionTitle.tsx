@@ -9,7 +9,7 @@ type Props = {
 
 export default function RehashSectionTitle({ children, className }: Props) {
   return (
-    <h2 className={clsx("text-xl font-bold text-gray-900 mb-2", className)}>
+    <h2 className={clsx("text-xl font-bold text-content mb-2", className)}>
       {children}
     </h2>
   );

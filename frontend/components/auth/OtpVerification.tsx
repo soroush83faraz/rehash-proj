@@ -80,7 +80,7 @@ export default function OtpVerification({
         <RehashSubTitle className="mb-2 text-3xl font-extrabold">
           {title}
         </RehashSubTitle>
-        <RehashText className="text-gray-600">{subtitle}</RehashText>
+        <RehashText className="text-content-muted">{subtitle}</RehashText>
       </div>
 
       <RehashForm
@@ -92,16 +92,16 @@ export default function OtpVerification({
       />
 
       {/* resend + timer row */}
-      <div className="mt-2 flex justify-between text-sm text-gray-500 px-1">
+      <div className="mt-2 flex justify-between items-center text-sm text-content-muted px-1">
         <button
           type="button"
           onClick={handleResendClick}
           disabled={secondsLeft > 0 || isResending} // 👈 full disable logic
-          className={
+          className={`py-2 ${
             secondsLeft > 0 || isResending
-              ? "cursor-not-allowed text-gray-400"
-              : "text-green-600 hover:text-green-700"
-          }
+              ? "cursor-not-allowed text-content-muted/60"
+              : "text-navy-700 dark:text-gold-400 hover:opacity-80 font-semibold"
+          }`}
         >
           ارسال مجدد
         </button>

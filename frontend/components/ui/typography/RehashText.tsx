@@ -26,7 +26,7 @@ export default function RehashText({
     <p
       className={clsx(
         sizeClasses[size],
-        muted ? "text-gray-500" : "text-gray-700",
+        muted ? "text-content-muted" : "text-content",
         "leading-relaxed",
         className
       )}

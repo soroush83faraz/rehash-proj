@@ -64,13 +64,13 @@ const AppSidebar: React.FC<AppSidebarProps> = ({
       backdrop="opaque"
       classNames={{
         base:
-          "bg-white w-65 rounded-l-3xl shadow-2xl transition-all duration-600 ease-[cubic-bezier(0.19,1,0.22,1)]",
+          "bg-elevated w-65 rounded-l-3xl shadow-2xl transition-all duration-600 ease-[cubic-bezier(0.19,1,0.22,1)]",
       }}
     >
       <DrawerContent>
         {/* Header */}
         <DrawerHeader className="px-6 pt-6 pb-4 flex items-center justify-between">
-          <h2 className="text-xl font-bold text-[#071D1D]">{title}</h2>
+          <h2 className="text-xl font-bold text-content">{title}</h2>
         </DrawerHeader>
 
         {/* Body: normal items */}
@@ -80,16 +80,15 @@ const AppSidebar: React.FC<AppSidebarProps> = ({
               <button
                 key={item.id ?? item.label}
                 onClick={() => handleItemClick(item)}
-                className="w-full flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-gray-50 transition-colors text-right"
+                className="w-full flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-content/5 transition-colors text-right"
               >
-                <div className="text-xs text-gray-400 min-w-[32px] text-center">
-                  {/* اگر آیکون دادی، همونو نشون می‌دیم؛ وگرنه placeholder */}
-                  {item.icon ?? "ایکون"}
+                <div className="text-content-muted min-w-[32px] flex items-center justify-center">
+                  {item.icon}
                 </div>
                 <div className="flex flex-col items-start gap-0.5">
-                  <span className="text-gray-700 text-sm">{item.label}</span>
+                  <span className="text-content text-sm">{item.label}</span>
                   {item.description && (
-                    <span className="text-[11px] text-gray-400">
+                    <span className="text-[11px] text-content-muted">
                       {item.description}
                     </span>
                   )}
@@ -107,15 +106,15 @@ const AppSidebar: React.FC<AppSidebarProps> = ({
                 <button
                   key={item.id ?? item.label}
                   onClick={() => handleItemClick(item)}
-                  className="w-full flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-red-50 transition-colors text-right text-red-500"
+                  className="w-full flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-danger/10 transition-colors text-right text-danger"
                 >
-                  <span className="text-xs text-red-400 min-w-[32px] text-center">
-                    {item.icon ?? "ایکون"}
+                  <span className="text-danger min-w-[32px] flex items-center justify-center">
+                    {item.icon}
                   </span>
                   <div className="flex flex-col items-start gap-0.5">
                     <span className="text-sm">{item.label}</span>
                     {item.description && (
-                      <span className="text-[11px] text-red-400/90">
+                      <span className="text-[11px] text-danger/70">
                         {item.description}
                       </span>
                     )}

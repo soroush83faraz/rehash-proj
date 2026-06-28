@@ -21,13 +21,13 @@ export default function RehashLabel({
     <label
       id={id}
       className={clsx(
-        "block text-sm font-medium text-gray-700 mb-1",
+        "block text-sm font-medium text-content mb-1",
         center && "text-center",
         className
       )}
     >
       {children}
-      {required && <span className="text-red-500 mr-1">*</span>}
+      {required && <span className="text-danger mr-1">*</span>}
     </label>
   );
 }
