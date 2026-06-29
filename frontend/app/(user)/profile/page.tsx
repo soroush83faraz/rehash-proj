@@ -1,4 +1,4 @@
-// app/profile/page.tsx (ENTIRE UPDATED FILE)
+// app/(user)/profile/page.tsx — redesigned (stats-forward hero)
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -7,7 +7,7 @@ import Link from "next/link";
 import GenderSelector from "./components/genderselector";
 import RehashButton from "@/components/ui/buttons/RehashButton";
 import RehashLabel from "@/components/ui/typography/RehashLabel";
-import RehashBackLink from "@/components/ui/navigation/RehashBackLink";
+import Skeleton from "@/components/ui/feedback/Skeleton";
 
 import { DatePicker } from "@heroui/react";
 import { I18nProvider } from "@react-aria/i18n";
@@ -17,12 +17,10 @@ import { apiFetch } from "@/lib/api";
 import RehashBottomSheet from "@/components/ui/drawer/RehashBottomSheet";
 import { showRehashToast } from "@/components/ui/feedback/rehashToast";
 import { uploadProfileAvatar } from "@/lib/avatarUploader";
-import { Pencil, Camera } from "lucide-react";
+import { Pencil, Camera, Tag } from "lucide-react";
 
 type Gender = "MALE" | "FEMALE" | "none";
-
 type FavoriteActivity = { id: string; name: string; showcaseImageUrl?: string };
-
 type FavoriteActivitiesShape =
   | FavoriteActivity[]
   | Partial<Record<string, FavoriteActivity[]>>
@@ -38,13 +36,10 @@ type ProfileResponse = {
   favoriteActivities?: FavoriteActivitiesShape;
 };
 
-const DEBUG = true;
-
 function calcAge(iso?: string | null) {
   if (!iso) return null;
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return null;
-
   const today = new Date();
   let age = today.getFullYear() - d.getFullYear();
   const m = today.getMonth() - d.getMonth();
@@ -69,51 +64,41 @@ function formatJalaliDate(iso: string | null | undefined) {
   }).format(d);
 }
 
-function fieldBox(label: string, value: string) {
-  return (
-    <div className="space-y-2">
-      <div className="text-right text-sm font-semibold text-content">
-        {label}
-      </div>
-      <div className="rounded-2xl bg-surface px-4 py-4 text-right text-sm text-content-muted border border-line shadow-sm">
-        {value || "—"}
-      </div>
-    </div>
-  );
-}
-
-async function previewResponse(res: Response) {
-  const ct = res.headers.get("content-type") || "";
-  try {
-    if (ct.includes("application/json")) {
-      const j = await res.clone().json();
-      return { kind: "json" as const, value: j };
-    }
-    const t = await res.clone().text();
-    return { kind: "text" as const, value: t.slice(0, 800) };
-  } catch {
-    return { kind: "none" as const, value: null };
-  }
-}
-
 function normalizeFavoriteActivities(
   raw: FavoriteActivitiesShape
 ): FavoriteActivity[] {
-  // backend might send:
-  // - array: [{id,name}, ...]
-  // - object: { SPORTS: [{...}, ...], FUN: [...] }
   if (Array.isArray(raw)) return raw as FavoriteActivity[];
-
   if (raw && typeof raw === "object") {
-    const obj = raw as Record<string, unknown>;
     const out: FavoriteActivity[] = [];
-    for (const v of Object.values(obj)) {
+    for (const v of Object.values(raw as Record<string, unknown>)) {
       if (Array.isArray(v)) out.push(...(v as FavoriteActivity[]));
     }
     return out;
   }
-
   return [];
+}
+
+const fa = (n: number) => n.toLocaleString("fa-IR");
+
+/** A single hero statistic. */
+function Stat({ value, label }: { value: string; label: string }) {
+  return (
+    <div className="flex flex-1 flex-col items-center">
+      <span className="font-display text-2xl font-extrabold text-accent">
+        {value}
+      </span>
+      <span className="mt-0.5 text-caption text-white/70">{label}</span>
+    </div>
+  );
+}
+
+function InfoRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-center justify-between gap-3 py-3">
+      <span className="text-label text-content-muted">{label}</span>
+      <span className="text-subhead font-medium text-content">{value || "—"}</span>
+    </div>
+  );
 }
 
 export default function ProfilePage() {
@@ -122,19 +107,20 @@ export default function ProfilePage() {
 
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState<ProfileResponse | null>(null);
-
   const [draftBirthdateRaw, setDraftBirthdateRaw] = useState<string>("");
   const [saving, setSaving] = useState(false);
 
   const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string | null>(null);
-
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
   const [isAvatarSheetOpen, setIsAvatarSheetOpen] = useState(false);
 
+  // derived counts for the stats hero (best-effort, graceful on failure)
+  const [hostedCount, setHostedCount] = useState<number | null>(null);
+  const [joinedCount, setJoinedCount] = useState<number | null>(null);
+
   const safeFavoriteActivities: FavoriteActivity[] = useMemo(() => {
-    const list = normalizeFavoriteActivities(profile?.favoriteActivities);
-    return list.filter(
+    return normalizeFavoriteActivities(profile?.favoriteActivities).filter(
       (x) =>
         x &&
         typeof x === "object" &&
@@ -146,25 +132,9 @@ export default function ProfilePage() {
   const age = useMemo(() => calcAge(profile?.birthdate), [profile?.birthdate]);
 
   const fetchProfile = async () => {
-    if (DEBUG) console.log("[ProfilePage] GET /profile start");
     const res = await apiFetch("/profile", { method: "GET" });
-    if (DEBUG)
-      console.log("[ProfilePage] GET /profile resp", res.status, res.ok);
-
-    const preview = await previewResponse(res);
-    if (DEBUG) console.log("[ProfilePage] GET /profile preview", preview);
-
-    if (!res.ok) {
-      throw new Error(
-        typeof preview.value === "string"
-          ? preview.value
-          : "GET /profile failed"
-      );
-    }
-
-    const data = (await res.json()) as ProfileResponse;
-    if (DEBUG) console.log("[ProfilePage] GET /profile parsed", data);
-    setProfile(data);
+    if (!res.ok) throw new Error("GET /profile failed");
+    setProfile((await res.json()) as ProfileResponse);
   };
 
   useEffect(() => {
@@ -172,28 +142,55 @@ export default function ProfilePage() {
       try {
         setLoading(true);
         await fetchProfile();
-      } catch (e) {
-        if (DEBUG) console.error("[ProfilePage] GET /profile error", e);
-        showRehashToast({
-          type: "error",
-          message: "خطا در دریافت اطلاعات پروفایل",
-        });
+      } catch {
+        showRehashToast({ type: "error", message: "خطا در دریافت اطلاعات پروفایل" });
       } finally {
         setLoading(false);
       }
     })();
   }, []);
 
+  // Best-effort hosted/joined counts (mirrors My-Activities: no location needed).
+  useEffect(() => {
+    let alive = true;
+    const count = async (filter: Record<string, unknown>) => {
+      const res = await apiFetch("/events/search", {
+        method: "POST",
+        body: JSON.stringify({
+          filter,
+          pagination: { cursor: 0, limit: 100 },
+          fields: ["id"],
+        }),
+      });
+      if (!res.ok) throw new Error("search failed");
+      const data = await res.json();
+      return Array.isArray(data) ? data.length : 0;
+    };
+    (async () => {
+      try {
+        const [h, j] = await Promise.all([
+          count({ is_host: true }),
+          count({ is_member: true }),
+        ]);
+        if (alive) {
+          setHostedCount(h);
+          setJoinedCount(j);
+        }
+      } catch {
+        /* leave as null → shows — */
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   const startEdit = () => {
     if (!profile) return;
-    if (DEBUG) console.log("[ProfilePage] startEdit()", profile);
-
     setDraft(structuredClone(profile));
     setDraftBirthdateRaw(toYMD(profile.birthdate));
-
     if (avatarPreviewUrl) URL.revokeObjectURL(avatarPreviewUrl);
     setAvatarPreviewUrl(null);
-
     setIsEditing(true);
   };
 
@@ -201,28 +198,19 @@ export default function ProfilePage() {
     setIsEditing(false);
     setDraft(null);
     setDraftBirthdateRaw("");
-
     if (avatarPreviewUrl) URL.revokeObjectURL(avatarPreviewUrl);
     setAvatarPreviewUrl(null);
-
     setIsAvatarSheetOpen(false);
   };
 
   const onPickAvatarFile = async (file?: File | null) => {
     if (!file) return;
-
     if (avatarPreviewUrl) URL.revokeObjectURL(avatarPreviewUrl);
-    const localUrl = URL.createObjectURL(file);
-    setAvatarPreviewUrl(localUrl);
-
+    setAvatarPreviewUrl(URL.createObjectURL(file));
     try {
-      await uploadProfileAvatar(file, {
-        afterUpload: fetchProfile, // ✅ always refetch profile (source of truth)
-      });
-
+      await uploadProfileAvatar(file, { afterUpload: fetchProfile });
       showRehashToast({ type: "success", message: "تصویر پروفایل ذخیره شد." });
     } catch (e: any) {
-      if (DEBUG) console.error("[ProfilePage] avatar upload error", e);
       showRehashToast({
         type: "error",
         message: e?.message || "آپلود تصویر انجام نشد. دوباره تلاش کنید.",
@@ -233,71 +221,28 @@ export default function ProfilePage() {
   const save = async () => {
     if (!draft) return;
     setSaving(true);
-
     try {
       const gender = draft.gender === "none" ? undefined : draft.gender;
       const birthdate = toYMD(draftBirthdateRaw || draft.birthdate);
-
       const body: Record<string, unknown> = {
         firstName: draft.firstName,
         lastName: draft.lastName,
         nickname: (draft.nickname ?? "").trim(),
       };
-
       if (gender) body.gender = gender;
       if (birthdate) body.birthdate = birthdate;
-
-      if (DEBUG) console.log("[ProfilePage] PATCH /profile body", body);
 
       const res = await apiFetch("/profile", {
         method: "PATCH",
         body: JSON.stringify(body),
       });
-
-      const ct = res.headers.get("content-type") || "";
-      const errorPayload = !res.ok
-        ? ct.includes("application/json")
-          ? await res
-              .clone()
-              .json()
-              .catch(() => null)
-          : await res
-              .clone()
-              .text()
-              .catch(() => "")
-        : null;
-
-      if (DEBUG)
-        console.log("[ProfilePage] PATCH /profile resp", {
-          ok: res.ok,
-          status: res.status,
-          errorPayload,
-        });
-
-      if (!res.ok) {
-        throw new Error(
-          typeof errorPayload === "string"
-            ? errorPayload
-            : JSON.stringify(
-                errorPayload ?? { message: "PATCH /profile failed" }
-              )
-        );
-      }
-
-      const updated = (await res.json()) as ProfileResponse;
-      if (DEBUG) console.log("[ProfilePage] PATCH /profile parsed", updated);
-
-      setProfile(updated);
+      if (!res.ok) throw new Error("PATCH /profile failed");
+      setProfile((await res.json()) as ProfileResponse);
       setIsEditing(false);
       setDraft(null);
       setDraftBirthdateRaw("");
-
-      showRehashToast({
-        type: "success",
-        message: "تغییرات با موفقیت ذخیره شد.",
-      });
-    } catch (e) {
-      if (DEBUG) console.error("[ProfilePage] SAVE ERROR", e);
+      showRehashToast({ type: "success", message: "تغییرات با موفقیت ذخیره شد." });
+    } catch {
       showRehashToast({
         type: "error",
         message: "ذخیره‌سازی انجام نشد. دوباره تلاش کنید.",
@@ -310,176 +255,165 @@ export default function ProfilePage() {
   const avatarSrc =
     avatarPreviewUrl ||
     profile?.avatarUrl ||
-    "https://placehold.co/128x128/png?text=%20";
-
+    "https://placehold.co/160x160/png?text=%20";
   const fullName = profile
     ? `${profile.firstName ?? ""} ${profile.lastName ?? ""}`.trim()
     : "";
-
   const headerTitle =
     (profile?.nickname ?? "").trim().length > 0
       ? (profile?.nickname as string)
-      : fullName;
-
-  const birthdateDisplay = profile?.birthdate
-    ? formatJalaliDate(profile.birthdate)
-    : "ثبت نشده";
-
-  const memberSinceDisplay = "—";
+      : fullName || "کاربر";
+  const genderLabel =
+    profile?.gender === "MALE"
+      ? "مرد"
+      : profile?.gender === "FEMALE"
+        ? "زن"
+        : "ترجیح می‌دهم نگویم";
 
   return (
-    <div dir="rtl" className="min-h-screen bg-canvas">
-      <div className="sticky top-1 z-10 bg-canvas">
-        <RehashBackLink href="/map" className="justify-start px-4" />
-        <div className="flex justify-center items-center text-base font-bold text-content">
-          پروفایل کاربر
-        </div>
-      </div>
-
-      <div className="mx-auto max-w-md px-4 pb-10 pt-4">
-        <div className="relative rounded-3xl bg-surface p-4 shadow-sm border border-line">
-          {!isEditing ? (
+    <div dir="rtl" className="min-h-dvh bg-canvas pb-28 md:pb-10 md:pr-60">
+      {/* ---------------- Stats-forward hero ---------------- */}
+      <header
+        className="relative px-5 pb-6 pt-4"
+        style={{ background: "var(--grad-twilight)" }}
+      >
+        {/* top row: edit (settings now lives in the nav bar) */}
+        <div className="flex h-10 items-center justify-end">
+          {!isEditing && profile && (
             <button
-              onClick={startEdit}
-              className="absolute left-4 top-4 flex h-11 w-11 items-center justify-center rounded-full bg-elevated text-navy-700 dark:text-gold-400 border border-line hover:bg-content/5"
-              aria-label="ویرایش پروفایل"
               type="button"
+              onClick={startEdit}
+              aria-label="ویرایش پروفایل"
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur transition-colors hover:bg-white/20"
             >
               <Pencil className="h-[18px] w-[18px]" />
             </button>
-          ) : null}
-
-          <div className="flex items-center justify-start gap-3 pl-12">
-            <div className="relative h-16 w-16">
-              <div className="h-16 w-16 overflow-hidden rounded-full bg-elevated ring-2 ring-gold-400">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={avatarSrc}
-                  alt="avatar"
-                  className="h-full w-full object-cover"
-                />
-              </div>
-
-              {isEditing ? (
-                <button
-                  type="button"
-                  onClick={() => setIsAvatarSheetOpen(true)}
-                  className="absolute -bottom-1 -left-1 flex h-7 w-7 items-center justify-center rounded-full bg-accent text-on-accent shadow-sm"
-                  aria-label="تغییر تصویر پروفایل"
-                >
-                  <Camera className="h-4 w-4" />
-                </button>
-              ) : null}
-            </div>
-
-            <div className="min-w-0 text-right">
-              <div className="text-lg font-bold text-content">
-                {loading ? "..." : headerTitle || "—"}
-              </div>
-              <div className="mt-1 text-xs text-content-muted">
-                تاریخ عضویت: {memberSinceDisplay}
-              </div>
-            </div>
-          </div>
+          )}
         </div>
 
-        <div className="mt-6 space-y-4">
-          {!isEditing ? (
-            <>
-              {fieldBox("نام", profile?.firstName ?? "—")}
-              {fieldBox("نام خانوادگی", profile?.lastName ?? "—")}
-              {fieldBox("نام مستعار", profile?.nickname ?? "—")}
-              {fieldBox("تاریخ تولد", birthdateDisplay)}
-              {fieldBox(
-                "جنسیت",
-                profile?.gender === "MALE"
-                  ? "مرد"
-                  : profile?.gender === "FEMALE"
-                  ? "زن"
-                  : "ترجیح می‌دهم نگویم"
+        {/* avatar + name */}
+        <div className="mt-1 flex flex-col items-center text-center">
+          <div className="relative h-20 w-20">
+            <div className="h-20 w-20 overflow-hidden rounded-full bg-elevated ring-4 ring-accent/70">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={avatarSrc} alt="avatar" className="h-full w-full object-cover" />
+            </div>
+            {isEditing && (
+              <button
+                type="button"
+                onClick={() => setIsAvatarSheetOpen(true)}
+                className="absolute -bottom-1 -left-1 flex h-8 w-8 items-center justify-center rounded-full bg-accent text-on-accent shadow-elev-2"
+                aria-label="تغییر تصویر پروفایل"
+              >
+                <Camera className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+
+          <h1 className="mt-3 font-display text-title font-extrabold text-white">
+            {loading ? "…" : headerTitle}
+          </h1>
+          {!loading && fullName && profile?.nickname && (
+            <p className="mt-0.5 text-caption text-white/60">{fullName}</p>
+          )}
+        </div>
+
+        {/* stats */}
+        <div className="mt-5 flex items-stretch rounded-[var(--radius-lg)] bg-white/10 px-2 py-3 backdrop-blur">
+          <Stat
+            value={hostedCount == null ? "—" : fa(hostedCount)}
+            label="میزبانی"
+          />
+          <span className="w-px self-stretch bg-white/15" />
+          <Stat
+            value={joinedCount == null ? "—" : fa(joinedCount)}
+            label="شرکت"
+          />
+          <span className="w-px self-stretch bg-white/15" />
+          <Stat value={fa(safeFavoriteActivities.length)} label="علاقه‌مندی" />
+        </div>
+      </header>
+
+      {/* ---------------- Body ---------------- */}
+      <div className="mx-auto mt-4 max-w-md space-y-4 px-4">
+        {loading ? (
+          <div className="space-y-3">
+            <Skeleton className="h-40 w-full" rounded="xl" />
+            <Skeleton className="h-28 w-full" rounded="xl" />
+          </div>
+        ) : !isEditing ? (
+          <>
+            {/* identity card */}
+            <div className="rounded-[var(--radius-xl)] bg-surface p-4 shadow-elev-1">
+              <h2 className="mb-1 font-display text-heading text-content">
+                مشخصات
+              </h2>
+              <div className="divide-y divide-line">
+                <InfoRow label="نام" value={profile?.firstName ?? ""} />
+                <InfoRow label="نام خانوادگی" value={profile?.lastName ?? ""} />
+                <InfoRow label="نام مستعار" value={profile?.nickname ?? ""} />
+                <InfoRow
+                  label="تاریخ تولد"
+                  value={profile?.birthdate ? formatJalaliDate(profile.birthdate) : "ثبت نشده"}
+                />
+                <InfoRow label="جنسیت" value={genderLabel} />
+                <InfoRow label="سن" value={age == null ? "—" : fa(age)} />
+              </div>
+            </div>
+
+            {/* favorite activities */}
+            <div className="rounded-[var(--radius-xl)] bg-surface p-4 shadow-elev-1">
+              <div className="mb-3 flex items-center justify-between">
+                <h2 className="font-display text-heading text-content">
+                  فعالیت‌های مورد علاقه
+                </h2>
+                <Link
+                  href="/profile/activity"
+                  className="rounded-full bg-haze px-4 py-1.5 text-label font-semibold text-content transition-colors hover:bg-content/5"
+                >
+                  ویرایش
+                </Link>
+              </div>
+              {safeFavoriteActivities.length ? (
+                <div className="flex flex-wrap gap-2">
+                  {safeFavoriteActivities.map((a) => (
+                    <span
+                      key={a.id}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-accent/15 px-3.5 py-1.5 text-label font-medium text-content ring-1 ring-accent/30"
+                    >
+                      <Tag className="h-3.5 w-3.5 text-accent" />
+                      {a.name}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <div className="rounded-[var(--radius-md)] bg-haze px-4 py-4 text-body text-content-muted">
+                  هنوز فعالیت مورد علاقه‌ای ثبت نشده است.
+                </div>
               )}
-              {fieldBox("سن", age == null ? "—" : `${age}`)}
+            </div>
+          </>
+        ) : (
+          /* ---------------- Edit mode ---------------- */
+          <div className="space-y-4">
+            <div className="rounded-[var(--radius-xl)] bg-surface p-4 shadow-elev-1 space-y-4">
+              <EditField
+                label="نام"
+                value={draft?.firstName ?? ""}
+                onChange={(v) => setDraft((p) => (p ? { ...p, firstName: v } : p))}
+              />
+              <EditField
+                label="نام خانوادگی"
+                value={draft?.lastName ?? ""}
+                onChange={(v) => setDraft((p) => (p ? { ...p, lastName: v } : p))}
+              />
+              <EditField
+                label="نام مستعار"
+                value={draft?.nickname ?? ""}
+                onChange={(v) => setDraft((p) => (p ? { ...p, nickname: v } : p))}
+              />
 
-              <div className="rounded-3xl bg-surface p-4 shadow-sm border border-line">
-                <div className="mb-3 flex items-center justify-between">
-                  <div className="text-right text-sm font-bold text-content">
-                    فعالیت‌های مورد علاقه
-                  </div>
-
-                  <Link
-                    href="/profile/activity"
-                    className="inline-flex min-h-11 items-center gap-2 rounded-full bg-elevated px-4 py-2 text-xs font-semibold text-navy-700 dark:text-gold-400 border border-line hover:opacity-80"
-                  >
-                    ویرایش
-                  </Link>
-                </div>
-
-                {safeFavoriteActivities.length ? (
-                  <div className="flex flex-wrap gap-2">
-                    {safeFavoriteActivities.map((a) => (
-                      <span
-                        key={a.id}
-                        className="rounded-full bg-accent px-4 py-2 text-xs font-semibold text-on-accent shadow-sm"
-                      >
-                        {a.name}
-                      </span>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="rounded-2xl bg-elevated px-4 py-4 text-sm text-content-muted border border-line">
-                    هنوز فعالیت مورد علاقه‌ای ثبت نشده است.
-                  </div>
-                )}
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="space-y-2">
-                <div className="text-right text-sm font-semibold text-content">
-                  نام
-                </div>
-                <input
-                  value={draft?.firstName ?? ""}
-                  onChange={(e) =>
-                    setDraft((p) =>
-                      p ? { ...p, firstName: e.target.value } : p
-                    )
-                  }
-                  className="w-full rounded-2xl bg-surface px-4 py-4 text-right text-sm text-content border border-line shadow-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/40"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <div className="text-right text-sm font-semibold text-content">
-                  نام خانوادگی
-                </div>
-                <input
-                  value={draft?.lastName ?? ""}
-                  onChange={(e) =>
-                    setDraft((p) =>
-                      p ? { ...p, lastName: e.target.value } : p
-                    )
-                  }
-                  className="w-full rounded-2xl bg-surface px-4 py-4 text-right text-sm text-content border border-line shadow-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/40"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <div className="text-right text-sm font-semibold text-content">
-                  نام مستعار
-                </div>
-                <input
-                  value={draft?.nickname ?? ""}
-                  onChange={(e) =>
-                    setDraft((p) =>
-                      p ? { ...p, nickname: e.target.value } : p
-                    )
-                  }
-                  className="w-full rounded-2xl bg-surface px-4 py-4 text-right text-sm text-content border border-line shadow-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/40"
-                />
-              </div>
-
-              <div className="rounded-3xl bg-surface p-4 shadow-sm border border-line">
+              <div>
                 <RehashLabel required={false}>تاریخ تولد (اختیاری)</RehashLabel>
                 <div className="mt-2" dir="ltr">
                   <I18nProvider locale="fa-IR-u-ca-persian">
@@ -487,24 +421,26 @@ export default function ProfilePage() {
                       className="w-full"
                       classNames={{ label: "text-content" }}
                       name="birthdate"
-                      label={undefined}
-                      aria-labelledby="birthdate-label"
+                      aria-label="تاریخ تولد"
                       labelPlacement="inside"
                       variant="bordered"
                       color="primary"
-                      isRequired={false}
                       granularity="day"
-                      onChange={(date: DateValue | null) => {
-                        const strValue = date ? date.toString() : "";
-                        setDraftBirthdateRaw(strValue);
-                      }}
+                      onChange={(date: DateValue | null) =>
+                        setDraftBirthdateRaw(date ? date.toString() : "")
+                      }
                       validationBehavior="native"
                     />
                   </I18nProvider>
+                  {profile?.birthdate && (
+                    <p className="mt-1 text-micro text-content-muted">
+                      فعلی: {formatJalaliDate(profile.birthdate)}
+                    </p>
+                  )}
                 </div>
               </div>
 
-              <div className="rounded-3xl bg-surface p-4 shadow-sm border border-line">
+              <div>
                 <GenderSelector
                   formId="profile-form"
                   defaultValue={(draft?.gender ?? "none") as Gender}
@@ -513,36 +449,36 @@ export default function ProfilePage() {
                   }
                 />
               </div>
+            </div>
 
-              <div className="mt-6 flex gap-3">
-                <div className="flex-1">
-                  <RehashButton
-                    text={saving ? "در حال ذخیره..." : "ذخیره تغییرات"}
-                    type="button"
-                    isFullWidth
-                    customColor="green"
-                    isDisabled={saving}
-                    onClick={save}
-                  />
-                </div>
-                <div className="flex-1">
-                  <RehashButton
-                    text="انصراف"
-                    type="button"
-                    isFullWidth
-                    customColor="white"
-                    isBordered
-                    isDisabled={saving}
-                    onClick={cancelEdit}
-                  />
-                </div>
+            <div className="flex gap-3">
+              <div className="flex-1">
+                <RehashButton
+                  text={saving ? "در حال ذخیره..." : "ذخیره تغییرات"}
+                  type="button"
+                  isFullWidth
+                  customColor="green"
+                  isDisabled={saving}
+                  onClick={save}
+                />
               </div>
-            </>
-          )}
-        </div>
+              <div className="flex-1">
+                <RehashButton
+                  text="انصراف"
+                  type="button"
+                  isFullWidth
+                  customColor="white"
+                  isBordered
+                  isDisabled={saving}
+                  onClick={cancelEdit}
+                />
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* Camera */}
+      {/* hidden file inputs */}
       <input
         ref={cameraInputRef}
         type="file"
@@ -551,7 +487,6 @@ export default function ProfilePage() {
         className="hidden"
         onChange={(e) => onPickAvatarFile(e.target.files?.[0])}
       />
-      {/* Gallery */}
       <input
         ref={galleryInputRef}
         type="file"
@@ -560,16 +495,16 @@ export default function ProfilePage() {
         onChange={(e) => onPickAvatarFile(e.target.files?.[0])}
       />
 
+      {/* avatar source sheet */}
       <RehashBottomSheet
         isOpen={isAvatarSheetOpen}
         onClose={() => setIsAvatarSheetOpen(false)}
         contentClassName="bg-elevated"
       >
         <div className="space-y-3" dir="rtl">
-          <div className="text-right text-sm font-bold text-content">
+          <div className="text-subhead font-bold text-content">
             انتخاب تصویر پروفایل
           </div>
-
           <div className="grid grid-cols-2 gap-3">
             <RehashButton
               text="دوربین"
@@ -595,6 +530,28 @@ export default function ProfilePage() {
           </div>
         </div>
       </RehashBottomSheet>
+
+    </div>
+  );
+}
+
+function EditField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <div className="text-label font-semibold text-content">{label}</div>
+      <input
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="w-full rounded-[var(--radius-md)] bg-haze px-4 py-3 text-right text-body text-content outline-none ring-1 ring-line transition focus:ring-2 focus:ring-[var(--ring)]"
+      />
     </div>
   );
 }

@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "leaflet/dist/leaflet.css";
 import "maplibre-gl/dist/maplibre-gl.css";
 import Providers from "./providers";
+import AppChrome from "@/components/ui/navigation/AppChrome";
 
 export const metadata: Metadata = {
   title: "Rehash",
@@ -16,7 +18,10 @@ export default function RootLayout({
   return (
     <html lang="fa" dir="rtl" suppressHydrationWarning>
       <body className="font-sans antialiased min-h-dvh bg-background text-foreground">
-        <Providers>{children}</Providers>
+        <Providers>
+          {children}
+          <AppChrome />
+        </Providers>
       </body>
     </html>
   );

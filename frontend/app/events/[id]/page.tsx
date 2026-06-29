@@ -96,7 +96,10 @@ export default function EventDetailsPage() {
   }
 
   return (
-    <div className="relative h-screen w-screen bg-canvas">
+    <div
+      className="relative w-full bg-canvas md:pr-60"
+      style={{ height: "calc(100dvh - var(--nav-h))" }}
+    >
       <div className="h-full">
         <EventDetailsCard {...details} />
       </div>

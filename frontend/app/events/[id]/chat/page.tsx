@@ -877,7 +877,12 @@ export default function EventChatPage() {
   const hasMore = Boolean(nextCursor);
 
   return (
-    <div className="fixed inset-0 bg-canvas" dir="rtl" lang="fa">
+    <div
+      className="fixed inset-x-0 top-0 bg-canvas md:pr-60"
+      style={{ bottom: "var(--nav-h)" }}
+      dir="rtl"
+      lang="fa"
+    >
       <div className="mx-auto flex h-full w-full max-w-3xl flex-col">
         {/* Fixed header */}
         <header className="shrink-0 border-b border-line bg-elevated/80 backdrop-blur px-4 py-3">

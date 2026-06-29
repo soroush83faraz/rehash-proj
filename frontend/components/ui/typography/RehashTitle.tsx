@@ -23,7 +23,8 @@ export default function RehashTitle({
   return (
     <h1
       className={clsx(
-        "text-content leading-snug tracking-tight",
+        // Gandom display face (--font-display) carries the brand personality on headings
+        "font-display text-content leading-snug tracking-tight",
         sizeClasses[size],
         className
       )}

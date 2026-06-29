@@ -9,11 +9,12 @@ type RehashToastOptions = {
   type?: RehashToastType;
 };
 
+// Brand palette, no green: success = gold (primary), info = navy (secondary).
 const colorMap: Record<RehashToastType, ToastProps["color"]> = {
-  success: "success",
+  success: "primary",
   error: "danger",
   warning: "warning",
-  info: "primary",
+  info: "secondary",
 };
 
 export function showRehashToast({

@@ -10,7 +10,10 @@ type Props = {
 
 export default function SubmitBar({ isLoading, onSubmit, text }: Props) {
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-20 flex justify-center">
+    <div
+      className="fixed left-0 right-0 z-20 flex justify-center md:pr-60"
+      style={{ bottom: "var(--nav-h)" }}
+    >
       <div className="w-full max-w-md border-t border-line bg-surface px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
         <RehashButton
           text={isLoading ? "در حال ایجاد..." : text}

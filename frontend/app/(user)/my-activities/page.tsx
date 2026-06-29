@@ -1,4 +1,4 @@
-// app/SideBar/MyActivities/page.tsx
+// app/(user)/my-activities/page.tsx
 "use client";
 
 import React, {
@@ -489,10 +489,10 @@ export default function MyActivitiesPage() {
   };
 
   return (
-    <main className="rtl text-right w-full h-full flex flex-col bg-canvas">
+    <main className="rtl text-right w-full min-h-dvh flex flex-col bg-canvas md:pr-60">
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-line">
-        <RehashBackLink href="/map" />
+        <RehashBackLink href="/" />
 
         <div>
           <h1 className="text-base font-semibold text-content">فعالیت‌های من</h1>
@@ -516,7 +516,7 @@ export default function MyActivitiesPage() {
       <Spacer y={2} />
 
       {/* List */}
-      <div className="flex-1 px-4 pb-6">
+      <div className="flex-1 px-4 pb-28 md:pb-8">
         <MyActivitiesDynamic
           selectedActivities={selectedActivities}
           selectedType={selectedType}
