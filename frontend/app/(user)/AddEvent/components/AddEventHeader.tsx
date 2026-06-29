@@ -1,19 +1,21 @@
 "use client";
 
 import RehashBackLink from "@/components/ui/navigation/RehashBackLink";
+import RehashTitle from "@/components/ui/typography/RehashTitle";
+import RehashText from "@/components/ui/typography/RehashText";
 
 export default function AddActivityHeader() {
   return (
     <header className="px-5 pt-6 mb-4">
       <RehashBackLink href="/map" />
 
-      <h1 className="mt-4 mb-2 text-[1.8rem] font-bold leading-[1.4] text-right">
+      <RehashTitle size="lg" className="mt-4 mb-2">
         افزودن فعالیت جدید
-      </h1>
+      </RehashTitle>
 
-      <p className="m-0 text-right text-[0.9rem] text-black/65">
+      <RehashText size="sm" muted>
         جزئیات فعالیت را وارد کن تا دیگران بهتر پیدایش کنند.
-      </p>
+      </RehashText>
     </header>
   );
 }

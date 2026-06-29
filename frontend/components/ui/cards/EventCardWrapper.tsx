@@ -2,8 +2,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Spinner } from "@heroui/react";
+import { AlertCircle } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import EventBottomSheet from "@/components/ui/cards/EventBottomSheet";
+import RehashBottomSheet from "@/components/ui/drawer/RehashBottomSheet";
+import RehashText from "@/components/ui/typography/RehashText";
 import type { EventDetailsApi } from "@/lib/api/events";
 import {
   mapEventApiToBottomSheetData,
@@ -60,10 +64,34 @@ export default function EventWrapper({ eventId, onClose }: EventWrapperProps) {
 
   if (error) {
     console.error(error);
-    return null;
+    return (
+      <RehashBottomSheet isOpen onClose={onClose}>
+        <div
+          dir="rtl"
+          className="flex flex-col items-center justify-center gap-3 py-8 text-center"
+        >
+          <AlertCircle className="h-8 w-8 text-danger" />
+          <RehashText className="text-sm text-content-muted">{error}</RehashText>
+        </div>
+      </RehashBottomSheet>
+    );
   }
 
-  if (loading || !sheetData) return null;
+  if (loading || !sheetData) {
+    return (
+      <RehashBottomSheet isOpen onClose={onClose}>
+        <div
+          dir="rtl"
+          className="flex flex-col items-center justify-center gap-3 py-10"
+        >
+          <Spinner className="text-gold-500" size="lg" />
+          <RehashText className="text-sm text-content-muted">
+            در حال بارگذاری...
+          </RehashText>
+        </div>
+      </RehashBottomSheet>
+    );
+  }
 
   return (
     <EventBottomSheet

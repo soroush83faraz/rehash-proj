@@ -2,6 +2,7 @@
 
 import React from "react";
 import { ScrollShadow } from "@heroui/react";
+import { MapPin } from "lucide-react";
 import ActivityCard from "./cards/RehashEventCard";
 import type { Event as Activity } from "@/components/map/MapClient";
 interface NearActivitiesListProps {
@@ -39,10 +40,12 @@ const NearActivitiesList: React.FC<NearActivitiesListProps> = ({
 
   if (activities.length === 0) {
     return (
-      <div className="flex-1 flex flex-col items-center justify-center gap-2 text-center">
-        <div className="text-5xl opacity-30">📍</div>
-        <p className="text-gray-600 text-sm">
-          فعالیـتی در نزدیکی شما پیدا نشد.
+      <div className="flex-1 flex flex-col items-center justify-center gap-3 text-center py-10">
+        <div className="w-14 h-14 rounded-2xl bg-content/5 flex items-center justify-center">
+          <MapPin className="w-7 h-7 text-content-muted" />
+        </div>
+        <p className="text-content-muted text-sm">
+          فعالیتی در نزدیکی تو پیدا نشد.
         </p>
       </div>
     );

@@ -5,6 +5,8 @@ import { Map as MapView, Marker } from "@vis.gl/react-maplibre";
 import maplibregl from "maplibre-gl";
 import { useEffect, useMemo } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
+import { MapPin } from "lucide-react";
+import RehashLabel from "@/components/ui/typography/RehashLabel";
 
 type Props = {
   lat: number | null;
@@ -54,12 +56,10 @@ export default function LocationPicker({ lat, lng, error, url }: Props) {
   }, [url, returnTo, hasLocation, lat, lng]);
 
   return (
-    <section className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
-      <label className="block text-sm font-medium mb-2">
-        موقعیت روی نقشه <span className="text-red-500">*</span>
-      </label>
+    <section className="bg-surface rounded-2xl p-4 border border-line">
+      <RehashLabel required>موقعیت روی نقشه</RehashLabel>
 
-      <div className="w-full h-40 rounded-xl overflow-hidden border border-gray-200 relative">
+      <div className="w-full h-40 rounded-xl overflow-hidden border border-line relative">
         {hasLocation ? (
             <MapView
               key={hasLocation ? `${lat}-${lng}` : "no-location"}  // ✅ اضافه کن
@@ -74,17 +74,12 @@ export default function LocationPicker({ lat, lng, error, url }: Props) {
             >
 
             <Marker latitude={lat!} longitude={lng!} anchor="bottom">
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" className="w-10 h-10 drop-shadow-xl">
-                <path
-                  fill="#ff3b30"
-                  d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"
-                />
-                <circle cx="12" cy="9" r="3" fill="white" />
-              </svg>
+              <MapPin className="w-9 h-9 text-location drop-shadow-xl" fill="currentColor" strokeWidth={1.5} />
             </Marker>
           </MapView>
         ) : (
-          <div className="w-full h-full flex items-center justify-center text-gray-400 text-sm">
+          <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-canvas text-content-muted text-sm">
+            <MapPin className="w-6 h-6" />
             موقعیتی انتخاب نشده
           </div>
         )}
@@ -93,14 +88,16 @@ export default function LocationPicker({ lat, lng, error, url }: Props) {
       <Link
         href={href}
         className="
-          mt-3 w-full block text-center bg-blue-600 text-white py-2 rounded-xl
-          text-sm font-medium
+          mt-3 w-full flex items-center justify-center gap-2 text-center
+          bg-accent text-on-accent py-2.5 rounded-xl text-sm font-semibold
+          hover:opacity-90 transition-opacity
         "
       >
+        <MapPin className="w-4 h-4" />
         انتخاب موقعیت روی نقشه
       </Link>
 
-      {error && <p className="text-red-500 text-xs mt-1">{error}</p>}
+      {error && <p className="text-danger text-xs mt-1">{error}</p>}
     </section>
   );
 }

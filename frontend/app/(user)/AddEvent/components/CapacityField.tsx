@@ -1,6 +1,7 @@
 "use client";
 
 import { Input } from "@heroui/react";
+import RehashLabel from "@/components/ui/typography/RehashLabel";
 
 type Props = {
   value: string;
@@ -10,11 +11,8 @@ type Props = {
 
 export default function CapacityField({ value, error, onChange }: Props) {
   return (
-    <section className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
-
-      <label className="block text-sm font-medium mb-2">
-        ظرفیت <span className="text-red-500">*</span>
-      </label>
+    <section className="bg-surface rounded-2xl p-4 border border-line">
+      <RehashLabel required>ظرفیت</RehashLabel>
 
       <Input
         type="number"
@@ -25,12 +23,12 @@ export default function CapacityField({ value, error, onChange }: Props) {
         radius="lg"
         classNames={{
           inputWrapper:
-            "bg-white border border-gray-200 hover:border-gray-300 data-[focus-visible=true]:border-[#17C964]",
-          input: "text-right text-sm",
+            "bg-surface border border-line hover:border-content-muted data-[focus-visible=true]:border-accent group-data-[focus=true]:border-accent",
+          input: "text-right text-sm text-content placeholder:text-content-muted",
         }}
       />
 
-      {error && <p className="text-red-500 text-xs mt-1">{error}</p>}
+      {error && <p className="text-danger text-xs mt-1">{error}</p>}
     </section>
   );
 }

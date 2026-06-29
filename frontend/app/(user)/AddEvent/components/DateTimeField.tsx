@@ -1,5 +1,8 @@
 "use client";
 
+import { CalendarDays } from "lucide-react";
+import RehashLabel from "@/components/ui/typography/RehashLabel";
+
 type Props = {
   value: string;
   error?: string;
@@ -8,21 +11,21 @@ type Props = {
 
 export default function DateTimeField({ value, error, onOpen }: Props) {
   return (
-    <section className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
-
-      <label className="block text-sm font-medium mb-2">
-        تاریخ و ساعت شروع <span className="text-red-500">*</span>
-      </label>
+    <section className="bg-surface rounded-2xl p-4 border border-line">
+      <RehashLabel required>تاریخ و ساعت شروع</RehashLabel>
 
       <button
         onClick={onOpen}
         type="button"
-        className="w-full text-right px-4 py-3 rounded-2xl border border-gray-200 bg-white hover:border-gray-300 text-sm"
+        className="w-full flex items-center justify-between gap-2 text-right px-4 py-3 rounded-2xl border border-line bg-surface hover:border-content-muted text-sm text-content transition-colors"
       >
-        {value ? value : <span className="text-gray-400">انتخاب تاریخ و ساعت</span>}
+        <span className={value ? "text-content" : "text-content-muted"}>
+          {value ? value : "انتخاب تاریخ و ساعت"}
+        </span>
+        <CalendarDays className="w-5 h-5 shrink-0 text-content-muted" />
       </button>
 
-      {error && <p className="text-red-500 text-xs mt-1">{error}</p>}
+      {error && <p className="text-danger text-xs mt-1">{error}</p>}
     </section>
   );
 }

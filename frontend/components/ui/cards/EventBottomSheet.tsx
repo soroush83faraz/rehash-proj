@@ -81,7 +81,6 @@ export default function EventBottomSheet({
   };
 
   return (
-    
     <RehashBottomSheet isOpen={isOpen} onClose={onClose}>
       <RehashEventCard activity={event} />
     </RehashBottomSheet>

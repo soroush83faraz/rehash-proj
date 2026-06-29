@@ -138,17 +138,17 @@ function toViewModel(api: ProfileDetailsApi): ProfileDetailsViewModel {
 
 function ProfileSkeleton() {
   return (
-    <div dir="rtl" className="h-full w-full bg-gray-50">
+    <div dir="rtl" className="h-full w-full bg-canvas">
       <div className="mx-auto max-w-md px-4 pt-20 pb-8 space-y-4 animate-pulse">
-        <div className="rounded-3xl overflow-hidden border border-gray-100 bg-white shadow-sm">
-          <div className="h-20 bg-gray-100" />
+        <div className="rounded-3xl overflow-hidden border border-line bg-surface shadow-sm">
+          <div className="h-20 bg-elevated" />
           <div className="px-4 pb-5 -mt-10">
             <div className="flex items-center gap-4">
-              <div className="w-20 h-20 rounded-full bg-gray-200 border-4 border-white" />
+              <div className="w-20 h-20 rounded-full bg-elevated border-4 border-surface" />
               <div className="flex-1 space-y-2">
-                <div className="h-4 w-2/3 bg-gray-200 rounded" />
-                <div className="h-3 w-1/2 bg-gray-200 rounded" />
-                <div className="h-3 w-1/3 bg-gray-200 rounded" />
+                <div className="h-4 w-2/3 bg-elevated rounded" />
+                <div className="h-3 w-1/2 bg-elevated rounded" />
+                <div className="h-3 w-1/3 bg-elevated rounded" />
               </div>
             </div>
           </div>
@@ -160,8 +160,8 @@ function ProfileSkeleton() {
 
 function ErrorState({ message }: { message: string }) {
   return (
-    <div className="flex h-full w-full items-center justify-center bg-white px-6">
-      <RehashText className="text-sm text-gray-500 text-center leading-relaxed">
+    <div className="flex h-full w-full items-center justify-center bg-canvas px-6">
+      <RehashText className="text-sm text-content-muted text-center leading-relaxed">
         {message}
       </RehashText>
     </div>
@@ -170,25 +170,25 @@ function ErrorState({ message }: { message: string }) {
 
 function ProfileDetailsCard({ vm }: { vm: ProfileDetailsViewModel }) {
   return (
-    <div dir="rtl" className="h-full w-full bg-gray-50">
+    <div dir="rtl" className="h-full w-full bg-canvas">
       <div className="mx-auto max-w-md px-4 pt-20 pb-8 space-y-4">
         {/* HEADER */}
-        <div className="rounded-3xl overflow-hidden border border-gray-100 bg-white shadow-sm">
-          <div className="h-20 bg-gradient-to-b from-[#071D1D]/5 to-white" />
+        <div className="rounded-3xl overflow-hidden border border-line bg-surface shadow-sm">
+          <div className="h-20 bg-linear-to-b from-navy-900/10 to-surface" />
           <div className="px-4 pb-5 -mt-10">
             <div className="flex items-center gap-4">
-              <div className="relative w-20 h-20 rounded-full bg-gray-100 overflow-hidden border-4 border-white shadow-sm flex items-center justify-center">
+              <div className="relative w-20 h-20 rounded-full bg-elevated overflow-hidden border-4 border-surface ring-2 ring-gold-400 shadow-sm flex items-center justify-center">
                 {vm.avatarUrl ? (
                   <img src={vm.avatarUrl} alt={vm.fullName} className="w-full h-full object-cover" />
                 ) : (
-                  <span className="text-[#071D1D] font-extrabold text-xl">{vm.initial}</span>
+                  <span className="text-content font-extrabold text-xl">{vm.initial}</span>
                 )}
               </div>
               <div className="flex-1">
-                <RehashText className="text-[18px] font-extrabold text-[#071D1D] leading-tight">{vm.fullName}</RehashText>
-                <RehashText className="text-xs text-gray-500 mt-1">نام مستعار: {vm.nickname}</RehashText>
+                <RehashText className="text-[18px] font-extrabold text-content leading-tight">{vm.fullName}</RehashText>
+                <RehashText className="text-xs text-content-muted mt-1">نام مستعار: {vm.nickname}</RehashText>
                 {vm.createdAtLabel && (
-                  <RehashText className="text-[11px] text-gray-400 mt-2">تاریخ عضویت: {vm.createdAtLabel}</RehashText>
+                  <RehashText className="text-[11px] text-content-muted mt-2">تاریخ عضویت: {vm.createdAtLabel}</RehashText>
                 )}
               </div>
             </div>
@@ -196,40 +196,40 @@ function ProfileDetailsCard({ vm }: { vm: ProfileDetailsViewModel }) {
         </div>
 
         {/* INFO */}
-        <div className="rounded-3xl border border-gray-100 bg-white shadow-sm p-4">
+        <div className="rounded-3xl border border-line bg-surface shadow-sm p-4">
           <div className="grid grid-cols-2 gap-3 text-sm">
-            <div className="bg-gray-50 rounded-2xl p-3">
-              <p className="text-xs text-gray-500 mb-1">جنسیت</p>
-              <p className="font-extrabold text-[#071D1D]">{vm.genderLabel}</p>
+            <div className="bg-elevated rounded-2xl p-3">
+              <p className="text-xs text-content-muted mb-1">جنسیت</p>
+              <p className="font-extrabold text-content">{vm.genderLabel}</p>
             </div>
-            <div className="bg-gray-50 rounded-2xl p-3">
-              <p className="text-xs text-gray-500 mb-1">تاریخ تولد</p>
-              <p className="font-extrabold text-[#071D1D]">{vm.birthdateLabel}</p>
+            <div className="bg-elevated rounded-2xl p-3">
+              <p className="text-xs text-content-muted mb-1">تاریخ تولد</p>
+              <p className="font-extrabold text-content">{vm.birthdateLabel}</p>
             </div>
           </div>
         </div>
 
         {/* FAVORITE ACTIVITIES */}
-        <div className="rounded-3xl border border-gray-100 bg-white shadow-sm p-4 space-y-3">
-          <p className="text-sm font-extrabold text-[#071D1D]">فعالیت‌های موردعلاقه</p>
+        <div className="rounded-3xl border border-line bg-surface shadow-sm p-4 space-y-3">
+          <p className="text-sm font-extrabold text-content">فعالیت‌های موردعلاقه</p>
 
           {vm.favoriteActivities.length === 0 ? (
-            <p className="text-xs text-gray-500">هنوز فعالیتی ثبت نشده است.</p>
+            <p className="text-xs text-content-muted">هنوز فعالیتی ثبت نشده است.</p>
           ) : (
             <div className="space-y-2">
               {vm.favoriteActivities.map((activity) => {
                 const activityType = getActivityTypeFromName(activity.name);
-                
+
                 return (
-                  <div key={activity.id} className="flex items-center gap-3 bg-gray-50 rounded-2xl p-3">
-                    <div className="w-12 h-12 rounded-xl bg-[#40CF11]/10 flex items-center justify-center">
-                      <ActivityIcon 
-                        type={activityType} 
-                        className="w-6 h-6 text-[#40CF11]" 
+                  <div key={activity.id} className="flex items-center gap-3 bg-elevated rounded-2xl p-3">
+                    <div className="w-12 h-12 rounded-xl bg-accent/15 flex items-center justify-center">
+                      <ActivityIcon
+                        type={activityType}
+                        className="w-6 h-6 text-navy-700 dark:text-gold-400"
                       />
                     </div>
                     <div className="flex-1">
-                      <p className="font-extrabold text-[#071D1D] text-sm">{activity.name}</p>
+                      <p className="font-extrabold text-content text-sm">{activity.name}</p>
                     </div>
                   </div>
                 );

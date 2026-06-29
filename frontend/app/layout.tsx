@@ -14,19 +14,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="fa" dir="rtl">
-      <body className="antialiased " style={{ fontFamily: "vazirmatn" }}>
-        <Providers>
-          {/* 🌍 Global Page Wrapper */}
-          <div
-            className="
-              
-            "
-          >
-            {/* 🔒 Page content container */}
-            <div className="">{children}</div>
-          </div>
-        </Providers>
+    <html lang="fa" dir="rtl" suppressHydrationWarning>
+      <body className="font-sans antialiased min-h-dvh bg-background text-foreground">
+        <Providers>{children}</Providers>
       </body>
     </html>
   );

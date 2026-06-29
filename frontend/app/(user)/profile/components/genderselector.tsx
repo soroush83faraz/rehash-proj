@@ -34,7 +34,7 @@ export default function GenderSelector({
 
       <input type="hidden" name="gender" value={gender} form={formId} />
 
-      <div className="mt-1 flex items-center gap-2">
+      <div className="mt-2 flex flex-wrap items-center gap-2">
         <RehashButton
           text="زن"
           type="button"
@@ -43,6 +43,7 @@ export default function GenderSelector({
           customColor={gender === "FEMALE" ? "green" : "white"}
           isBordered={gender !== "FEMALE"}
           onClick={() => set("FEMALE")}
+          className="min-h-11 rounded-full px-5"
         />
 
         <RehashButton
@@ -53,6 +54,7 @@ export default function GenderSelector({
           customColor={gender === "MALE" ? "green" : "white"}
           isBordered={gender !== "MALE"}
           onClick={() => set("MALE")}
+          className="min-h-11 rounded-full px-5"
         />
 
         <RehashButton
@@ -63,6 +65,7 @@ export default function GenderSelector({
           customColor={gender === "none" ? "green" : "white"}
           isBordered={gender !== "none"}
           onClick={() => set("none")}
+          className="min-h-11 rounded-full px-5"
         />
       </div>
     </div>

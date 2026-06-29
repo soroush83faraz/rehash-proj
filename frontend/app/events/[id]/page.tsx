@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
+import { Spinner } from "@heroui/react";
 
 import EventDetailsCard, {
   type EventDetailsCardProps,
@@ -72,23 +73,31 @@ export default function EventDetailsPage() {
     };
   }, [id]);
 
-  if (!id || loading || error || !details) {
+  if (!id || loading) {
     return (
-      <div className="flex h-full w-full items-center justify-center bg-white">
-        <RehashText className="text-sm text-gray-500">
-          {loading ? "در حال بارگذاری جزئیات فعالیت..." : error ?? "خطا"}
+      <div className="flex h-full min-h-screen w-full flex-col items-center justify-center gap-3 bg-canvas">
+        <Spinner className="text-gold-500" size="lg" />
+        <RehashText className="text-sm text-content-muted">
+          در حال بارگذاری جزئیات فعالیت...
         </RehashText>
       </div>
     );
   }
 
-  return (
-    <div className="relative h-screen w-screen">
-      {/* 🔙 Fixed back link */}
-      
+  if (error || !details) {
+    return (
+      <div className="flex h-full min-h-screen w-full flex-col items-center justify-center gap-3 bg-canvas px-6 text-center">
+        <RehashText className="text-sm text-content-muted">
+          {error ?? "خطا در دریافت اطلاعات فعالیت."}
+        </RehashText>
+        <RehashBackLink href="/map" label="بازگشت به نقشه" />
+      </div>
+    );
+  }
 
-      {/* Push content down so it doesn't hide under the fixed link */}
-      <div className=" h-full">
+  return (
+    <div className="relative h-screen w-screen bg-canvas">
+      <div className="h-full">
         <EventDetailsCard {...details} />
       </div>
     </div>

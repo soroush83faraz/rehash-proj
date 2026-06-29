@@ -47,26 +47,28 @@ export default function NearbyActivitiesDynamic(props: Props) {
   return (
     <div>
       {loading && events.length === 0 ? (
-        <div style={{ display: "flex", justifyContent: "center", padding: 16 }}>
-          <Spinner />
+        <div className="flex justify-center p-4">
+          <Spinner color="warning" />
         </div>
       ) : (
         <NearActivitiesList activities={events} />
       )}
 
-      <div ref={sentinelRef} style={{ height: 1 }} />
+      <div ref={sentinelRef} className="h-px" />
 
-      <div style={{ display: "flex", justifyContent: "center", padding: 16 }}>
+      <div className="flex justify-center p-4">
         {loadingMore ? (
-          <Spinner />
+          <Spinner color="warning" />
         ) : !hasMore ? (
-          <span>مورد دیگری وجود ندارد</span>
+          <span className="text-sm text-content-muted">
+            مورد دیگری وجود ندارد
+          </span>
         ) : null}
       </div>
 
       {error ? (
-        <div style={{ padding: 12 }}>
-          <div style={{ color: "var(--danger, #c00)" }}>{error}</div>
+        <div className="p-3">
+          <p className="text-sm text-danger">{error}</p>
         </div>
       ) : null}
     </div>

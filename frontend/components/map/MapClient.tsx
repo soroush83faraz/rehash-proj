@@ -22,15 +22,27 @@ import {
   Listbox,
   ListboxItem,
 } from "@heroui/react";
-import { Menu, Plus, SlidersHorizontal, Search, X } from "lucide-react";
+import {
+  Menu,
+  Plus,
+  SlidersHorizontal,
+  Search,
+  X,
+  User,
+  ClipboardList,
+  Settings,
+  LogOut,
+} from "lucide-react";
 import { CalendarDate } from "@internationalized/date";
 import { I18nProvider } from "@react-aria/i18n";
 import React from "react";
 import BottomSheet from "../ui/drawer/RehashBottomSheetScrollable";
 import AppSidebar, { SidebarItem } from "../ui/drawer/SideBar";
 import { useRouter } from "next/navigation";
+import { useTheme } from "next-themes";
 import NearbyActivitiesDynamic from "../NearbyActivitiesDynamic";
 import RehashButton from "../ui/buttons/RehashButton";
+import ThemeToggle from "../ui/ThemeToggle";
 
 const INITIAL_VIEW_STATE = {
   longitude: 51.4078,
@@ -240,6 +252,11 @@ export default function MapClient() {
   }, []);
 
   const mapRef = useRef<maplibregl.Map | null>(null);
+  const { resolvedTheme } = useTheme();
+  const mapStyleUrl =
+    resolvedTheme === "dark"
+      ? "/map-styles/rehash-dark.json"
+      : "/map-styles/rehash-light.json";
 
   const [events, setEvents] = useState<Event[]>([]);
   const [activeEventId, setActiveEventId] = useState<string | null>(null);
@@ -319,45 +336,42 @@ export default function MapClient() {
     }
   }, [draftIsHostOnly, draftMemberFilter]);
 
-  // فقط برای debug
   const accessToken = useAuthStore((s) => s.accessToken);
-  useEffect(() => {
-    console.log("accessToken", accessToken);
-  }, [accessToken]);
+  const clearAuth = useAuthStore((s) => s.clearAuth);
+
+  const handleLogout = async () => {
+    try {
+      await apiFetch("/auth/logout", { method: "POST" });
+    } catch {
+      // ignore network error; clear locally anyway
+    }
+    clearAuth();
+    router.push("/welcome");
+  };
 
   const items: SidebarItem[] = [
     {
       label: "پروفایل کاربری",
       description: "مشاهده و ویرایش اطلاعات",
-      icon: <span className="text-lg">👤</span>,
-      onClick: () => {
-        router.push("/profile");
-        console.log("گرفتیم رفتیم پروفایل");
-      },
+      icon: <User className="w-5 h-5" />,
+      onClick: () => router.push("/profile"),
     },
     {
       label: "فعالیت‌ها",
       description: "لیست فعالیت‌های من",
-      icon: <span className="text-lg">📋</span>,
-      onClick: () => {
-        router.push("/SideBar/MyActivities");
-        console.log("رفتیم صفحه فعالیت‌ها");
-      },
+      icon: <ClipboardList className="w-5 h-5" />,
+      onClick: () => router.push("/SideBar/MyActivities"),
     },
     {
       label: "تنظیمات",
-      icon: <span className="text-lg">⚙️</span>,
-      onClick: () => {
-        console.log("صفحه تنظیمات");
-      },
+      icon: <Settings className="w-5 h-5" />,
+      onClick: () => router.push("/profile"),
     },
     {
       label: "خروج از حساب",
       tone: "danger",
-      icon: <span className="text-lg">🚪</span>,
-      onClick: () => {
-        console.log("خروج کاربر");
-      },
+      icon: <LogOut className="w-5 h-5" />,
+      onClick: handleLogout,
     },
   ];
 
@@ -715,8 +729,8 @@ export default function MapClient() {
           "text-sm",
           disabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer",
           selected
-            ? "bg-success-500 border-success-600 text-white"
-            : "bg-white border-gray-300 text-gray-800",
+            ? "bg-accent border-transparent text-on-accent font-semibold"
+            : "bg-surface border-line text-content",
         ].join(" ")}
       >
         {label}
@@ -907,7 +921,7 @@ export default function MapClient() {
       <MapView
         mapLib={maplibregl}
         initialViewState={INITIAL_VIEW_STATE}
-        mapStyle="/map-styles/persianv1.json"
+        mapStyle={mapStyleUrl}
         style={{ width: "100%", height: "100%", direction: "ltr" }}
         onMoveEnd={handleMapMoveEnd}
         onLoad={(e) => {
@@ -926,16 +940,18 @@ export default function MapClient() {
               onClick={(e) => handleMarkerClick(e, ev)}
               className="flex flex-col items-center gap-1 cursor-pointer"
             >
-              <div className="relative flex items-center justify-center w-9 h-9 rounded-full border border-gray-300 bg-white shadow-md">
+              <div
+                className={`relative flex items-center justify-center rounded-full bg-accent border-[3px] border-white shadow-[0_4px_10px_rgba(8,17,40,0.4)] transition-transform ${
+                  activeEventId === ev.id ? "w-11 h-11 scale-105" : "w-9 h-9"
+                }`}
+              >
                 {ev.activity && (
                   <ActivityIcon
                     type={ev.activity.id as any}
-                    className="w-5 h-5 text-sky-600"
+                    className="w-5 h-5 text-navy-900"
                   />
                 )}
               </div>
-
-              <div className="w-0 h-0 -mt-1 border-l-[6px] border-r-[6px] border-l-transparent border-r-transparent border-t-8 border-t-white drop-shadow-md" />
             </div>
           </Marker>
         ))}
@@ -962,11 +978,11 @@ export default function MapClient() {
                   max-w-[150px]
                   px-2 py-1
                   rounded-full
-                  bg-white
-                  border border-gray-200
+                  bg-surface
+                  border border-line
                   shadow-sm
                   text-[11px]
-                  text-gray-800
+                  text-content
                   whitespace-nowrap
                   overflow-hidden
                   text-ellipsis
@@ -990,11 +1006,10 @@ export default function MapClient() {
           isIconOnly
           radius="full"
           variant="solid"
-          color="success"
           onPress={openFilterSheet}
-          className="shadow-lg"
+          className="bg-surface! text-content shadow-lg border border-line"
         >
-          <SlidersHorizontal className="w-5 h-5 text-white" />
+          <SlidersHorizontal className="w-5 h-5 text-content" />
         </Button>
       </div>
 
@@ -1004,14 +1019,14 @@ export default function MapClient() {
           radius="full"
           size="lg"
           variant="solid"
-          color="success"
+          color="primary"
           onPress={() => {
             router.push("/AddEvent");
           }}
-          className="shadow-xl"
-          aria-label="افزودن"
+          className="shadow-[0_8px_24px_rgba(255,195,0,0.5)]"
+          aria-label="افزودن رویداد"
         >
-          <Plus className="text-white" />
+          <Plus className="text-on-accent" />
         </Button>
       </div>
 
@@ -1020,12 +1035,12 @@ export default function MapClient() {
           isIconOnly
           radius="full"
           variant="solid"
-          color="success"
+          color="secondary"
           onPress={() => setSidebarOpen(true)}
           className="shadow-lg size-10"
           aria-label="منو"
         >
-          <Menu className="w-6 h-6 text-white" />
+          <Menu className="w-6 h-6 text-gold-500" />
         </Button>
       </div>
 
@@ -1037,17 +1052,20 @@ export default function MapClient() {
         closeLabel="بستن"
       />
 
+      <div className="absolute bottom-28 left-4 z-30">
+        <ThemeToggle />
+      </div>
+
       <div className="absolute bottom-16 left-4 z-30">
         <Button
           isIconOnly
           radius="full"
           variant="solid"
-          color="success"
           onPress={() => setIsOpen(true)}
-          className="shadow-lg"
+          className="bg-surface! text-content shadow-lg border border-line"
         >
           <svg
-            fill="#fff"
+            fill="currentColor"
             height="24px"
             width="24px"
             version="1.1"
@@ -1066,18 +1084,15 @@ export default function MapClient() {
       <BottomSheet isOpen={isOpen} onClose={() => setIsOpen(false)}>
         <div className="px-4">
           <header className="text-center mb-2">
-            <h1 className="text-2xl font-bold text-[#071D1D]">
-              فعالیت‌های نزدیک من
+            <h1 className="text-2xl font-bold text-content">
+              فعالیت‌های نزدیک تو
             </h1>
-            <p className="mt-1 text-xs text-gray-500">
-              این‌ها نمونه فعالیت‌هایی هستن که می‌تونی نزدیک خودت پیدا کنی.
-            </p>
           </header>
 
           <Spacer y={2} />
           <NearbyActivitiesDynamic
-            lat={35.72}
-            long={51.4}
+            lat={userLocation?.lat ?? currentCenter.lat}
+            long={userLocation?.lng ?? currentCenter.lng}
             dist={5000}
             selectedActivities={selectedActivities}
             selectedType={selectedType}
@@ -1112,7 +1127,7 @@ export default function MapClient() {
 
             <section className="space-y-2">
               <h3 className="text-sm font-semibold">بازه زمانی</h3>
-              <p className="text-[11px] text-gray-500">
+              <p className="text-[11px] text-content-muted">
                 بازه تاریخی مورد نظر برای زمان شروع رویدادها را انتخاب کن.
               </p>
               <div className="flex justify-center">
@@ -1137,11 +1152,11 @@ export default function MapClient() {
 
             <section className="space-y-2">
               <h3 className="text-sm font-semibold">عضویت در رویداد</h3>
-              <p className="text-[11px] text-gray-500">
+              <p className="text-[11px] text-content-muted">
                 اگر روی «همه فعالیت‌ها» باشد، هیچ فیلدی به API ارسال نمی‌شود.
               </p>
 
-              <div className="p-3 rounded-xl border border-gray-300 space-y-2">
+              <div className="p-3 rounded-xl border border-line space-y-2">
                 <MemberFilterBox value="ALL" label="همه فعالیت‌ها" />
                 <MemberFilterBox value="MEMBER" label="عضو هستم" />
                 <MemberFilterBox
@@ -1158,7 +1173,7 @@ export default function MapClient() {
               <div className="flex items-center justify-between gap-3">
                 <div className="flex flex-col text-right">
                   <span className="text-sm font-semibold">فقط میزبان‌ها</span>
-                  <span className="text-[11px] text-gray-500">
+                  <span className="text-[11px] text-content-muted">
                     فقط رویدادهایی را نشان بده که من میزبان‌شان هستم.
                   </span>
                 </div>
@@ -1166,7 +1181,7 @@ export default function MapClient() {
                 <Button
                   size="sm"
                   variant={draftIsHostOnly ? "solid" : "flat"}
-                  color={draftIsHostOnly ? "success" : "default"}
+                  color={draftIsHostOnly ? "primary" : "default"}
                   onPress={() => {
                     setDraftIsHostOnly((p) => !p);
                     if (
@@ -1190,7 +1205,7 @@ export default function MapClient() {
                   <span className="text-sm font-semibold">
                     پنهان کردن گذشته
                   </span>
-                  <span className="text-[11px] text-gray-500">
+                  <span className="text-[11px] text-content-muted">
                     رویدادهایی که زمان شروع‌شان گذشته را نمایش نده.
                   </span>
                 </div>
@@ -1198,7 +1213,7 @@ export default function MapClient() {
                 <Button
                   size="sm"
                   variant={draftExcludePast ? "solid" : "flat"}
-                  color={draftExcludePast ? "success" : "default"}
+                  color={draftExcludePast ? "primary" : "default"}
                   onPress={() => setDraftExcludePast((p) => !p)}
                 >
                   {draftExcludePast ? "فعال" : "غیرفعال"}
@@ -1213,7 +1228,7 @@ export default function MapClient() {
 
               {groupedActivities.SPORTS.length > 0 && (
                 <div className="space-y-1">
-                  <h4 className="text-xs font-semibold text-gray-600">ورزشی</h4>
+                  <h4 className="text-xs font-semibold text-content-muted">ورزشی</h4>
                   <div className="flex flex-wrap gap-2">
                     {groupedActivities.SPORTS.map((opt) => {
                       const selected = draftActivities.includes(opt.id);
@@ -1236,7 +1251,7 @@ export default function MapClient() {
 
               {groupedActivities.FUN.length > 0 && (
                 <div className="space-y-1">
-                  <h4 className="text-xs font-semibold text-gray-600">
+                  <h4 className="text-xs font-semibold text-content-muted">
                     تفریحی
                   </h4>
                   <div className="flex flex-wrap gap-2">
@@ -1261,7 +1276,7 @@ export default function MapClient() {
 
               {groupedActivities.INTELLECTUAL.length > 0 && (
                 <div className="space-y-1">
-                  <h4 className="text-xs font-semibold text-gray-600">
+                  <h4 className="text-xs font-semibold text-content-muted">
                     فکری / آموزشی
                   </h4>
                   <div className="flex flex-wrap gap-2">
@@ -1286,7 +1301,7 @@ export default function MapClient() {
             </section>
           </div>
 
-          <div className="fixed right-0 left-0 bottom-0 bg-white border-t border-gray-200 p-4">
+          <div className="fixed right-0 left-0 bottom-0 bg-elevated border-t border-line p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
             <div className="flex gap-3">
               <Button
                 fullWidth
@@ -1295,7 +1310,7 @@ export default function MapClient() {
               >
                 بستن
               </Button>
-              <Button color="success" fullWidth onPress={handleApplyFilters}>
+              <Button color="primary" fullWidth onPress={handleApplyFilters}>
                 اعمال فیلتر
               </Button>
             </div>
@@ -1318,12 +1333,12 @@ export default function MapClient() {
         <div
           className="
             w-full max-w-xl mx-auto
-            bg-white/95 backdrop-blur
-            shadow-xl
+            bg-surface/90 backdrop-blur
+            shadow-[0_8px_24px_rgba(8,17,40,0.12)]
             rounded-full
             px-4 h-12
             flex items-center gap-3
-            border border-gray-200
+            border border-line
           "
         >
           <button
@@ -1332,12 +1347,12 @@ export default function MapClient() {
             className="flex items-center gap-3 flex-1 min-w-0"
           >
             <div className="shrink-0">
-              <Search className="w-5 h-5 text-gray-500" />
+              <Search className="w-5 h-5 text-content-muted" />
             </div>
 
             <div className="flex-1 text-right min-w-0">
-              <div className="text-sm text-gray-800 font-medium truncate">
-                {activeSearchQuery ? activeSearchQuery : "جست‌وجو"}
+              <div className="text-sm text-content font-medium truncate">
+                {activeSearchQuery ? activeSearchQuery : "جای خوبی نزدیکته؟"}
               </div>
             </div>
           </button>
@@ -1358,12 +1373,42 @@ export default function MapClient() {
         </div>
       </div>
 
+      {/* Category quick filters */}
+      <div className="fixed top-[68px] right-4 left-4 z-40">
+        <div className="flex gap-2 overflow-x-auto justify-end [&::-webkit-scrollbar]:hidden">
+          {[
+            { id: "", label: "همه" },
+            { id: "SPORTS", label: "ورزشی" },
+            { id: "FUN", label: "تفریحی" },
+            { id: "INTELLECTUAL", label: "فکری" },
+          ].map((c) => {
+            const active = selectedType === c.id;
+            return (
+              <button
+                key={c.label}
+                type="button"
+                onClick={() =>
+                  setSelectedType(c.id as ActivityCategory | "")
+                }
+                className={`shrink-0 px-4 py-2 rounded-full text-sm font-semibold whitespace-nowrap transition border ${
+                  active
+                    ? "bg-accent text-on-accent border-transparent shadow-[0_4px_14px_rgba(255,195,0,0.45)]"
+                    : "bg-surface/90 backdrop-blur text-content border-line shadow-sm"
+                }`}
+              >
+                {c.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* ------------------------------ */}
       {/* Search Overlay Page */}
       {/* ------------------------------ */}
       <div
         className={[
-          "fixed inset-0 z-[70] bg-white rtl",
+          "fixed inset-0 z-[70] bg-canvas rtl",
           "transition-all duration-200",
           isSearchOpen
             ? "opacity-100 pointer-events-auto"
@@ -1393,7 +1438,7 @@ export default function MapClient() {
                   setSearchQuery(v);
                   setActiveSearchQuery(v.trim());
                 }}
-                startContent={<Search className="w-5 h-5 text-gray-500" />}
+                startContent={<Search className="w-5 h-5 text-content-muted" />}
                 endContent={
                   searchQuery ? (
                     <button
@@ -1406,7 +1451,7 @@ export default function MapClient() {
                       }}
                       aria-label="پاک کردن"
                     >
-                      <X className="w-4 h-4 text-gray-500" />
+                      <X className="w-4 h-4 text-content-muted" />
                     </button>
                   ) : null
                 }
@@ -1430,7 +1475,7 @@ export default function MapClient() {
 
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <div className="text-xs text-gray-500 pt-4">
+                <div className="text-xs text-content-muted pt-4">
                   {searchQuery.trim().length < 2
                     ? "برای شروع، حداقل ۲ حرف تایپ کن."
                     : isSearchingPlaces
@@ -1460,14 +1505,14 @@ export default function MapClient() {
                         <div className="flex-1 min-w-0">
                           {/* نام */}
                           <div
-                            className="font-semibold text-sm text-gray-900 truncate"
+                            className="font-semibold text-sm text-content truncate"
                             style={{ direction: "rtl" }}
                           >
                             {p.name}
                           </div>
 
                           {/* فاصله */}
-                          <div className="text-[11px] text-gray-500 mt-1">
+                          <div className="text-[11px] text-content-muted mt-1">
                             {formatDistance(p.distanceKm) ?? ""}
                           </div>
 
@@ -1480,7 +1525,7 @@ export default function MapClient() {
                               <div
                                 className="
           text-[11px]
-          text-gray-600
+          text-content-muted
           overflow-hidden
           text-ellipsis
           whitespace-nowrap
@@ -1501,14 +1546,14 @@ export default function MapClient() {
                 !isSearchingPlaces &&
                 placeResults.length === 0 &&
                 !placesError && (
-                  <div className="text-sm text-gray-600">
+                  <div className="text-sm text-content-muted">
                     نتیجه‌ای برای این عبارت پیدا نشد.
                   </div>
                 )}
 
               <Divider className="my-4" />
 
-              <div className="text-[11px] text-gray-500 leading-5">
+              <div className="text-[11px] text-content-muted leading-5">
                 نتایج به ترتیب نزدیک‌ترین مکان‌ها نمایش داده می‌شوند و روی نقشه
                 با پین قرمز مشخص هستند.
               </div>
@@ -1530,7 +1575,7 @@ export default function MapClient() {
         <div className="rtl text-right space-y-3">
           <div className="flex items-start justify-between gap-3">
             <div className="flex-1 min-w-0">
-              <h3 className="text-base font-bold text-gray-900">
+              <h3 className="text-base font-bold text-content">
                 {/* {activePlaceDetails
                   ? pickLocalName(activePlaceDetails, activePlace?.name)
                   : activePlace?.name || "جزئیات مکان"} */}
@@ -1538,12 +1583,8 @@ export default function MapClient() {
               </h3>
 
               {activePlace && (
-                <div className="text-[11px] text-gray-500 mt-1 flex items-center gap-2 flex-wrap">
+                <div className="text-[11px] text-content-muted mt-1 flex items-center gap-2 flex-wrap">
                   <span>{formatDistance(activePlace.distanceKm) ?? ""}</span>
-                  <span className="opacity-60">
-                    lat: {activePlace.lat.toFixed(5)} | lng:{" "}
-                    {activePlace.lng.toFixed(5)}
-                  </span>
                 </div>
               )}
             </div>
@@ -1555,11 +1596,11 @@ export default function MapClient() {
           {/* <Divider /> */}
 
           {isLoadingPlaceDetails && (
-            <div className="text-sm text-gray-600">در حال دریافت جزئیات...</div>
+            <div className="text-sm text-content-muted">در حال دریافت جزئیات...</div>
           )}
 
           {!isLoadingPlaceDetails && activePlaceDetails?.error && (
-            <div className="text-sm text-red-500">
+            <div className="text-sm text-danger">
               {activePlaceDetails.error}
             </div>
           )}
@@ -1569,55 +1610,41 @@ export default function MapClient() {
             !activePlaceDetails?.error && (
               <div className="space-y-3">
                 {/* Key fields */}
-                <div className="p-3 rounded-xl border border-gray-200 bg-white space-y-2">
+                <div className="p-3 rounded-xl border border-line bg-surface space-y-2">
                   <div className="flex items-center justify-between gap-3">
-                    <div className="text-sm font-semibold text-gray-900">
+                    <div className="text-sm font-semibold text-content">
                       {pickLocalName(activePlaceDetails, activePlace?.name)}
                       {/* {activePlace?.name} */}
                     </div>
-                    {/* <div className="text-[11px] text-gray-500">
+                    {/* <div className="text-[11px] text-content-muted">
                     OSM: {String(activePlaceDetails?.osm_type ?? "-")}
                     {activePlaceDetails?.osm_id ? `/${activePlaceDetails.osm_id}` : ""}
                   </div> */}
                   </div>
 
-                  <div className="text-[12px] text-gray-700 flex items-center gap-2 flex-wrap">
-                    <span className="px-2 py-0.5 rounded-full bg-gray-100 border border-gray-200">
-                      دسته: {String(activePlaceDetails?.category ?? "-")}
-                    </span>
-                    <span className="px-2 py-0.5 rounded-full bg-gray-100 border border-gray-200">
-                      نوع: {String(activePlaceDetails?.type ?? "-")}
-                    </span>
-                    {/* {activePlaceDetails?.admin_level !== undefined && (
-                    <span className="px-2 py-0.5 rounded-full bg-gray-100 border border-gray-200">
-                      سطح: {String(activePlaceDetails.admin_level)}
-                    </span>
-                  )} */}
-                  </div>
-
                   {(activePlace?.raw?.fullFaAddress as string) && (
-                    <div className="text-[12px] text-gray-700 leading-6">
-                      <span className="text-gray-500">آدرس:</span>{" "}
+                    <div className="text-[12px] text-content leading-6">
+                      <span className="text-content-muted">آدرس:</span>{" "}
                       {String(activePlace?.raw.fullFaAddress)}
                     </div>
                   )}
 
                   {/* {activePlaceDetails?.country_code && (
-                  <div className="text-[12px] text-gray-700">
-                    <span className="text-gray-500">کشور:</span>{" "}
+                  <div className="text-[12px] text-content">
+                    <span className="text-content-muted">کشور:</span>{" "}
                     {String(activePlaceDetails.country_code).toUpperCase()}
                   </div>
                 )} */}
                 </div>
 
-                {/* <div className="text-[11px] text-gray-500">
+                {/* <div className="text-[11px] text-content-muted">
                 این اطلاعات از OpenStreetMap/Nominatim دریافت شده است.
               </div> */}
               </div>
             )}
 
           {!isLoadingPlaceDetails && !activePlaceDetails && (
-            <div className="text-sm text-gray-600">
+            <div className="text-sm text-content-muted">
               داده‌ای برای نمایش موجود نیست.
             </div>
           )}
@@ -1635,7 +1662,7 @@ export default function MapClient() {
             {activePlace && (
               <Button
                 fullWidth
-                color="success"
+                color="primary"
                 onPress={() => {
                   flyTo(activePlace.lng, activePlace.lat, 16);
                   setIsPlaceSheetOpen(false);

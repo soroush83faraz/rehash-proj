@@ -180,7 +180,6 @@ export default function Signup() {
     setPendingUserId("");
 
     setAuth(json.accessToken, json.user);
-    console.log("setAuth", json.accessToken, json.user);
     showRehashToast({
       message: "ثبت نام با موفقیت انجام شد",
       type: "success",
@@ -204,7 +203,7 @@ export default function Signup() {
 
       {/* STEP 1 — FORM */}
       {step === "form" && (
-        <div className="min-h-screen flex flex-col items-center justify-center px-4">
+        <div className="min-h-dvh flex flex-col items-center justify-center px-4 bg-canvas">
           <RehashTitle className="mb-6 text-center">
             ثبت نام در Rehash
           </RehashTitle>
@@ -255,10 +254,11 @@ export default function Signup() {
           </div>
 
           <div className="flex items-center justify-center gap-1 text-sm mt-4">
-            <RehashText className="text-gray-700">
-              قبلاً ثبت‌نام کردی؟
-            </RehashText>
-            <Link href="/login" className="font-semibold text-green-600">
+            <RehashText>قبلاً ثبت‌نام کردی؟</RehashText>
+            <Link
+              href="/login"
+              className="font-semibold text-navy-700 dark:text-gold-400 hover:opacity-80"
+            >
               ورود
             </Link>
           </div>

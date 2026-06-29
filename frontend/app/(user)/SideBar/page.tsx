@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import AppSidebar, { SidebarItem } from "../../../components/ui/drawer/SideBar";
 import { useRouter } from "next/navigation";
+import { User, ListChecks, Settings, LogOut, Menu } from "lucide-react";
 
 export default function Page() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -12,7 +13,7 @@ export default function Page() {
     {
       label: "پروفایل کاربری",
       description: "مشاهده و ویرایش اطلاعات",
-      icon: <span className="text-lg">👤</span>, // پروفایل
+      icon: <User className="w-5 h-5" />, // پروفایل
       onClick: () => {
         console.log("گرفتیم رفتیم پروفایل");
       },
@@ -20,7 +21,7 @@ export default function Page() {
     {
       label: "فعالیت‌ها",
       description: "لیست فعالیت‌های من",
-      icon: <span className="text-lg">📋</span>, // لیست / فعالیت
+      icon: <ListChecks className="w-5 h-5" />, // لیست / فعالیت
       onClick: () => {
         router.push("/SideBar/MyActivities");
         console.log("رفتیم صفحه فعالیت‌ها");
@@ -28,7 +29,7 @@ export default function Page() {
     },
     {
       label: "تنظیمات",
-      icon: <span className="text-lg">⚙️</span>, // تنظیمات
+      icon: <Settings className="w-5 h-5" />, // تنظیمات
       onClick: () => {
         console.log("صفحه تنظیمات");
       },
@@ -36,7 +37,7 @@ export default function Page() {
     {
       label: "خروج از حساب",
       tone: "danger",
-      icon: <span className="text-lg">🚪</span>, // خروج
+      icon: <LogOut className="w-5 h-5" />, // خروج
       onClick: () => {
         console.log("خروج کاربر");
       },
@@ -44,11 +45,12 @@ export default function Page() {
   ];
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center gap-4">
+    <div className="min-h-screen bg-canvas flex flex-col items-center justify-center gap-4">
       <button
         onClick={() => setSidebarOpen(true)}
-        className="px-4 py-2 rounded-2xl bg-black text-white text-sm"
+        className="inline-flex items-center gap-2 min-h-11 px-5 py-3 rounded-2xl bg-accent text-on-accent text-sm font-semibold shadow-[0_4px_14px_rgba(255,195,0,0.45)] hover:brightness-105 active:scale-95 transition"
       >
+        <Menu className="w-5 h-5" />
         باز کردن سایدبار
       </button>
 

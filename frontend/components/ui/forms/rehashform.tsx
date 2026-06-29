@@ -2,6 +2,7 @@
 
 import React, { useRef, useState } from "react";
 import { Form, Input, DatePicker } from "@heroui/react";
+import { Eye, EyeOff } from "lucide-react";
 import type { DateValue } from "@internationalized/date";
 import { I18nProvider } from "@react-aria/i18n";
 import RehashLabel from "@/components/ui/typography/RehashLabel";
@@ -396,7 +397,7 @@ export default function RehashForm({
             <I18nProvider locale="fa-IR-u-ca-persian">
               <DatePicker
                 className="w-full"
-                classNames={{ label: "text-black dark:text-white" }}
+                classNames={{ label: "text-content" }}
                 name={field.name}
                 label={undefined}
                 aria-labelledby={labelId}
@@ -476,9 +477,14 @@ export default function RehashForm({
               <button
                 type="button"
                 onClick={() => togglePassword(field.name)}
-                className="text-xs text-default-500 focus:outline-none"
+                aria-label={visible ? "پنهان کردن رمز" : "نمایش رمز"}
+                className="text-content-muted hover:text-content focus:outline-none"
               >
-                {visible ? "🔑" : "🔐"}
+                {visible ? (
+                  <EyeOff className="w-4 h-4" />
+                ) : (
+                  <Eye className="w-4 h-4" />
+                )}
               </button>
             )
           }

@@ -40,10 +40,12 @@ export default function RehashButton({
   }, []);
 
   const color: ButtonProps["color"] =
-    customColor === "white" ? "primary" : "success";
+    customColor === "white" ? "default" : "primary";
 
   let className =
-    customColor === "white" ? "bg-white text-black hover:bg-gray-100" : "";
+    customColor === "white"
+      ? "bg-surface! text-content border border-line hover:bg-content/5"
+      : "";
 
   if (isBordered) className += " border border-black";
 

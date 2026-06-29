@@ -22,7 +22,7 @@ export default function RehashSubtitle({
   return (
     <h2
       className={clsx(
-        "text-gray-600 font-medium leading-relaxed",
+        "text-content font-medium leading-relaxed",
         sizeClasses[size],
         className
       )}

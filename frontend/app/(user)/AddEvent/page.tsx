@@ -4,7 +4,7 @@ import AddEventClient from "./AddEventClient";
 
 export default function AddActivityPage() {
   return (
-    <Suspense fallback={<div className="p-4 text-sm text-gray-500">Loading…</div>}>
+    <Suspense fallback={<div className="p-4 text-sm text-content-muted">Loading…</div>}>
       <AddEventClient />
     </Suspense>
   );
