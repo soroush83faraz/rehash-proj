@@ -120,7 +120,7 @@ html.dark {
   --location: #22d3ee;
   --ring: #ffc300;
 
-  --map-base: #0e1a2a; /* matches the dark tile filter's blue-gray → blank cells blend in */
+  --map-base: #0b1d38; /* matches the navy of the recolored Positron tiles → seams/blank cells blend in */
   --map-road: #22385c;
   --map-water: #0e2740;
   --map-park: #112a23;
@@ -227,15 +227,27 @@ html.dark {
   font-family: inherit;
 }
 
-/* Dark mode: colorize CARTO Dark Matter into a Google-Maps-dark-style canvas —
-   bright neutral-gray road fill on a dark blue-gray background (the plain dark_all
-   raster reads as murky near-black). Filter-only, applied to the TILES only —
-   markers/pins are separate DOM, so the gold event pins keep their true color.
-   sepia() gives the grayscale tiles a color channel, hue-rotate() steers it toward
-   blue, high brightness lifts the road fill bright, and contrast re-darkens the
-   background so streets & labels pop. Low saturation keeps roads neutral-gray. */
+/* Dark mode basemap: CARTO Positron (light_all, swapped in via tileUrlFor) recolored
+   into a calm, deep-NAVY canvas with muted, recessed roads (Mapbox-Navigation-Night
+   feel). Why Positron and not Dark Matter: inverting Positron's near-white base yields
+   a tintable dark surface that sepia→hue-rotate→saturate can push to a true navy,
+   whereas Dark Matter's near-pure-black has no chroma headroom and stays black. The
+   filter is on the TILES only — markers/pins live in higher Leaflet panes, so the
+   gold event pins keep their true color. */
 html.dark .leaflet-tile {
-  filter: sepia(0.3) hue-rotate(190deg) saturate(1.15) brightness(2.05) contrast(1.45);
+  filter: invert(0.94) sepia(0.55) hue-rotate(186deg) saturate(2.1) brightness(0.82)
+    contrast(0.92);
+}
+
+/* Seam fix: Leaflet 1.9 ships mix-blend-mode:plus-lighter on tiles, which blends the
+   overlap of adjacent tiles ADDITIVELY → a bright grid on dark/filtered maps (the
+   "lines between cells"). Force normal so shared tile edges don't light up. Any
+   residual sub-pixel gap just shows --map-base, which equals the navy tile color. */
+.leaflet-container img.leaflet-tile {
+  mix-blend-mode: normal !important;
+}
+.leaflet-tile {
+  backface-visibility: hidden;
 }
 
 /* ---- Vazirmatn font faces ---- */

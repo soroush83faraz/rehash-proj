@@ -3,12 +3,14 @@
 
 export const OFFLINE_TILES = process.env.NEXT_PUBLIC_OFFLINE_TILES === "1";
 
-/** Light = CARTO Voyager (cased, readable roads). Dark = CARTO Dark Matter. */
+/** Light = CARTO Voyager (cased, readable roads). Dark = CARTO Positron (light_all),
+ *  recolored to a deep navy by the `html.dark .leaflet-tile` CSS filter in globals.css
+ *  (Dark Matter's pure black can't be tinted to navy; inverted Positron can). */
 export const tileUrlFor = (dark: boolean) =>
   OFFLINE_TILES
     ? "/tiles/{z}/{x}/{y}.png"
     : dark
-      ? "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
+      ? "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
       : "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png";
 
 export const TILE_ATTRIB = OFFLINE_TILES
