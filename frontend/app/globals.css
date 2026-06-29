@@ -120,7 +120,7 @@ html.dark {
   --location: #22d3ee;
   --ring: #ffc300;
 
-  --map-base: #0c1b30; /* matches the dark tile filter's navy → blank cells blend in */
+  --map-base: #0e1a2a; /* matches the dark tile filter's blue-gray → blank cells blend in */
   --map-road: #22385c;
   --map-water: #0e2740;
   --map-park: #112a23;
@@ -227,14 +227,15 @@ html.dark {
   font-family: inherit;
 }
 
-/* Dark mode: colorize CARTO Dark Matter into a readable dark-navy canvas with a
-   bright street grid (the plain dark_all raster reads as murky near-black). This
-   is filter-only and applies to the TILES only — markers/pins are separate DOM,
-   so the gold event pins keep their true color. How it works: sepia() gives the
-   grayscale tiles a color channel, hue-rotate() steers it to navy, and
-   saturate/brightness/contrast lift the roads & labels out of the background. */
+/* Dark mode: colorize CARTO Dark Matter into a Google-Maps-dark-style canvas —
+   bright neutral-gray road fill on a dark blue-gray background (the plain dark_all
+   raster reads as murky near-black). Filter-only, applied to the TILES only —
+   markers/pins are separate DOM, so the gold event pins keep their true color.
+   sepia() gives the grayscale tiles a color channel, hue-rotate() steers it toward
+   blue, high brightness lifts the road fill bright, and contrast re-darkens the
+   background so streets & labels pop. Low saturation keeps roads neutral-gray. */
 html.dark .leaflet-tile {
-  filter: sepia(0.5) hue-rotate(185deg) saturate(2) brightness(1.5) contrast(1.15);
+  filter: sepia(0.3) hue-rotate(190deg) saturate(1.15) brightness(2.05) contrast(1.45);
 }
 
 /* ---- Vazirmatn font faces ---- */
