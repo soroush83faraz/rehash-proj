@@ -177,10 +177,7 @@ module.exports.verifyOtp = async (verificationId, submittedCode) => {
   // issue tokens
   const { accessToken, refreshToken } = await tokenService.issueTokens(user.id);
 
-  const { passwordHash, ...userSafe } = user;
-
   return {
-    user: userSafe,
     accessToken,
     refreshToken
   };

@@ -246,9 +246,7 @@ module.exports.verifyCode = async (pendingUserId, submittedCode) => {
 
   await prisma.pendingUser.delete({ where: { id: pendingUserId } });
 
-  const { passwordHash, ...userSafe } = user;
-
-  return { user: userSafe, accessToken, refreshToken };
+  return {accessToken, refreshToken };
 };
 
 
@@ -319,11 +317,8 @@ module.exports.login = async ({ identifier, password }) => {
     data: { lastLogin: new Date() }
   });
 
-  const { passwordHash, ...userSafe } = user;
-
   return {
     message: "ورود موفق",
-    user: userSafe,
     accessToken,
     refreshToken
   };
