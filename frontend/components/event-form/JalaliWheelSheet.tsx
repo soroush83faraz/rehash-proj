@@ -91,19 +91,19 @@ export default function JalaliWheelSheet({
   return (
     <RehashBottomSheet isOpen={isOpen} onClose={onClose}>
       <div dir="rtl" className="space-y-5 px-1">
-        <h3 className="text-center font-display text-heading text-content">زمان شروع</h3>
+        <h3 className="text-center text-heading font-bold text-content">زمان شروع</h3>
 
-        {/* date wheels: day | month | year */}
+        {/* date wheels: day | month | year (month loops; day/year are bounded) */}
         <WheelGroup labels={["روز", "ماه", "سال"]}>
           <WheelColumn items={dayItems} value={jd} onChange={setJd} ariaLabel="روز" />
-          <WheelColumn items={monthItems} value={jm} onChange={setJm} ariaLabel="ماه" />
+          <WheelColumn items={monthItems} value={jm} onChange={setJm} ariaLabel="ماه" loop />
           <WheelColumn items={yearItems} value={jy} onChange={setJy} ariaLabel="سال" />
         </WheelGroup>
 
-        {/* time wheels: hour : minute */}
+        {/* time wheels: hour : minute — infinite */}
         <WheelGroup labels={["ساعت", "دقیقه"]}>
-          <WheelColumn items={HOURS} value={hh} onChange={setHh} ariaLabel="ساعت" />
-          <WheelColumn items={MINUTES} value={mi} onChange={setMi} ariaLabel="دقیقه" />
+          <WheelColumn items={HOURS} value={hh} onChange={setHh} ariaLabel="ساعت" loop />
+          <WheelColumn items={MINUTES} value={mi} onChange={setMi} ariaLabel="دقیقه" loop />
         </WheelGroup>
 
         {pastError && (

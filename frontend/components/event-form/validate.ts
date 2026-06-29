@@ -20,10 +20,10 @@ export function validateEventForm(
   const e: EventFormErrors = {};
   const ids = allActivityIds(activities);
 
-  if (!form.activityId) e.activityId = "یک فعالیت انتخاب کن";
-  else if (!activitiesReady) e.activityId = "در حال دریافت فعالیت‌ها… کمی بعد تلاش کن";
+  if (!form.activityId) e.activityId = "یک رویداد انتخاب کن";
+  else if (!activitiesReady) e.activityId = "در حال دریافت رویدادها… کمی بعد تلاش کن";
   else if (ids.size > 0 && !ids.has(form.activityId))
-    e.activityId = "این فعالیت معتبر نیست (از لیست انتخاب کن)";
+    e.activityId = "این رویداد معتبر نیست (از گالری انتخاب کن)";
 
   if (!form.name.trim()) e.name = "نام رویداد را وارد کن";
 

@@ -44,7 +44,7 @@ export default function CapacityStepper({
 
         <span
           aria-live="polite"
-          className={`min-w-[2.5rem] text-center font-display text-title tabular-nums ${
+          className={`min-w-[2.5rem] text-center text-title font-extrabold tabular-nums ${
             value === "" ? "text-content-muted/60" : "text-content"
           }`}
         >

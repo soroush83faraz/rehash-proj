@@ -17,9 +17,10 @@ type Props = {
   lng: number | null;
   error?: string;
   url?: string; // optional override
+  bare?: boolean; // render just the map + link (no card/title) for inline flow
 };
 
-export default function LocationPicker({ lat, lng, error, url }: Props) {
+export default function LocationPicker({ lat, lng, error, url, bare }: Props) {
   const hasLocation = lat !== null && lng !== null;
 
   const pathname = usePathname();
@@ -95,11 +96,7 @@ export default function LocationPicker({ lat, lng, error, url }: Props) {
   }, [url, returnTo, hasLocation, lat, lng]);
 
   return (
-    <section className="rounded-[var(--radius-lg)] border border-line bg-surface p-5 shadow-elev-1">
-      <h2 className="mb-3 text-subhead font-semibold text-content">
-        کجا؟ <span className="text-danger">*</span>
-      </h2>
-
+    <Wrapper bare={bare}>
       <div className="relative h-40 w-full overflow-hidden rounded-xl border border-line bg-map-base">
         {hasLocation ? (
           <>
@@ -131,6 +128,18 @@ export default function LocationPicker({ lat, lng, error, url }: Props) {
       </Link>
 
       {error && <p className="mt-1 text-xs text-danger">{error}</p>}
+    </Wrapper>
+  );
+}
+
+function Wrapper({ bare, children }: { bare?: boolean; children: React.ReactNode }) {
+  if (bare) return <>{children}</>;
+  return (
+    <section className="rounded-[var(--radius-lg)] border border-line bg-surface p-5 shadow-elev-1">
+      <h2 className="mb-3 text-subhead font-semibold text-content">
+        کجا؟ <span className="text-danger">*</span>
+      </h2>
+      {children}
     </section>
   );
 }

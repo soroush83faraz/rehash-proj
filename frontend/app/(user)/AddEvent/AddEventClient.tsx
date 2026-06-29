@@ -149,7 +149,7 @@ export default function AddEventClient() {
       submitLabel="ساخت رویداد"
       hero={{
         title: "رویداد تازه بساز",
-        subtitle: "یک فعالیت انتخاب کن، جزئیات را بنویس و روی نقشه پینش کن.",
+        subtitle: "یک رویداد انتخاب کن، جزئیات را بنویس و روی نقشه پینش کن.",
         backHref: "/",
       }}
     />
