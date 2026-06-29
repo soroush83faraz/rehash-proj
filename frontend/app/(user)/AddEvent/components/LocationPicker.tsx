@@ -6,7 +6,6 @@ import { useEffect, useMemo, useRef } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useTheme } from "next-themes";
 import { MapPin } from "lucide-react";
-import RehashLabel from "@/components/ui/typography/RehashLabel";
 import {
   OFFLINE_TILES,
   tileUrlFor,
@@ -96,8 +95,10 @@ export default function LocationPicker({ lat, lng, error, url }: Props) {
   }, [url, returnTo, hasLocation, lat, lng]);
 
   return (
-    <section className="rounded-2xl border border-line bg-surface p-4">
-      <RehashLabel required>موقعیت روی نقشه</RehashLabel>
+    <section className="rounded-[var(--radius-lg)] border border-line bg-surface p-5 shadow-elev-1">
+      <h2 className="mb-3 text-subhead font-semibold text-content">
+        کجا؟ <span className="text-danger">*</span>
+      </h2>
 
       <div className="relative h-40 w-full overflow-hidden rounded-xl border border-line bg-map-base">
         {hasLocation ? (

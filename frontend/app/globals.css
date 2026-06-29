@@ -220,6 +220,15 @@ html.dark {
   --ease-spring: var(--ease-spring);
 }
 
+/* Hide scrollbars (used by the date/time wheel columns) while keeping scroll. */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
 /* Leaflet base canvas color so blank/loading cells show the map base color
    (not white) before tiles arrive. */
 .leaflet-container {

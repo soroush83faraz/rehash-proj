@@ -4,6 +4,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { apiFetch } from "@/lib/api";
 import type { ActivityCategory } from "@/types/event";
+export type { ActivityCategory } from "@/types/event";
 
 export type ActivityItem = { id: string; name: string; showcaseImageUrl?: string };
 export type ActivitiesByCategory = Record<ActivityCategory, ActivityItem[]>;
