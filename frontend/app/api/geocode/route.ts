@@ -129,6 +129,7 @@ function buildNominatimUrl(params: {
   limit: number;
   acceptLanguage?: string;
   countrycodes?: string; // e.g. "ir"
+  viewbox?: string; // "west,south,east,north" for proximity bias
 }): string {
   const base = process.env.NOMINATIM_BASE_URL?.trim() || "https://nominatim.openstreetmap.org";
   const url = new URL("/search", base);
@@ -137,11 +138,19 @@ function buildNominatimUrl(params: {
   url.searchParams.set("q", params.q);
   url.searchParams.set("limit", String(params.limit));
   url.searchParams.set("addressdetails", "1");
+  // richer fields → disambiguate same-named places (district/category) + fa names
+  url.searchParams.set("namedetails", "1");
+  url.searchParams.set("extratags", "1");
+  url.searchParams.set("dedupe", "1");
 
-  // اگر می‌خواهید نتایج فقط ایران باشد، از countrycodes استفاده کنید
   if (params.countrycodes) url.searchParams.set("countrycodes", params.countrycodes);
 
-  // Accept-Language بهتر است با header هم ست شود؛ اینجا صرفاً برای شفافیت نگه می‌داریم
+  // proximity bias toward the current map viewport (soft — bounded=0)
+  if (params.viewbox) {
+    url.searchParams.set("viewbox", params.viewbox);
+    url.searchParams.set("bounded", "0");
+  }
+
   if (params.acceptLanguage) url.searchParams.set("accept-language", params.acceptLanguage);
 
   return url.toString();
@@ -164,8 +173,9 @@ export async function GET(req: NextRequest) {
 
   const { searchParams } = new URL(req.url);
   const q = (searchParams.get("q") || "").trim();
-  const limitRaw = searchParams.get("limit") || "6";
+  const limitRaw = searchParams.get("limit") || "8";
   const countrycodes = (searchParams.get("countrycodes") || "").trim(); // اختیاری، مثل "ir"
+  const viewbox = (searchParams.get("viewbox") || "").trim(); // "w,s,e,n" proximity bias
 
   if (q.length < 2) {
     return NextResponse.json(
@@ -175,10 +185,10 @@ export async function GET(req: NextRequest) {
   }
 
   // limit را کنترل کنید تا abuse نشود
-  const limit = Math.max(1, Math.min(10, Number(limitRaw) || 6));
+  const limit = Math.max(1, Math.min(10, Number(limitRaw) || 8));
 
   // Cache Key
-  const cacheKey = `q:${q.toLowerCase()}|limit:${limit}|cc:${countrycodes || "-"}`;
+  const cacheKey = `q:${q.toLowerCase()}|limit:${limit}|cc:${countrycodes || "-"}|vb:${viewbox || "-"}`;
   const cached = cacheGet(cacheKey);
   if (cached) {
     return NextResponse.json(
@@ -205,6 +215,7 @@ export async function GET(req: NextRequest) {
     limit,
     acceptLanguage: "fa",
     countrycodes: countrycodes || undefined,
+    viewbox: viewbox || undefined,
   });
 
   try {

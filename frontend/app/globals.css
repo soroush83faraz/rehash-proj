@@ -220,14 +220,6 @@ html.dark {
   --ease-spring: var(--ease-spring);
 }
 
-/* Map controls: keep the required OSM/ODbL attribution (bottom-right),
-   hide only the zoom/extra controls for a clean canvas. */
-.maplibregl-ctrl-top-right,
-.maplibregl-ctrl-top-left,
-.maplibregl-ctrl-bottom-left {
-  display: none !important;
-}
-
 /* Leaflet base canvas color so blank/loading cells show the map base color
    (not white) before tiles arrive. */
 .leaflet-container {
@@ -239,12 +231,6 @@ html.dark {
    are readable in dark mode. Tiles only; marker pins are separate DOM. */
 html.dark .leaflet-tile {
   filter: brightness(1.45) contrast(1.12) saturate(1.05);
-}
-
-/* maplibre fallback (used by the location picker) — dark treatment */
-html.dark .maplibregl-canvas {
-  filter: invert(0.92) hue-rotate(180deg) brightness(0.95) contrast(0.9)
-    saturate(0.7);
 }
 
 /* ---- Vazirmatn font faces ---- */

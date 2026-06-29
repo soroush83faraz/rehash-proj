@@ -1,12 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { Map as MapView, Marker } from "@vis.gl/react-maplibre";
-import maplibregl from "maplibre-gl";
-import { useEffect, useMemo } from "react";
+import L from "leaflet";
+import { useEffect, useMemo, useRef } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
+import { useTheme } from "next-themes";
 import { MapPin } from "lucide-react";
 import RehashLabel from "@/components/ui/typography/RehashLabel";
+import {
+  OFFLINE_TILES,
+  tileUrlFor,
+  TILE_ATTRIB,
+} from "@/components/map/mapShared";
 
 type Props = {
   lat: number | null;
@@ -20,66 +25,97 @@ export default function LocationPicker({ lat, lng, error, url }: Props) {
 
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const { resolvedTheme } = useTheme();
 
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const tileLayerRef = useRef<L.TileLayer | null>(null);
+
+  // static (non-interactive) Leaflet preview centered on the chosen point
   useEffect(() => {
-    if (
-      maplibregl.getRTLTextPluginStatus &&
-      maplibregl.getRTLTextPluginStatus() === "unavailable"
-    ) {
-      maplibregl.setRTLTextPlugin(
-        "https://unpkg.com/@mapbox/mapbox-gl-rtl-text@0.2.3/mapbox-gl-rtl-text.js",
-        true
-      );
+    if (!hasLocation || !containerRef.current) return;
+    if (!mapRef.current) {
+      const map = L.map(containerRef.current, {
+        center: [lat!, lng!],
+        zoom: 15,
+        zoomControl: false,
+        attributionControl: false,
+        dragging: false,
+        scrollWheelZoom: false,
+        doubleClickZoom: false,
+        boxZoom: false,
+        keyboard: false,
+        touchZoom: false,
+      });
+      tileLayerRef.current = L.tileLayer(tileUrlFor(resolvedTheme === "dark"), {
+        maxZoom: 20,
+        attribution: TILE_ATTRIB,
+        subdomains: OFFLINE_TILES ? "" : "abcd",
+        crossOrigin: true,
+      }).addTo(map);
+      mapRef.current = map;
+      setTimeout(() => map.invalidateSize(), 60);
+    } else {
+      mapRef.current.setView([lat!, lng!], 15);
     }
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasLocation, lat, lng]);
 
-  // ✅ مسیر برگشت: همین صفحه‌ای که الان هستی (با query فعلی)
+  // tear down when the location is cleared / on unmount
+  useEffect(
+    () => () => {
+      mapRef.current?.remove();
+      mapRef.current = null;
+    },
+    []
+  );
+
+  // keep tiles in sync with theme
+  useEffect(() => {
+    if (!OFFLINE_TILES && tileLayerRef.current) {
+      tileLayerRef.current.setUrl(tileUrlFor(resolvedTheme === "dark"));
+    }
+  }, [resolvedTheme]);
+
+  // مسیر برگشت: همین صفحه‌ای که الان هستی (با query فعلی)
   const returnTo = useMemo(() => {
     const qs = searchParams?.toString();
     return qs ? `${pathname}?${qs}` : pathname;
   }, [pathname, searchParams]);
 
-  // ✅ اگر url دستی پاس نشده بود، خودمون یک لینک درست بسازیم
+  // اگر url دستی پاس نشده بود، خودمون یک لینک درست بسازیم
   const href = useMemo(() => {
     if (url && url.trim()) return url;
-
     const qs = new URLSearchParams();
     qs.set("to", returnTo);
-
     if (hasLocation) {
       qs.set("lat", String(lat));
       qs.set("lng", String(lng));
     }
-
-    // ✅ دیفالت شما
     return `/AddEvent/location-picker?${qs.toString()}`;
   }, [url, returnTo, hasLocation, lat, lng]);
 
   return (
-    <section className="bg-surface rounded-2xl p-4 border border-line">
+    <section className="rounded-2xl border border-line bg-surface p-4">
       <RehashLabel required>موقعیت روی نقشه</RehashLabel>
 
-      <div className="w-full h-40 rounded-xl overflow-hidden border border-line relative">
+      <div className="relative h-40 w-full overflow-hidden rounded-xl border border-line bg-map-base">
         {hasLocation ? (
-            <MapView
-              key={hasLocation ? `${lat}-${lng}` : "no-location"}  // ✅ اضافه کن
-              mapStyle="/map-styles/persianv1.json"
-              style={{ width: "100%", height: "100%", direction: "ltr" }}
-              initialViewState={{
-                latitude: lat!,
-                longitude: lng!,
-                zoom: 15,
-              }}
-              interactive={false}
-            >
-
-            <Marker latitude={lat!} longitude={lng!} anchor="bottom">
-              <MapPin className="w-9 h-9 text-location drop-shadow-xl" fill="currentColor" strokeWidth={1.5} />
-            </Marker>
-          </MapView>
+          <>
+            {/* z-0 + isolate keeps Leaflet panes contained inside the preview box */}
+            <div ref={containerRef} className="absolute inset-0 z-0 isolate" />
+            {/* fixed center pin (map is non-interactive → center == the point) */}
+            <div className="pointer-events-none absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-full">
+              <MapPin
+                className="h-9 w-9 text-navy-900 drop-shadow-xl dark:text-accent"
+                fill="currentColor"
+                strokeWidth={1.5}
+              />
+            </div>
+          </>
         ) : (
-          <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-canvas text-content-muted text-sm">
-            <MapPin className="w-6 h-6" />
+          <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-canvas text-sm text-content-muted">
+            <MapPin className="h-6 w-6" />
             موقعیتی انتخاب نشده
           </div>
         )}
@@ -87,17 +123,13 @@ export default function LocationPicker({ lat, lng, error, url }: Props) {
 
       <Link
         href={href}
-        className="
-          mt-3 w-full flex items-center justify-center gap-2 text-center
-          bg-accent text-on-accent py-2.5 rounded-xl text-sm font-semibold
-          hover:opacity-90 transition-opacity
-        "
+        className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-accent py-2.5 text-center text-sm font-semibold text-on-accent transition-opacity hover:opacity-90"
       >
-        <MapPin className="w-4 h-4" />
+        <MapPin className="h-4 w-4" />
         انتخاب موقعیت روی نقشه
       </Link>
 
-      {error && <p className="text-danger text-xs mt-1">{error}</p>}
+      {error && <p className="mt-1 text-xs text-danger">{error}</p>}
     </section>
   );
 }

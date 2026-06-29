@@ -44,13 +44,15 @@ export function isActive(pathname: string, item: NavItem): boolean {
   return pathname === item.href || pathname.startsWith(item.href + "/");
 }
 
-/** Pre-login / onboarding routes are the only place the nav is hidden. */
+/** Pre-login / onboarding routes + focused full-screen task flows hide the nav. */
 export const CHROME_HIDDEN_PREFIXES = [
   "/welcome",
   "/login",
   "/signup",
   "/forgetpassword",
   "/profile/first-login",
+  // full-screen map picker: its own confirm bar owns the bottom edge
+  "/AddEvent/location-picker",
 ];
 
 export function shouldHideChrome(pathname: string): boolean {

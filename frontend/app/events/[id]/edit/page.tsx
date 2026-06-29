@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { create } from "zustand";
+import dynamic from "next/dynamic";
 import { Spinner } from "@heroui/react";
 
 import { apiFetch } from "@/lib/api";
@@ -14,7 +15,6 @@ import SubcategoryField from "@/app/(user)/AddEvent/components/SubCategoryField"
 import NameDescriptionFields from "@/app/(user)/AddEvent/components/NameDescriptionFields";
 import DateTimeField from "@/app/(user)/AddEvent/components/DateTimeField";
 import CapacityField from "@/app/(user)/AddEvent/components/CapacityField";
-import LocationPicker from "@/app/(user)/AddEvent/components/LocationPicker";
 import SubmitBar from "@/app/(user)/AddEvent/components/SubmitBar";
 import JalaliDateTimeSheet from "@/app/(user)/AddEvent/components/JalaliDateTimeSheet";
 
@@ -23,6 +23,17 @@ import RehashBackLink from "@/components/ui/navigation/RehashBackLink";
 
 import type { EventDetailsApi } from "@/lib/api/events";
 import { jalaliToGregorian } from "@/app/utils/date";
+
+// Leaflet (in the map preview) touches `window` at import → load client-only.
+const LocationPicker = dynamic(
+  () => import("@/app/(user)/AddEvent/components/LocationPicker"),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-40 w-full animate-pulse rounded-xl border border-line bg-haze" />
+    ),
+  }
+);
 
 type ActivityCategory = "sports" | "fun" | "intellectual";
 

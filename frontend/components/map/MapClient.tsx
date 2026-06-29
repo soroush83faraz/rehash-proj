@@ -4,14 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import L from "leaflet";
-import {
-  Button,
-  RangeCalendar,
-  Divider,
-  Input,
-  Listbox,
-  ListboxItem,
-} from "@heroui/react";
+import { Button, RangeCalendar, Divider, Input } from "@heroui/react";
 import { CalendarDate } from "@internationalized/date";
 import { I18nProvider } from "@react-aria/i18n";
 import { useTheme } from "next-themes";
@@ -30,23 +23,17 @@ import { ActivityIcon } from "@/components/ui/icons/Icons";
 import NearbyActivitiesDynamic from "../NearbyActivitiesDynamic";
 import FilterChip from "@/components/ui/forms/FilterChip";
 import MapCategoryPicker from "./MapCategoryPicker";
+import {
+  OFFLINE_TILES,
+  tileUrlFor,
+  TILE_ATTRIB,
+  placeMeta,
+  placeSecondary,
+  faDistance,
+  distanceKm,
+} from "./mapShared";
 
 const INITIAL = { lat: 35.7195, lng: 51.4078, zoom: 12 };
-
-// Keyless, no-cost raster tiles rendered by Leaflet as DOM <img> (NO WebGL).
-// Default: CARTO basemaps (Fastly CDN — more reachable than osm.org origin,
-// native light/dark). Set NEXT_PUBLIC_OFFLINE_TILES=1 to serve bundled tiles
-// from /public/tiles instead (fully offline, no network).
-const OFFLINE_TILES = process.env.NEXT_PUBLIC_OFFLINE_TILES === "1";
-const tileUrlFor = (dark: boolean) =>
-  OFFLINE_TILES
-    ? "/tiles/{z}/{x}/{y}.png"
-    : `https://{s}.basemaps.cartocdn.com/${
-        dark ? "dark_all" : "light_all"
-      }/{z}/{x}/{y}{r}.png`;
-const TILE_ATTRIB = OFFLINE_TILES
-  ? "© OpenStreetMap"
-  : "© OpenStreetMap, © CARTO";
 
 const getDistForZoom = (zoom: number): number => {
   if (zoom >= 16) return 0.09;
@@ -62,9 +49,11 @@ type GeocodeResult = {
   name: string;
   lat: number;
   lng: number;
+  bbox?: [number, number, number, number]; // [west, south, east, north]
   raw?: any;
   distanceKm?: number;
 };
+
 const CATEGORY_TABS: { id: ActivityCategory | ""; label: string }[] = [
   { id: "", label: "همه" },
   { id: "SPORTS", label: "ورزشی" },
@@ -79,18 +68,6 @@ function useDebouncedValue<T>(value: T, delayMs: number) {
     return () => clearTimeout(t);
   }, [value, delayMs]);
   return debounced;
-}
-
-function distanceKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
-  const R = 6371;
-  const dLat = ((b.lat - a.lat) * Math.PI) / 180;
-  const dLng = ((b.lng - a.lng) * Math.PI) / 180;
-  const lat1 = (a.lat * Math.PI) / 180;
-  const lat2 = (b.lat * Math.PI) / 180;
-  const s =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
-  return R * 2 * Math.atan2(Math.sqrt(s), Math.sqrt(1 - s));
 }
 
 /** Event pin rendered (via createRoot) into a Leaflet divIcon element. */
@@ -128,6 +105,7 @@ export default function MapClient() {
   const mapRef = useRef<L.Map | null>(null);
   const tileLayerRef = useRef<L.TileLayer | null>(null);
   const markersRef = useRef<{ marker: L.Marker; root: Root }[]>([]);
+  const placeMarkerRef = useRef<L.Marker | null>(null);
   const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState(false);
 
@@ -409,8 +387,14 @@ export default function MapClient() {
     (async () => {
       try {
         setIsSearchingPlaces(true);
+        let vb = "";
+        const map = mapRef.current;
+        if (map) {
+          const bnd = map.getBounds();
+          vb = `&viewbox=${bnd.getWest()},${bnd.getSouth()},${bnd.getEast()},${bnd.getNorth()}`;
+        }
         const res = await fetch(
-          `/api/geocode?q=${encodeURIComponent(q)}&countrycodes=ir&limit=15`,
+          `/api/geocode?q=${encodeURIComponent(q)}&countrycodes=ir&limit=8${vb}`,
           { signal: ac.signal }
         );
         if (!res.ok) {
@@ -458,7 +442,38 @@ export default function MapClient() {
   };
 
   const onSelectPlace = (p: GeocodeResult) => {
-    flyTo(p.lng, p.lat, 15);
+    const map = mapRef.current;
+    if (map) {
+      if (placeMarkerRef.current) {
+        placeMarkerRef.current.remove();
+        placeMarkerRef.current = null;
+      }
+      // fit to the place's bounds when available, else fly to the point
+      if (p.bbox) {
+        map.fitBounds(
+          [
+            [p.bbox[1], p.bbox[0]],
+            [p.bbox[3], p.bbox[2]],
+          ],
+          { maxZoom: 16, padding: [48, 48] }
+        );
+      } else {
+        map.flyTo([p.lat, p.lng], 16, { duration: 0.8 });
+      }
+      // drop a labeled temp pin so the user sees WHERE the result is
+      const icon = L.divIcon({
+        className: "rehash-place-pin",
+        html: '<div style="font-size:30px;line-height:1;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))">📍</div>',
+        iconSize: [30, 36],
+        iconAnchor: [15, 34],
+      });
+      const m = L.marker([p.lat, p.lng], { icon }).addTo(map);
+      m.bindPopup(
+        `<div dir="rtl" style="font-weight:700;font-family:inherit">${p.name}</div>`,
+        { closeButton: false, offset: [0, -28] }
+      ).openPopup();
+      placeMarkerRef.current = m;
+    }
     setIsSearchOpen(false);
   };
 
@@ -467,6 +482,10 @@ export default function MapClient() {
     setActiveSearchQuery("");
     setPlaceResults([]);
     placesAbortRef.current?.abort();
+    if (placeMarkerRef.current) {
+      placeMarkerRef.current.remove();
+      placeMarkerRef.current = null;
+    }
   };
 
   // ---- filter sheet open/apply ----
@@ -785,20 +804,45 @@ export default function MapClient() {
               <p className="px-2 text-caption text-content-muted">نتیجه‌ای پیدا نشد.</p>
             )}
             {placeResults.length > 0 && (
-              <Listbox aria-label="نتایج جستجو" className="px-0">
-                {placeResults.map((p) => (
-                  <ListboxItem
-                    key={p.id}
-                    onPress={() => onSelectPlace(p)}
-                    startContent={<Search className="h-4 w-4 text-content-muted" />}
-                    description={
-                      p.distanceKm != null ? `${p.distanceKm.toFixed(1)} کیلومتر` : undefined
-                    }
-                  >
-                    {p.name}
-                  </ListboxItem>
-                ))}
-              </Listbox>
+              <ul className="space-y-1">
+                {placeResults.map((p) => {
+                  const meta = placeMeta(p.raw);
+                  const secondary = [placeSecondary(p.raw), meta.label]
+                    .filter(Boolean)
+                    .join(" · ");
+                  const dist = faDistance(p.distanceKm);
+                  return (
+                    <li key={p.id}>
+                      <button
+                        type="button"
+                        onClick={() => onSelectPlace(p)}
+                        className="flex w-full items-center gap-3 rounded-[var(--radius-md)] px-3 py-2.5 text-right transition-colors hover:bg-content/5"
+                      >
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-haze text-lg">
+                          {meta.icon}
+                        </span>
+                        <span className="flex min-w-0 flex-1 flex-col">
+                          <span className="flex items-center justify-between gap-2">
+                            <span className="truncate text-subhead font-semibold text-content">
+                              {p.name}
+                            </span>
+                            {dist && (
+                              <span className="shrink-0 text-micro text-content-muted">
+                                {dist}
+                              </span>
+                            )}
+                          </span>
+                          {secondary && (
+                            <span className="truncate text-caption text-content-muted">
+                              {secondary}
+                            </span>
+                          )}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
             )}
           </div>
         </div>

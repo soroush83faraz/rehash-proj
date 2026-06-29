@@ -10,13 +10,21 @@ import SubcategoryField from "./components/SubCategoryField";
 import NameDescriptionFields from "./components/NameDescriptionFields";
 import DateTimeField from "./components/DateTimeField";
 import CapacityField from "./components/CapacityField";
-import LocationPicker from "./components/LocationPicker";
 import SubmitBar from "./components/SubmitBar";
 import JalaliDateTimeSheet from "./components/JalaliDateTimeSheet";
 import { useSearchParams } from "next/navigation";
 import { create } from "zustand";
 import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
 import { jalaliToGregorian } from "@/app/utils/date";
+
+// Leaflet (in the map preview) touches `window` at import → load client-only.
+const LocationPicker = dynamic(() => import("./components/LocationPicker"), {
+  ssr: false,
+  loading: () => (
+    <div className="h-40 w-full animate-pulse rounded-xl border border-line bg-haze" />
+  ),
+});
 
 // -----------------------------
 // Types
