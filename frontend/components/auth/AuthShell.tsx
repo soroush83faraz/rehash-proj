@@ -1,10 +1,11 @@
 "use client";
 
 import React from "react";
-import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
-import { ChevronRight, MapPin } from "lucide-react";
+import { MapPin } from "lucide-react";
 import LivingPin from "@/components/ui/brand/LivingPin";
+import RehashBackButton from "@/components/ui/navigation/RehashBackButton";
+import RehashBackLink from "@/components/ui/navigation/RehashBackLink";
 
 type AuthShellProps = {
   /** big greeting headline shown under the brand (content-design: warm) */
@@ -33,24 +34,21 @@ export default function AuthShell({
   const reduce = useReducedMotion();
 
   const Back = () => {
-    if (!backHref && !onBack) return null;
-    const cls =
-      "absolute top-4 right-4 z-20 inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-2 text-sm text-white/90 backdrop-blur transition hover:bg-white/20";
-    const inner = (
-      <>
-        <ChevronRight className="h-4 w-4" />
-        بازگشت
-      </>
-    );
-    return backHref ? (
-      <Link href={backHref} className={cls}>
-        {inner}
-      </Link>
-    ) : (
-      <button type="button" onClick={onBack} className={cls}>
-        {inner}
-      </button>
-    );
+    if (backHref) {
+      return (
+        <div className="absolute right-4 top-4 z-20">
+          <RehashBackLink href={backHref} variant="glass" />
+        </div>
+      );
+    }
+    if (onBack) {
+      return (
+        <div className="absolute right-4 top-4 z-20">
+          <RehashBackButton onClick={onBack} variant="glass" />
+        </div>
+      );
+    }
+    return null;
   };
 
   return (
