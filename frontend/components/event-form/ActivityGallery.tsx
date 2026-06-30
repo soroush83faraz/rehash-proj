@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { useTheme } from "next-themes";
 import { Search } from "lucide-react";
 import EmptyState from "@/components/ui/feedback/EmptyState";
 import Skeleton from "@/components/ui/feedback/Skeleton";
@@ -68,9 +67,8 @@ export default function ActivityGallery({
   const [tab, setTab] = useState<ActivityCategory>("SPORTS");
   const [webgl, setWebgl] = useState<boolean | null>(null);
   const prefilled = useRef(false);
-  const { resolvedTheme } = useTheme();
-  // labels sit on the page background, so colour them per theme for contrast
-  const labelColor = resolvedTheme === "dark" ? "#ecf2fa" : "#0e1e3c";
+  // labels overlay the photos → white with a baked-in dark shadow reads in both themes
+  const labelColor = "#ffffff";
 
   useEffect(() => {
     setWebgl(hasWebGL());
@@ -156,7 +154,7 @@ export default function ActivityGallery({
           <div className="relative h-[300px] w-full" style={{ touchAction: "pan-y" }}>
             {webgl ? (
               <CircularGallery
-                key={`${tab}-${resolvedTheme}`}
+                key={tab}
                 items={galleryItems}
                 initialIndex={initialIndex}
                 onActiveChange={(i) => {

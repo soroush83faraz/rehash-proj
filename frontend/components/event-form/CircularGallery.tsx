@@ -65,14 +65,19 @@ function createTextTexture(gl: any, text: string, font: string, color: string) {
   const metrics = context.measureText(text);
   const textWidth = Math.ceil(metrics.width);
   const textHeight = Math.ceil(getFontSize(font) * 1.4);
-  canvas.width = textWidth + 24;
-  canvas.height = textHeight + 24;
+  canvas.width = textWidth + 56;
+  canvas.height = textHeight + 40;
+  // resizing the canvas resets context state → re-apply font + style
   context.font = font;
   context.fillStyle = color;
   context.textBaseline = "middle";
   context.textAlign = "center";
   context.direction = "rtl";
   context.clearRect(0, 0, canvas.width, canvas.height);
+  // soft shadow so the label stays readable over any photo it overlays
+  context.shadowColor = "rgba(0,0,0,0.6)";
+  context.shadowBlur = 12;
+  context.shadowOffsetY = 1;
   context.fillText(text, canvas.width / 2, canvas.height / 2);
   const texture = new Texture(gl, { generateMipmaps: false });
   texture.image = canvas;
@@ -90,6 +95,10 @@ class Title {
     const { texture, width, height } = createTextTexture(this.gl, this.text, this.font, this.textColor);
     const geometry = new Plane(this.gl);
     const program = new Program(this.gl, {
+      // depthTest/Write off + a small z-offset so the label always draws ON TOP
+      // of the image it overlays (otherwise it z-fights / is occluded).
+      depthTest: false,
+      depthWrite: false,
       vertex: `attribute vec3 position; attribute vec2 uv; uniform mat4 modelViewMatrix; uniform mat4 projectionMatrix; varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
       fragment: `precision highp float; uniform sampler2D tMap; varying vec2 vUv; void main(){ vec4 color = texture2D(tMap, vUv); if(color.a < 0.1) discard; gl_FragColor = color; }`,
       uniforms: { tMap: { value: texture } },
@@ -97,10 +106,12 @@ class Title {
     });
     this.mesh = new Mesh(this.gl, { geometry, program });
     const aspect = width / height;
-    const textHeight = this.plane.scale.y * 0.13;
+    // larger label, positioned over the TOP of the image
+    const textHeight = this.plane.scale.y * 0.2;
     const textWidth = textHeight * aspect;
     this.mesh.scale.set(textWidth, textHeight, 1);
-    this.mesh.position.y = -this.plane.scale.y * 0.5 - textHeight * 0.5 - 0.05;
+    this.mesh.position.y = this.plane.scale.y * 0.5 - textHeight * 0.5 - 0.06;
+    this.mesh.position.z = 0.1; // in front of the image plane
     this.mesh.setParent(this.plane);
   }
 }
@@ -338,7 +349,7 @@ export default function CircularGallery({
   bend = 2.4,
   textColor = "#ffffff",
   borderRadius = 0.06,
-  font = "bold 28px Vazirmatn",
+  font = "bold 42px Vazirmatn",
   fontUrl = "/fonts/Vazirmatn-Bold.woff2",
   scrollSpeed = 2,
   scrollEase = 0.05,

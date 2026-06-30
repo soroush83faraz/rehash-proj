@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
-import { CalendarClock, ChevronLeft, MapPin } from "lucide-react";
+import { CalendarClock, ChevronLeft } from "lucide-react";
 
 import RehashBackLink from "@/components/ui/navigation/RehashBackLink";
 import SubmitBar from "@/app/(user)/AddEvent/components/SubmitBar";
@@ -106,68 +106,54 @@ export default function EventForm({
         )}
       </div>
 
-      {/* continuous form — borderless fields divided by hairlines, no boxy cards */}
-      <div className="mx-auto mt-6 max-w-md px-5">
-        <div className="divide-y divide-line">
-          {/* name */}
-          <div id="fld-name" className="scroll-mt-24 py-4">
-            <input
-              aria-label="نام رویداد"
-              value={form.name}
-              onChange={(e) => onChange({ name: e.target.value })}
-              placeholder="نام رویداد را بنویس"
-              className="w-full bg-transparent text-right text-subhead font-semibold text-content outline-none placeholder:font-normal placeholder:text-content-muted"
-            />
-            {errors.name && <p role="alert" className="mt-2 text-caption text-danger">{errors.name}</p>}
-          </div>
+      {/* fields — labeled, filled controls (clearly distinct, uniform) */}
+      <div className="mx-auto mt-8 max-w-md space-y-5 px-5">
+        <Field id="name" label="نام رویداد" required error={errors.name}>
+          <input
+            aria-label="نام رویداد"
+            value={form.name}
+            onChange={(e) => onChange({ name: e.target.value })}
+            placeholder="مثلاً فوتبال دوستانهٔ جمعه"
+            className={FILLED}
+          />
+        </Field>
 
-          {/* description */}
-          <div className="py-4">
-            <textarea
-              aria-label="توضیحات"
-              value={form.description}
-              onChange={(e) => onChange({ description: e.target.value })}
-              rows={2}
-              placeholder="توضیح کوتاه (اختیاری)"
-              className="w-full resize-none bg-transparent text-right text-body text-content outline-none placeholder:text-content-muted"
-            />
-          </div>
+        <Field id="description" label="توضیحات" hint="اختیاری">
+          <textarea
+            aria-label="توضیحات"
+            value={form.description}
+            onChange={(e) => onChange({ description: e.target.value })}
+            rows={3}
+            placeholder="جزئیاتی که شرکت‌کننده‌ها باید بدانند"
+            className={`${FILLED} resize-none`}
+          />
+        </Field>
 
-          {/* date & time */}
+        <Field id="startTime" label="زمان شروع" required error={errors.startTime}>
           <button
-            id="fld-startTime"
             type="button"
             onClick={() => setIsDateOpen(true)}
-            className="flex w-full scroll-mt-24 items-center justify-between gap-3 py-4 text-right"
+            className={`${FILLED} flex items-center justify-between gap-3`}
           >
             <span className="flex items-center gap-3">
               <CalendarClock className="h-5 w-5 shrink-0 text-content-muted" />
-              <span className="flex flex-col">
-                <span className="text-label text-content-muted">زمان شروع</span>
-                <span className={`text-subhead font-semibold ${form.startTime ? "text-content" : "text-content-muted"}`}>
-                  {form.startTime || "انتخاب تاریخ و ساعت"}
-                </span>
+              <span className={form.startTime ? "text-content" : "text-content-muted"}>
+                {form.startTime || "انتخاب تاریخ و ساعت"}
               </span>
             </span>
             <ChevronLeft className="h-5 w-5 shrink-0 text-content-muted" />
           </button>
-          {errors.startTime && <p role="alert" className="-mt-2 pb-1 text-caption text-danger">{errors.startTime}</p>}
+        </Field>
 
-          {/* capacity */}
-          <div id="fld-capacity" className="scroll-mt-24 py-4">
+        <Field id="capacity" label="ظرفیت" required hint="حداکثر شرکت‌کننده‌ها" error={errors.capacity}>
+          <div className="rounded-[var(--radius-md)] bg-haze px-4 py-2.5">
             <CapacityStepper value={form.capacity} onChange={(capacity) => onChange({ capacity })} />
-            {errors.capacity && <p role="alert" className="mt-2 text-caption text-danger">{errors.capacity}</p>}
           </div>
+        </Field>
 
-          {/* location */}
-          <div id="fld-location" className="scroll-mt-24 py-4">
-            <div className="mb-3 flex items-center gap-3">
-              <MapPin className="h-5 w-5 text-content-muted" />
-              <span className="text-subhead font-semibold text-content">مکان روی نقشه</span>
-            </div>
-            <LocationPicker bare lat={form.lat} lng={form.lng} url={pickerUrl} error={errors.location} />
-          </div>
-        </div>
+        <Field id="location" label="مکان روی نقشه" required error={errors.location}>
+          <LocationPicker bare lat={form.lat} lng={form.lng} url={pickerUrl} />
+        </Field>
       </div>
 
       <SubmitBar isLoading={isSubmitting} onSubmit={submit} text={submitLabel} />
@@ -181,6 +167,39 @@ export default function EventForm({
           setIsDateOpen(false);
         }}
       />
+    </div>
+  );
+}
+
+const FILLED =
+  "w-full rounded-[var(--radius-md)] border border-transparent bg-haze px-4 py-3 text-right text-body text-content outline-none transition-colors placeholder:text-content-muted focus:border-accent";
+
+function Field({
+  id,
+  label,
+  required,
+  hint,
+  error,
+  children,
+}: {
+  id: string;
+  label: string;
+  required?: boolean;
+  hint?: string;
+  error?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div id={`fld-${id}`} className="scroll-mt-24 space-y-2">
+      <div className="flex items-baseline justify-between gap-3">
+        <label className="text-label font-semibold text-content">
+          {label}
+          {required && <span className="text-danger"> *</span>}
+        </label>
+        {hint && <span className="text-caption text-content-muted">{hint}</span>}
+      </div>
+      {children}
+      {error && <p role="alert" className="text-caption text-danger">{error}</p>}
     </div>
   );
 }

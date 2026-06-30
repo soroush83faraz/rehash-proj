@@ -1,19 +1,21 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 export type WheelItem = { value: number; label: string };
 
 const ITEM_H = 40; // px per row
 const VISIBLE = 5; // odd → one centered slot
 const PAD = (VISIBLE - 1) / 2;
-const COPIES = 7; // for loop mode: enough buffer either side of the middle copy
+const COPIES = 7; // loop mode: buffer copies either side of the middle copy
 const MID = Math.floor(COPIES / 2);
 
 /**
  * One iOS-style spinner column. Native scroll + CSS scroll-snap; the centered item
  * is the selection. With `loop`, items repeat and the scroll silently wraps back to
- * the middle copy on settle → an endless wheel. Reduced-motion → instant snaps.
+ * the middle copy → an endless wheel that scrolls both ways from the first frame.
+ * Emphasis is by POSITION (only the centered row), so duplicated copies never all
+ * light up. Reduced-motion → instant snaps.
  */
 export default function WheelColumn({
   items,
@@ -31,6 +33,9 @@ export default function WheelColumn({
   const ref = useRef<HTMLDivElement | null>(null);
   const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const programmatic = useRef(false);
+  const seeded = useRef(false);
+  const centerRef = useRef(0); // virtual index currently centered
+  const [centerV, setCenterV] = useState(0);
 
   const len = items.length;
   const list = loop ? Array.from({ length: COPIES * len }, (_, i) => items[i % len]) : items;
@@ -43,31 +48,43 @@ export default function WheelColumn({
     [items]
   );
 
-  const scrollToVirtual = useCallback((vIndex: number, smooth: boolean) => {
-    const el = ref.current;
-    if (!el) return;
-    const reduce =
-      typeof window !== "undefined" &&
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    programmatic.current = true;
-    el.scrollTo({ top: vIndex * ITEM_H, behavior: smooth && !reduce ? "smooth" : "auto" });
-    if (settleTimer.current) clearTimeout(settleTimer.current);
-    settleTimer.current = setTimeout(
-      () => {
-        programmatic.current = false;
-      },
-      smooth && !reduce ? 320 : 60
-    );
+  const setCenter = useCallback((v: number) => {
+    centerRef.current = v;
+    setCenterV(v);
   }, []);
 
-  // center the column on the external value (seed on mount / re-clamp)
+  const scrollToVirtual = useCallback(
+    (vIndex: number, smooth: boolean) => {
+      const el = ref.current;
+      if (!el) return;
+      const reduce =
+        typeof window !== "undefined" &&
+        window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      programmatic.current = true;
+      setCenter(vIndex);
+      el.scrollTo({ top: vIndex * ITEM_H, behavior: smooth && !reduce ? "smooth" : "auto" });
+      if (settleTimer.current) clearTimeout(settleTimer.current);
+      settleTimer.current = setTimeout(
+        () => {
+          programmatic.current = false;
+        },
+        smooth && !reduce ? 320 : 60
+      );
+    },
+    [setCenter]
+  );
+
+  // seed on the external value; FIRST seed goes to the middle copy so the wheel is
+  // immediately infinite in both directions.
   useEffect(() => {
     const real = realIndexOf(value);
     if (loop) {
-      const el = ref.current;
-      // keep within the current copy if we already have a position, else use middle
-      const curCopy = el ? Math.floor(Math.round(el.scrollTop / ITEM_H) / len) : MID;
-      const copy = curCopy >= 0 && curCopy < COPIES ? curCopy : MID;
+      let copy = MID;
+      if (seeded.current && ref.current) {
+        const cur = Math.floor(Math.round(ref.current.scrollTop / ITEM_H) / len);
+        if (cur >= 0 && cur < COPIES) copy = cur;
+      }
+      seeded.current = true;
       scrollToVirtual(copy * len + real, false);
     } else {
       scrollToVirtual(real, false);
@@ -75,31 +92,35 @@ export default function WheelColumn({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, items]);
 
-  const handleSettle = useCallback(() => {
-    const el = ref.current;
-    if (!el || programmatic.current) return;
-    const vIndex = Math.round(el.scrollTop / ITEM_H);
-    const clampedV = Math.min(Math.max(0, vIndex), list.length - 1);
-    const real = ((clampedV % len) + len) % len;
-
-    // loop: if we drifted to an outer copy, jump back to the middle copy silently
-    if (loop) {
-      const copy = Math.floor(clampedV / len);
-      if (copy <= 0 || copy >= COPIES - 1) {
-        programmatic.current = true;
-        el.scrollTop = (MID * len + real) * ITEM_H;
-        requestAnimationFrame(() => (programmatic.current = false));
-      }
-    }
-
-    const next = items[real]?.value;
-    if (next != null && next !== value) onChange(next);
-  }, [items, len, list.length, loop, onChange, value]);
-
   const onScroll = useCallback(() => {
+    const el = ref.current;
+    if (el) {
+      const v = Math.round(el.scrollTop / ITEM_H);
+      if (v !== centerRef.current) setCenter(v);
+    }
     if (settleTimer.current) clearTimeout(settleTimer.current);
-    settleTimer.current = setTimeout(handleSettle, 120);
-  }, [handleSettle]);
+    settleTimer.current = setTimeout(() => {
+      const node = ref.current;
+      if (!node || programmatic.current) return;
+      const vIndex = Math.round(node.scrollTop / ITEM_H);
+      const clampedV = Math.min(Math.max(0, vIndex), list.length - 1);
+      const real = ((clampedV % len) + len) % len;
+
+      if (loop) {
+        const copy = Math.floor(clampedV / len);
+        if (copy <= 0 || copy >= COPIES - 1) {
+          programmatic.current = true;
+          const newV = MID * len + real;
+          node.scrollTop = newV * ITEM_H;
+          setCenter(newV);
+          requestAnimationFrame(() => (programmatic.current = false));
+        }
+      }
+
+      const next = items[real]?.value;
+      if (next != null && next !== value) onChange(next);
+    }, 120);
+  }, [items, len, list.length, loop, onChange, setCenter, value]);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     const i = realIndexOf(value);
@@ -132,16 +153,16 @@ export default function WheelColumn({
       />
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-x-0 z-10 border-y border-accent/40"
+        className="pointer-events-none absolute inset-x-0 z-10 border-y border-accent/50"
         style={{ top: PAD * ITEM_H, height: ITEM_H }}
       />
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[80px] bg-gradient-to-b from-surface to-transparent"
+        className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[72px] bg-gradient-to-b from-surface via-surface/80 to-transparent"
       />
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-[80px] bg-gradient-to-t from-surface to-transparent"
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-[72px] bg-gradient-to-t from-surface via-surface/80 to-transparent"
       />
 
       <div
@@ -152,18 +173,18 @@ export default function WheelColumn({
       >
         <div style={{ height: PAD * ITEM_H }} />
         {list.map((it, vi) => {
-          const active = !programmatic.current && it.value === value;
+          const active = vi === centerV;
           return (
             <div
               key={vi}
               role="option"
               aria-selected={active}
               onClick={() => {
-                if (loop) scrollToVirtual(vi, true);
+                scrollToVirtual(vi, true);
                 if (it.value !== value) onChange(it.value);
               }}
-              className={`flex items-center justify-center tabular-nums transition-colors ${
-                active ? "text-subhead font-bold text-content" : "text-body text-content-muted/70"
+              className={`flex items-center justify-center tabular-nums transition-[color,font-weight] ${
+                active ? "text-subhead font-bold text-content" : "text-body font-medium text-content/75"
               }`}
               style={{ height: ITEM_H, scrollSnapAlign: "center", cursor: "pointer" }}
             >
