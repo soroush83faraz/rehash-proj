@@ -147,16 +147,22 @@ export default function AuthField({
           )}
         </div>
 
-        {/* floating label */}
+        {/* floating label — notches the border (animated bg) so the
+            outline never strikes through the text */}
         <motion.label
           htmlFor={id}
-          className="pointer-events-none absolute select-none font-medium"
+          className="pointer-events-none absolute select-none rounded font-medium leading-none"
           initial={false}
           animate={{
-            top: floated ? -10 : 18,
-            right: floated ? 14 : icon ? 50 : 16,
+            top: floated ? -8 : 18,
+            right: floated ? 12 : icon ? 50 : 16,
             fontSize: floated ? 12 : 15,
             color: floated ? labelColor : "var(--content-muted)",
+            backgroundColor: floated ? "var(--bg-surface)" : "rgba(0,0,0,0)",
+            paddingLeft: floated ? 6 : 0,
+            paddingRight: floated ? 6 : 0,
+            paddingTop: floated ? 2 : 0,
+            paddingBottom: floated ? 2 : 0,
           }}
           transition={{ duration: 0.16, ease: [0.2, 0, 0, 1] }}
         >
