@@ -5,8 +5,7 @@ import { useRouter } from "next/navigation";
 import { AtSign, KeyRound, ShieldCheck } from "lucide-react";
 
 import AuthShell from "@/components/auth/AuthShell";
-import RehashForm from "@/components/ui/forms/rehashform";
-import RehashButton from "@/components/ui/buttons/RehashButton";
+import AuthForm, { validators } from "@/components/auth/AuthForm";
 import { showRehashToast } from "@/components/ui/feedback/rehashToast";
 import OtpVerification from "@/components/auth/OtpVerification";
 import { apiFetch } from "@/lib/api";
@@ -21,14 +20,9 @@ export default function ForgotPasswordPage() {
 
   const [step, setStep] = useState<Step>("request");
   const [identifier, setIdentifier] = useState<string>("");
-  const [requestValues, setRequestValues] = useState<Record<string, string>>(
-    {}
-  );
 
-  const handleRequestSubmit = async (
-    values: Record<string, FormDataEntryValue>
-  ) => {
-    const input = String(values.identifier);
+  const handleRequestSubmit = async (values: Record<string, string>) => {
+    const input = values.identifier;
     setIdentifier(input);
 
     const res = await apiFetch("/auth/send-otp", {
@@ -72,10 +66,7 @@ export default function ForgotPasswordPage() {
     const json = await res.json();
 
     if (!res.ok) {
-      showRehashToast({
-        message: json?.error || "کد وارد شده درست نیست",
-        type: "error",
-      });
+      showRehashToast({ message: json?.error || "کد وارد شده درست نیست", type: "error" });
       return;
     }
     setAuth(json.accessToken, json.user);
@@ -107,36 +98,21 @@ export default function ForgotPasswordPage() {
       icon={<KeyRound className="h-10 w-10" strokeWidth={2.2} />}
       backHref="/login"
     >
-      <RehashForm
-        formId="request-otp-form"
-        size="lg"
-        className="flex w-full flex-col gap-4"
+      <AuthForm
+        submitLabel="ارسال کد"
         onSubmit={handleRequestSubmit}
-        onValuesChange={setRequestValues}
-        initialValues={requestValues}
         fields={[
           {
             name: "identifier",
             label: "ایمیل یا شماره موبایل",
-            placeholder: "example@gmail.com یا ۰۹۱۲۳۴۵۶۷۸۹",
-            isRequired: true,
-            autoComplete: "email",
-            validationType: "emailOrIranPhone",
-            errorMessage: "لطفاً ایمیل یا شماره موبایل را وارد کنید",
-            patternErrorMessage: "ایمیل یا شماره موبایل معتبر وارد کنید",
-            startIcon: <AtSign className="h-5 w-5 text-content-muted" />,
+            ltr: true,
+            inputMode: "email",
+            autoComplete: "username",
+            icon: <AtSign className="h-5 w-5" />,
+            validate: validators.emailOrPhone,
           },
         ]}
       />
-
-      <div className="mt-5">
-        <RehashButton
-          text="ارسال کد"
-          customSize="medium"
-          type="submit"
-          form="request-otp-form"
-        />
-      </div>
     </AuthShell>
   );
 }
