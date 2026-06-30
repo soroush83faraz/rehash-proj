@@ -1,41 +1,28 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { AtSign, Lock, ShieldCheck } from "lucide-react";
 
+import AuthShell from "@/components/auth/AuthShell";
 import RehashForm from "@/components/ui/forms/rehashform";
 import RehashButton from "@/components/ui/buttons/RehashButton";
-import Link from "next/link";
-
-import RehashTitle from "@/components/ui/typography/RehashTitle";
-import RehashText from "@/components/ui/typography/RehashText";
 import { showRehashToast } from "@/components/ui/feedback/rehashToast";
-
 import OtpVerification from "@/components/auth/OtpVerification";
-import RehashBackLink from "@/components/ui/navigation/RehashBackLink";
-import RehashBackButton from "@/components/ui/navigation/RehashBackButton";
 import { apiFetch } from "@/lib/api";
-import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/store/auth";
 
 // 🔹 helper to delete a pending user
 async function deletePendingUser(pendingUserId: string) {
   if (!pendingUserId) return;
-
   try {
-    const res = await apiFetch("/auth/pending-delete", {
+    await apiFetch("/auth/pending-delete", {
       method: "POST",
       body: JSON.stringify({ pendingUserId }),
     });
-
-    const json = await res.json();
-
-    if (!res.ok) {
-      console.error("Failed to delete pending user:", json);
-    } else {
-      console.log("Pending user deleted:", json);
-    }
-  } catch (err) {
-    console.error("Error while deleting pending user:", err);
+  } catch {
+    // best-effort cleanup
   }
 }
 
@@ -43,19 +30,16 @@ export default function Signup() {
   const [step, setStep] = useState<"form" | "verify">("form");
   const [identifier, setIdentifier] = useState<string>("");
   const [formValues, setFormValues] = useState<Record<string, string>>({});
-
   const [pendingUserId, setPendingUserId] = useState<string>("");
 
   const formId = "signup-form";
   const router = useRouter();
   const setAuth = useAuthStore((s) => s.setAuth);
 
-  // 🔒 when leaving the page (component unmount), delete pending user if still pending
+  // 🔒 delete pending user if the page unmounts while still pending
   useEffect(() => {
     return () => {
-      if (pendingUserId) {
-        void deletePendingUser(pendingUserId);
-      }
+      if (pendingUserId) void deletePendingUser(pendingUserId);
     };
   }, [pendingUserId]);
 
@@ -63,33 +47,30 @@ export default function Signup() {
   const handleBackToForm = () => {
     if (pendingUserId) {
       void deletePendingUser(pendingUserId);
-      setPendingUserId(""); // clear local state so we don't try again on unmount
+      setPendingUserId("");
     }
     setStep("form");
   };
 
   const handleSubmit = async (values: Record<string, FormDataEntryValue>) => {
-    // 1) Check availability
+    // 1) availability
     const existingRes = await apiFetch("/auth/check-exist", {
       method: "POST",
       body: JSON.stringify({ identifier: values.email }),
     });
-
     const existingData = await existingRes.json();
-    console.log(existingData);
 
     if (existingData.status !== "available") {
       showRehashToast({
-        message: "شماره یا ایمیل در دسترس نیست",
+        message: "این ایمیل یا شماره قبلاً ثبت شده",
         type: "error",
       });
       return;
     }
 
-    // keep identifier on UI
     setIdentifier(values.email as string);
 
-    // 2) Create pending user
+    // 2) create pending user
     const sendCodeRes = await apiFetch("/auth/pending-register", {
       method: "POST",
       body: JSON.stringify({
@@ -97,31 +78,24 @@ export default function Signup() {
         password: values.password,
       }),
     });
-
     const sendCodeJson = await sendCodeRes.json();
-    console.log(sendCodeJson);
 
     if (!sendCodeRes.ok) {
       showRehashToast({
-        message: sendCodeJson?.error || "خطا در ایجاد کاربر در انتظار",
+        message: sendCodeJson?.error || "خطا در ایجاد حساب",
         type: "error",
       });
       return;
     }
 
-    // store pending user id so we can verify OR delete it later
     setPendingUserId(sendCodeJson.pendingUserId);
 
-    // 3) Send OTP
+    // 3) send OTP
     const otpRes = await apiFetch("/auth/register/send-code", {
       method: "POST",
-      body: JSON.stringify({
-        pendingUserId: sendCodeJson.pendingUserId,
-      }),
+      body: JSON.stringify({ pendingUserId: sendCodeJson.pendingUserId }),
     });
-
     const otpJson = await otpRes.json();
-    console.log(otpJson);
 
     if (!otpRes.ok) {
       showRehashToast({
@@ -139,9 +113,7 @@ export default function Signup() {
       method: "POST",
       body: JSON.stringify({ pendingUserId }),
     });
-
     const json = await res.json();
-
     if (!res.ok) {
       showRehashToast({
         message: json?.error || "ارسال کد ناموفق بود",
@@ -149,134 +121,111 @@ export default function Signup() {
       });
       return;
     }
-
-    showRehashToast({
-      message: "کد جدید ارسال شد",
-      type: "success",
-    });
+    showRehashToast({ message: "کد جدید فرستادیم", type: "success" });
   };
 
   const handleOtpSubmit = async (otp: string) => {
     const res = await apiFetch("/auth/register/verify-code", {
       method: "POST",
-      body: JSON.stringify({
-        pendingUserId,
-        code: otp,
-      }),
+      body: JSON.stringify({ pendingUserId, code: otp }),
     });
-
     const json = await res.json();
-    console.log(json);
 
     if (!res.ok) {
       showRehashToast({
-        message: json?.error || "کد وارد شده صحیح نیست",
+        message: json?.error || "کد وارد شده درست نیست",
         type: "error",
       });
       return;
     }
 
-    // ✅ user is now verified → this is no longer a "pending" user
-    setPendingUserId("");
-
+    setPendingUserId(""); // verified → no longer pending
     setAuth(json.accessToken, json.user);
-    showRehashToast({
-      message: "ثبت نام با موفقیت انجام شد",
-      type: "success",
-    });
-
+    showRehashToast({ message: "حسابت ساخته شد 🎉", type: "success" });
     router.push("/profile/first-login");
   };
 
+  if (step === "verify") {
+    return (
+      <AuthShell
+        title="کد تأیید"
+        subtitle={`کد ۶ رقمی رو به ${identifier} فرستادیم`}
+        icon={<ShieldCheck className="h-10 w-10" strokeWidth={2.2} />}
+        onBack={handleBackToForm}
+      >
+        <OtpVerification
+          initialSeconds={60}
+          onSubmitOtp={handleOtpSubmit}
+          onResend={handleResend}
+        />
+      </AuthShell>
+    );
+  }
+
   return (
-    <main>
-      {/* Back Button Row */}
-      <div className="mb-4">
-        {step === "form" ? (
-          // Back to home → pending-delete handled by unmount effect
-          <RehashBackLink href="/" />
-        ) : (
-          // Back to step 1 inside the same page → delete pending user
-          <RehashBackButton onClick={handleBackToForm} />
-        )}
+    <AuthShell
+      title="بزن بریم بسازیم!"
+      subtitle="یه حساب بساز و وارد ماجرا شو — چند ثانیه بیشتر نیست"
+      backHref="/welcome"
+    >
+      <RehashForm
+        formId={formId}
+        size="lg"
+        className="flex w-full flex-col gap-4"
+        onSubmit={handleSubmit}
+        onValuesChange={setFormValues}
+        initialValues={formValues}
+        fields={[
+          {
+            name: "email",
+            label: "ایمیل یا شماره موبایل",
+            placeholder: "example@gmail.com یا ۰۹۱۲۳۴۵۶۷۸۹",
+            type: "text",
+            isRequired: true,
+            validationType: "emailOrIranPhone",
+            patternErrorMessage: "ایمیل یا شماره موبایل معتبر وارد کنید",
+            errorMessage: "لطفا یک ایمیل معتبر وارد کنید",
+            startIcon: <AtSign className="h-5 w-5 text-content-muted" />,
+          },
+          {
+            name: "password",
+            label: "رمز عبور",
+            placeholder: "حداقل ۸ کاراکتر",
+            type: "password",
+            isRequired: true,
+            errorMessage: "رمز عبور را درست وارد کنید",
+            startIcon: <Lock className="h-5 w-5 text-content-muted" />,
+          },
+          {
+            name: "confirmPassword",
+            label: "تکرار رمز عبور",
+            placeholder: "رمزت رو دوباره بنویس",
+            type: "password",
+            isRequired: true,
+            errorMessage: "رمز عبور را تکرار کنید",
+            startIcon: <ShieldCheck className="h-5 w-5 text-content-muted" />,
+          },
+        ]}
+      />
+
+      <div className="mt-5">
+        <RehashButton
+          text="ساخت حساب"
+          customSize="medium"
+          type="submit"
+          form={formId}
+        />
       </div>
 
-      {/* STEP 1 — FORM */}
-      {step === "form" && (
-        <div className="min-h-dvh flex flex-col items-center justify-center px-4 bg-canvas">
-          <RehashTitle className="mb-6 text-center">
-            ثبت نام در Rehash
-          </RehashTitle>
-
-          <RehashForm
-            onSubmit={handleSubmit}
-            onValuesChange={setFormValues}
-            initialValues={formValues}
-            formId={formId}
-            fields={[
-              {
-                name: "email",
-                label: "ایمیل یا شماره",
-                placeholder: "09123456789 یا example@gmail.com",
-                type: "text",
-                isRequired: true,
-                validationType: "emailOrIranPhone",
-                patternErrorMessage: "ایمیل یا شماره موبایل معتبر وارد کنید",
-                errorMessage: "لطفا یک ایمیل معتبر وارد کنید",
-              },
-              {
-                name: "password",
-                label: "رمز عبور",
-                placeholder: "حداقل ۸ کاراکتر",
-                type: "password",
-                isRequired: true,
-                errorMessage: "رمز عبور را درست وارد کنید",
-              },
-              {
-                name: "confirmPassword",
-                label: "تکرار رمز عبور",
-                placeholder: "رمز خود را تکرار کنید",
-                type: "password",
-                isRequired: true,
-                errorMessage: "رمز عبور را تکرار کنید",
-              },
-            ]}
-          />
-
-          <div className="w-full max-w-xs mt-4">
-            <RehashButton
-              text="ثبت نام"
-              customColor="green"
-              customSize="medium"
-              type="submit"
-              form={formId}
-            />
-          </div>
-
-          <div className="flex items-center justify-center gap-1 text-sm mt-4">
-            <RehashText>قبلاً ثبت‌نام کردی؟</RehashText>
-            <Link
-              href="/login"
-              className="font-semibold text-navy-700 dark:text-gold-400 hover:opacity-80"
-            >
-              ورود
-            </Link>
-          </div>
-        </div>
-      )}
-
-      {/* STEP 2 — OTP */}
-      {step === "verify" && (
-        <div dir="rtl">
-          <OtpVerification
-            title="کد تأیید ثبت نام"
-            subtitle={`کد برای ${identifier} ارسال شد`}
-            initialSeconds={60}
-            onSubmitOtp={handleOtpSubmit}
-            onResend={handleResend}
-          />
-        </div>
-      )}
-    </main>
+      <div className="mt-5 flex items-center justify-center gap-1 text-sm text-content-muted">
+        قبلاً حساب داری؟
+        <Link
+          href="/login"
+          className="font-semibold text-navy-700 hover:opacity-80 dark:text-gold-400"
+        >
+          وارد شو
+        </Link>
+      </div>
+    </AuthShell>
   );
 }

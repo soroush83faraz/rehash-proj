@@ -64,6 +64,8 @@ type BaseFieldConfig = {
   // 🎨 استایل‌های مشترک
   variant?: FieldVariant;
   color?: FieldColor;
+  /** optional leading icon (lucide) shown at the field start */
+  startIcon?: React.ReactNode;
 };
 
 type InputFieldConfig = BaseFieldConfig & {
@@ -92,6 +94,7 @@ type RehashFormProps = {
   onValuesChange?: (values: Record<string, string>) => void;
   initialValues?: Record<string, string>;
   logOnSubmit?: boolean;
+  size?: "sm" | "md" | "lg";
 };
 
 // ------------------ Component ------------------
@@ -104,6 +107,7 @@ export default function RehashForm({
   onValuesChange,
   initialValues = {},
   logOnSubmit = false,
+  size = "md",
 }: RehashFormProps) {
   const [values, setValues] = useState<Record<string, string>>(
     () => initialValues || {}
@@ -454,6 +458,9 @@ export default function RehashForm({
           errorMessage={customError ?? field.errorMessage}
           variant={variant}
           color={color}
+          size={size}
+          radius="lg"
+          startContent={field.startIcon}
           label={undefined}
           labelPlacement="inside"
           dir={isLTRField ? "ltr" : undefined}

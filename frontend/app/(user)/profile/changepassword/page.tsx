@@ -159,13 +159,19 @@ export default function ChangePasswordPage() {
 
         {/* STEP 2 — OTP */}
         {step === "verify" && (
-          <OtpVerification
-            title="کد تأیید"
-            subtitle={`کد برای ${identifier} ارسال شد`}
-            initialSeconds={60}
-            onSubmitOtp={handleOtpSubmit}
-            onResend={handleOtpResend}
-          />
+          <div className="rounded-2xl border border-line bg-surface p-5 shadow-sm">
+            <div className="mb-5 text-center">
+              <RehashSubTitle className="mb-2">کد تأیید</RehashSubTitle>
+              <RehashText className="text-content-muted">
+                {`کد ۶ رقمی به ${identifier} ارسال شد`}
+              </RehashText>
+            </div>
+            <OtpVerification
+              initialSeconds={60}
+              onSubmitOtp={handleOtpSubmit}
+              onResend={handleOtpResend}
+            />
+          </div>
         )}
 
         {/* STEP 3 — New Password */}

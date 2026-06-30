@@ -1,30 +1,27 @@
 "use client";
 
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { AtSign, Lock } from "lucide-react";
+
+import AuthShell from "@/components/auth/AuthShell";
 import RehashForm from "@/components/ui/forms/rehashform";
 import RehashButton from "@/components/ui/buttons/RehashButton";
-import Link from "next/link";
-
-import RehashTitle from "@/components/ui/typography/RehashTitle";
-import RehashText from "@/components/ui/typography/RehashText";
-
 import { showRehashToast } from "@/components/ui/feedback/rehashToast";
 import { apiFetch } from "@/lib/api";
 import { useAuthStore } from "@/store/auth";
-import { useRouter } from "next/navigation";
 
 const Login = () => {
   const formId = "login-form";
   const setAuth = useAuthStore((s) => s.setAuth);
   const router = useRouter();
+
   const handleLogin = async (values: Record<string, FormDataEntryValue>) => {
     const identifier = values.email;
     const password = values.password;
     const res = await apiFetch("/auth/login", {
       method: "POST",
-      body: JSON.stringify({
-        identifier,
-        password,
-      }),
+      body: JSON.stringify({ identifier, password }),
     });
 
     const json = await res.json();
@@ -37,77 +34,68 @@ const Login = () => {
       return;
     }
     setAuth(json.accessToken, json.user);
-    // console.log("setAuth", json.accessToken, json.user);
-    // console.log("useAuthStore", useAuthStore.getState());
-    showRehashToast({
-      message: "ورود موفق",
-      type: "success",
-    });
+    showRehashToast({ message: "خوش برگشتی!", type: "success" });
     router.push("/");
   };
 
   return (
-    <main>
-      <div className="min-h-dvh flex flex-col items-center justify-center px-4 bg-canvas">
-        <RehashTitle className="mb-6 text-center">ورود به Rehash</RehashTitle>
+    <AuthShell
+      title="دوباره خوش برگشتی!"
+      subtitle="وارد شو و کارِت رو از همون‌جا که بودی ادامه بده"
+      backHref="/welcome"
+    >
+      <RehashForm
+        formId={formId}
+        size="lg"
+        className="flex w-full flex-col gap-4"
+        onSubmit={handleLogin}
+        fields={[
+          {
+            name: "email",
+            label: "ایمیل یا شماره موبایل",
+            placeholder: "example@gmail.com یا ۰۹۱۲۳۴۵۶۷۸۹",
+            type: "text",
+            isRequired: true,
+            validationType: "emailOrIranPhone",
+            patternErrorMessage: "ایمیل یا شماره موبایل معتبر وارد کنید",
+            errorMessage: "لطفا یک ایمیل معتبر وارد کنید",
+            startIcon: <AtSign className="h-5 w-5 text-content-muted" />,
+          },
+          {
+            name: "password",
+            label: "رمز عبور",
+            placeholder: "حداقل ۸ کاراکتر",
+            type: "password",
+            isRequired: true,
+            errorMessage: "رمز عبور را درست وارد کنید",
+            startIcon: <Lock className="h-5 w-5 text-content-muted" />,
+          },
+        ]}
+      />
 
-        <RehashForm
-          formId={formId}
-          logOnSubmit
-          onSubmit={handleLogin}
-          fields={[
-            {
-              name: "email",
-              label: "ایمیل یا شماره",
-              placeholder: "09123456789 یا example@gmail.com",
-              type: "text",
-              isRequired: true,
-              validationType: "emailOrIranPhone",
-              patternErrorMessage: "ایمیل یا شماره موبایل معتبر وارد کنید",
-              errorMessage: "لطفا یک ایمیل معتبر وارد کنید",
-              labelPlacement: "outside",
-            },
-            {
-              name: "password",
-              label: "رمز عبور",
-              placeholder: "حداقل ۸ کاراکتر",
-              type: "password",
-              isRequired: true,
-              errorMessage: "رمز عبور را درست وارد کنید",
-            },
-          ]}
-        />
-
-        <div className="w-full max-w-xs mt-2 text-right">
-          <Link
-            href="/forgetpassword"
-            className="font-semibold text-navy-700 dark:text-gold-400 text-sm hover:opacity-80"
-          >
-            رمزت رو فراموش کردی؟
-          </Link>
-        </div>
-
-        <div className="w-full max-w-xs mt-3">
-          <RehashButton
-            text="ورود"
-            customColor="green"
-            customSize="medium"
-            type="submit"
-            form={formId}
-          />
-        </div>
-
-        <div className="flex items-center justify-center gap-1 text-sm mt-4">
-          <RehashText>حساب کاربری نداری؟</RehashText>
-          <Link
-            href="/signup"
-            className="font-semibold text-navy-700 dark:text-gold-400 hover:opacity-80"
-          >
-            ثبت نام
-          </Link>
-        </div>
+      <div className="mt-2 text-right">
+        <Link
+          href="/forgetpassword"
+          className="text-sm font-semibold text-navy-700 hover:opacity-80 dark:text-gold-400"
+        >
+          رمزت رو یادت رفته؟
+        </Link>
       </div>
-    </main>
+
+      <div className="mt-5">
+        <RehashButton text="ورود" customSize="medium" type="submit" form={formId} />
+      </div>
+
+      <div className="mt-5 flex items-center justify-center gap-1 text-sm text-content-muted">
+        حساب نداری؟
+        <Link
+          href="/signup"
+          className="font-semibold text-navy-700 hover:opacity-80 dark:text-gold-400"
+        >
+          همین حالا بساز
+        </Link>
+      </div>
+    </AuthShell>
   );
 };
 
