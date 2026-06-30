@@ -2,19 +2,19 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AtSign, Lock, MapPin } from "lucide-react";
+import { AtSign, Lock } from "lucide-react";
 
-import CinematicAuth from "@/components/auth/CinematicAuth";
-import { validators } from "@/components/auth/AuthForm";
+import AuthShell from "@/components/auth/AuthShell";
+import AuthForm, { validators } from "@/components/auth/AuthForm";
 import { showRehashToast } from "@/components/ui/feedback/rehashToast";
 import { apiFetch } from "@/lib/api";
 import { useAuthStore } from "@/store/auth";
 
-export default function LoginPage() {
+const Login = () => {
   const setAuth = useAuthStore((s) => s.setAuth);
   const router = useRouter();
 
-  const submitLogin = async (values: Record<string, string>) => {
+  const handleLogin = async (values: Record<string, string>) => {
     const res = await apiFetch("/auth/login", {
       method: "POST",
       body: JSON.stringify({
@@ -23,56 +23,68 @@ export default function LoginPage() {
       }),
     });
     const json = await res.json();
+
     if (!res.ok) {
       showRehashToast({ message: json?.error || "ورود ناموفق بود", type: "error" });
-      return false;
+      return;
     }
     setAuth(json.accessToken, json.user);
-    return true;
+    showRehashToast({ message: "خوش برگشتی!", type: "success" });
+    router.push("/");
   };
 
   return (
-    <CinematicAuth
-      icon={<MapPin className="h-10 w-10" strokeWidth={2.4} />}
+    <AuthShell
+      title="دوباره خوش برگشتی!"
+      subtitle="وارد شو و کارِت رو از همون‌جا که بودی ادامه بده"
       backHref="/welcome"
-      successMessage="خوش برگشتی!"
-      onSuccess={() => router.push("/")}
-      footer={
-        <span className="text-sm text-white/70">
-          حساب نداری؟{" "}
-          <Link href="/signup" className="font-semibold text-gold-400 hover:opacity-80">
-            بسازش
-          </Link>
-        </span>
-      }
-      steps={[
-        {
-          kind: "field",
-          name: "email",
-          question: "بزن شروع کنیم",
-          hint: "ایمیل یا شماره موبایلت رو وارد کن",
-          label: "ایمیل یا شماره",
-          ltr: true,
-          inputMode: "email",
-          autoComplete: "username",
-          icon: <AtSign className="h-5 w-5" />,
-          validate: validators.emailOrPhone,
-        },
-        {
-          kind: "field",
-          name: "password",
-          question: "رمزت رو بزن",
-          hint: "همون رمزی که موقع ثبت‌نام انتخاب کردی",
-          label: "رمز عبور",
-          type: "password",
-          autoComplete: "current-password",
-          icon: <Lock className="h-5 w-5" />,
-          validate: validators.password,
-          submit: submitLogin,
-          finish: true,
-          nextLabel: "ورود",
-        },
-      ]}
-    />
+    >
+      <AuthForm
+        submitLabel="ورود"
+        onSubmit={handleLogin}
+        fields={[
+          {
+            name: "email",
+            label: "ایمیل یا شماره موبایل",
+            ltr: true,
+            inputMode: "email",
+            autoComplete: "username",
+            icon: <AtSign className="h-5 w-5" />,
+            validate: validators.emailOrPhone,
+          },
+          {
+            name: "password",
+            label: "رمز عبور",
+            type: "password",
+            autoComplete: "current-password",
+            icon: <Lock className="h-5 w-5" />,
+            validate: validators.password,
+          },
+        ]}
+        aboveButton={
+          <div className="-mt-1 text-right">
+            <Link
+              href="/forgetpassword"
+              className="text-sm font-semibold text-navy-700 hover:opacity-80 dark:text-gold-400"
+            >
+              رمزت رو یادت رفته؟
+            </Link>
+          </div>
+        }
+        footer={
+          <div className="mt-4 flex items-center justify-center gap-1 text-sm text-content-muted">
+            حساب نداری؟
+            <Link
+              href="/signup"
+              className="font-semibold text-navy-700 hover:opacity-80 dark:text-gold-400"
+            >
+              همین حالا بساز
+            </Link>
+          </div>
+        }
+      />
+    </AuthShell>
   );
-}
+};
+
+export default Login;

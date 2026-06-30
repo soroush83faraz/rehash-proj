@@ -6,6 +6,7 @@ import { MapPin } from "lucide-react";
 import LivingPin from "@/components/ui/brand/LivingPin";
 import RehashBackButton from "@/components/ui/navigation/RehashBackButton";
 import RehashBackLink from "@/components/ui/navigation/RehashBackLink";
+import AuroraBackground from "./AuroraBackground";
 
 type AuthShellProps = {
   /** big greeting headline shown under the brand (content-design: warm) */
@@ -55,14 +56,8 @@ export default function AuthShell({
     <main
       dir="rtl"
       className="relative flex min-h-dvh flex-col overflow-hidden"
-      style={{ background: "var(--grad-twilight)" }}
     >
-      {/* soft gold bloom behind the brand */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute left-1/2 top-[28%] h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full"
-        style={{ background: "var(--accent)", opacity: 0.12, filter: "blur(90px)" }}
-      />
+      <AuroraBackground />
 
       <Back />
 

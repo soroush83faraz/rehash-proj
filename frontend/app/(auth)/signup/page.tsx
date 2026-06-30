@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AtSign, Lock, ShieldCheck, Sparkles } from "lucide-react";
+import { AtSign, Lock, ShieldCheck } from "lucide-react";
 
-import CinematicAuth from "@/components/auth/CinematicAuth";
-import { validators } from "@/components/auth/AuthForm";
+import AuthShell from "@/components/auth/AuthShell";
+import AuthForm, { validators } from "@/components/auth/AuthForm";
 import { showRehashToast } from "@/components/ui/feedback/rehashToast";
+import OtpVerification from "@/components/auth/OtpVerification";
 import { apiFetch } from "@/lib/api";
 import { useAuthStore } from "@/store/auth";
 
@@ -19,15 +20,18 @@ async function deletePendingUser(pendingUserId: string) {
       body: JSON.stringify({ pendingUserId }),
     });
   } catch {
-    // best-effort
+    // best-effort cleanup
   }
 }
 
-export default function SignupPage() {
+export default function Signup() {
+  const [step, setStep] = useState<"form" | "verify">("form");
+  const [identifier, setIdentifier] = useState<string>("");
+  const [formValues, setFormValues] = useState<Record<string, string>>({});
+  const [pendingUserId, setPendingUserId] = useState<string>("");
+
   const router = useRouter();
   const setAuth = useAuthStore((s) => s.setAuth);
-  const [identifier, setIdentifier] = useState("");
-  const [pendingUserId, setPendingUserId] = useState("");
 
   useEffect(() => {
     return () => {
@@ -35,131 +39,161 @@ export default function SignupPage() {
     };
   }, [pendingUserId]);
 
-  const sendOtp = async (values: Record<string, string>) => {
-    const ex = await apiFetch("/auth/check-exist", {
+  const handleBackToForm = () => {
+    if (pendingUserId) {
+      void deletePendingUser(pendingUserId);
+      setPendingUserId("");
+    }
+    setStep("form");
+  };
+
+  const handleSubmit = async (values: Record<string, string>) => {
+    setFormValues(values);
+
+    const existingRes = await apiFetch("/auth/check-exist", {
       method: "POST",
       body: JSON.stringify({ identifier: values.email }),
     });
-    const exJson = await ex.json();
-    if (exJson.status !== "available") {
+    const existingData = await existingRes.json();
+
+    if (existingData.status !== "available") {
       showRehashToast({ message: "این ایمیل یا شماره قبلاً ثبت شده", type: "error" });
-      return false;
+      return;
     }
+
     setIdentifier(values.email);
 
-    const reg = await apiFetch("/auth/pending-register", {
+    const sendCodeRes = await apiFetch("/auth/pending-register", {
       method: "POST",
       body: JSON.stringify({ identifier: values.email, password: values.password }),
     });
-    const regJson = await reg.json();
-    if (!reg.ok) {
-      showRehashToast({ message: regJson?.error || "خطا در ایجاد حساب", type: "error" });
-      return false;
-    }
-    setPendingUserId(regJson.pendingUserId);
+    const sendCodeJson = await sendCodeRes.json();
 
-    const sc = await apiFetch("/auth/register/send-code", {
-      method: "POST",
-      body: JSON.stringify({ pendingUserId: regJson.pendingUserId }),
-    });
-    if (!sc.ok) {
-      const j = await sc.json();
-      showRehashToast({ message: j?.error || "ارسال کد ناموفق بود", type: "error" });
-      return false;
+    if (!sendCodeRes.ok) {
+      showRehashToast({
+        message: sendCodeJson?.error || "خطا در ایجاد حساب",
+        type: "error",
+      });
+      return;
     }
-    return true;
+
+    setPendingUserId(sendCodeJson.pendingUserId);
+
+    const otpRes = await apiFetch("/auth/register/send-code", {
+      method: "POST",
+      body: JSON.stringify({ pendingUserId: sendCodeJson.pendingUserId }),
+    });
+    const otpJson = await otpRes.json();
+
+    if (!otpRes.ok) {
+      showRehashToast({
+        message: otpJson?.error || "ارسال کد ناموفق بود",
+        type: "error",
+      });
+      return;
+    }
+
+    setStep("verify");
   };
 
-  const verify = async (values: Record<string, string>) => {
-    const res = await apiFetch("/auth/register/verify-code", {
-      method: "POST",
-      body: JSON.stringify({ pendingUserId, code: values.otp }),
-    });
-    const json = await res.json();
-    if (!res.ok) {
-      showRehashToast({ message: json?.error || "کد وارد شده درست نیست", type: "error" });
-      return false;
-    }
-    setPendingUserId("");
-    setAuth(json.accessToken, json.user);
-    return true;
-  };
-
-  const resend = async () => {
+  const handleResend = async () => {
     const res = await apiFetch("/auth/register/send-code", {
       method: "POST",
       body: JSON.stringify({ pendingUserId }),
     });
+    const json = await res.json();
     if (!res.ok) {
-      showRehashToast({ message: "ارسال کد ناموفق بود", type: "error" });
+      showRehashToast({ message: json?.error || "ارسال کد ناموفق بود", type: "error" });
       return;
     }
     showRehashToast({ message: "کد جدید فرستادیم", type: "success" });
   };
 
+  const handleOtpSubmit = async (otp: string) => {
+    const res = await apiFetch("/auth/register/verify-code", {
+      method: "POST",
+      body: JSON.stringify({ pendingUserId, code: otp }),
+    });
+    const json = await res.json();
+
+    if (!res.ok) {
+      showRehashToast({ message: json?.error || "کد وارد شده درست نیست", type: "error" });
+      return;
+    }
+
+    setPendingUserId("");
+    setAuth(json.accessToken, json.user);
+    showRehashToast({ message: "حسابت ساخته شد 🎉", type: "success" });
+    router.push("/profile/first-login");
+  };
+
+  if (step === "verify") {
+    return (
+      <AuthShell
+        title="کد تأیید"
+        subtitle={`کد ۶ رقمی رو به ${identifier} فرستادیم`}
+        icon={<ShieldCheck className="h-10 w-10" strokeWidth={2.2} />}
+        onBack={handleBackToForm}
+      >
+        <OtpVerification
+          initialSeconds={60}
+          onSubmitOtp={handleOtpSubmit}
+          onResend={handleResend}
+        />
+      </AuthShell>
+    );
+  }
+
   return (
-    <CinematicAuth
-      icon={<Sparkles className="h-10 w-10" strokeWidth={2.2} />}
+    <AuthShell
+      title="بزن بریم بسازیم!"
+      subtitle="یه حساب بساز و وارد ماجرا شو — چند ثانیه بیشتر نیست"
       backHref="/welcome"
-      successMessage="حسابت ساخته شد!"
-      onSuccess={() => router.push("/profile/first-login")}
-      footer={
-        <span className="text-sm text-white/70">
-          قبلاً حساب داری؟{" "}
-          <Link href="/login" className="font-semibold text-gold-400 hover:opacity-80">
-            وارد شو
-          </Link>
-        </span>
-      }
-      steps={[
-        {
-          kind: "field",
-          name: "email",
-          question: "بیا آشنا شیم",
-          hint: "ایمیل یا شماره موبایلت رو وارد کن",
-          label: "ایمیل یا شماره",
-          ltr: true,
-          inputMode: "email",
-          autoComplete: "username",
-          icon: <AtSign className="h-5 w-5" />,
-          validate: validators.emailOrPhone,
-        },
-        {
-          kind: "field",
-          name: "password",
-          question: "یه رمز قوی بساز",
-          hint: "حداقل ۸ کاراکتر — هرچی قوی‌تر بهتر",
-          label: "رمز عبور",
-          type: "password",
-          autoComplete: "new-password",
-          icon: <Lock className="h-5 w-5" />,
-          validate: validators.password,
-          strengthMeter: true,
-        },
-        {
-          kind: "field",
-          name: "confirmPassword",
-          question: "یه بار دیگه رمز رو بزن",
-          hint: "فقط برای اطمینان",
-          label: "تکرار رمز عبور",
-          type: "password",
-          autoComplete: "new-password",
-          icon: <ShieldCheck className="h-5 w-5" />,
-          validate: validators.match("password"),
-          submit: sendOtp,
-          nextLabel: "ارسال کد",
-        },
-        {
-          kind: "otp",
-          name: "otp",
-          question: "کد رو وارد کن",
-          hint: `کد ۶ رقمی رو به ${identifier} فرستادیم`,
-          onResend: resend,
-          submit: verify,
-          finish: true,
-          nextLabel: "بزن بریم!",
-        },
-      ]}
-    />
+    >
+      <AuthForm
+        submitLabel="ساخت حساب"
+        onSubmit={handleSubmit}
+        initialValues={formValues}
+        fields={[
+          {
+            name: "email",
+            label: "ایمیل یا شماره موبایل",
+            ltr: true,
+            inputMode: "email",
+            autoComplete: "username",
+            icon: <AtSign className="h-5 w-5" />,
+            validate: validators.emailOrPhone,
+          },
+          {
+            name: "password",
+            label: "رمز عبور",
+            type: "password",
+            autoComplete: "new-password",
+            icon: <Lock className="h-5 w-5" />,
+            validate: validators.password,
+            strengthMeter: true,
+          },
+          {
+            name: "confirmPassword",
+            label: "تکرار رمز عبور",
+            type: "password",
+            autoComplete: "new-password",
+            icon: <ShieldCheck className="h-5 w-5" />,
+            validate: validators.match("password"),
+          },
+        ]}
+        footer={
+          <div className="mt-4 flex items-center justify-center gap-1 text-sm text-content-muted">
+            قبلاً حساب داری؟
+            <Link
+              href="/login"
+              className="font-semibold text-navy-700 hover:opacity-80 dark:text-gold-400"
+            >
+              وارد شو
+            </Link>
+          </div>
+        }
+      />
+    </AuthShell>
   );
 }

@@ -2,95 +2,117 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { AtSign, KeyRound } from "lucide-react";
+import { AtSign, KeyRound, ShieldCheck } from "lucide-react";
 
-import CinematicAuth from "@/components/auth/CinematicAuth";
-import { validators } from "@/components/auth/AuthForm";
+import AuthShell from "@/components/auth/AuthShell";
+import AuthForm, { validators } from "@/components/auth/AuthForm";
 import { showRehashToast } from "@/components/ui/feedback/rehashToast";
+import OtpVerification from "@/components/auth/OtpVerification";
 import { apiFetch } from "@/lib/api";
 import { useAuthStore } from "@/store/auth";
 
-export default function ForgotPasswordPage() {
-  const router = useRouter();
-  const setAuth = useAuthStore((s) => s.setAuth);
-  const [verificationId, setVerificationId] = useState("");
-  const [identifier, setIdentifier] = useState("");
+type Step = "request" | "verify";
 
-  const sendOtp = async (values: Record<string, string>) => {
+export default function ForgotPasswordPage() {
+  const [verificationId, setVerificationId] = useState<string>("");
+  const setAuth = useAuthStore((s) => s.setAuth);
+  const router = useRouter();
+
+  const [step, setStep] = useState<Step>("request");
+  const [identifier, setIdentifier] = useState<string>("");
+
+  const handleRequestSubmit = async (values: Record<string, string>) => {
+    const input = values.identifier;
+    setIdentifier(input);
+
     const res = await apiFetch("/auth/send-otp", {
       method: "POST",
-      body: JSON.stringify({ identifier: values.identifier }),
+      body: JSON.stringify({ identifier: input }),
     });
     const json = await res.json();
+
     if (!res.ok) {
       showRehashToast({ message: json?.error || "خطا در ارسال کد", type: "error" });
-      return false;
+      return;
     }
+
     setVerificationId(json.verificationId);
-    setIdentifier(values.identifier);
     showRehashToast({ message: "کد تأیید فرستادیم", type: "success" });
-    return true;
+    setStep("verify");
   };
 
-  const verify = async (values: Record<string, string>) => {
-    const res = await apiFetch("/auth/verify-otp", {
-      method: "POST",
-      body: JSON.stringify({ verificationId, code: values.otp }),
-    });
-    const json = await res.json();
-    if (!res.ok) {
-      showRehashToast({ message: json?.error || "کد وارد شده درست نیست", type: "error" });
-      return false;
-    }
-    setAuth(json.accessToken, json.user);
-    return true;
-  };
-
-  const resend = async () => {
+  const handleResend = async () => {
     if (!verificationId) return;
     const res = await apiFetch("/auth/resend-otp", {
       method: "POST",
       body: JSON.stringify({ verificationId }),
     });
+    const json = await res.json();
     if (!res.ok) {
-      showRehashToast({ message: "ارسال مجدد ناموفق بود", type: "error" });
+      showRehashToast({
+        message: json?.error || "ارسال مجدد ناموفق بود",
+        type: "error",
+      });
       return;
     }
     showRehashToast({ message: "کد جدید فرستادیم", type: "success" });
   };
 
+  const handleOtpSubmit = async (otp: string) => {
+    const res = await apiFetch("/auth/verify-otp", {
+      method: "POST",
+      body: JSON.stringify({ verificationId, code: otp }),
+    });
+    const json = await res.json();
+
+    if (!res.ok) {
+      showRehashToast({ message: json?.error || "کد وارد شده درست نیست", type: "error" });
+      return;
+    }
+    setAuth(json.accessToken, json.user);
+    showRehashToast({ message: "خوش اومدی!", type: "success" });
+    router.push("/");
+  };
+
+  if (step === "verify") {
+    return (
+      <AuthShell
+        title="کد تأیید"
+        subtitle={`کد ۶ رقمی رو به ${identifier} فرستادیم`}
+        icon={<ShieldCheck className="h-10 w-10" strokeWidth={2.2} />}
+        onBack={() => setStep("request")}
+      >
+        <OtpVerification
+          initialSeconds={60}
+          onSubmitOtp={handleOtpSubmit}
+          onResend={handleResend}
+        />
+      </AuthShell>
+    );
+  }
+
   return (
-    <CinematicAuth
+    <AuthShell
+      title="ورود با کد"
+      subtitle="ایمیل یا شماره‌ت رو بده، یه کد یک‌بارمصرف برات می‌فرستیم"
       icon={<KeyRound className="h-10 w-10" strokeWidth={2.2} />}
       backHref="/login"
-      successMessage="خوش اومدی!"
-      onSuccess={() => router.push("/")}
-      steps={[
-        {
-          kind: "field",
-          name: "identifier",
-          question: "ورود با کد یک‌بارمصرف",
-          hint: "ایمیل یا شماره‌ت رو بده، یه کد برات می‌فرستیم",
-          label: "ایمیل یا شماره",
-          ltr: true,
-          inputMode: "email",
-          autoComplete: "username",
-          icon: <AtSign className="h-5 w-5" />,
-          validate: validators.emailOrPhone,
-          submit: sendOtp,
-          nextLabel: "ارسال کد",
-        },
-        {
-          kind: "otp",
-          name: "otp",
-          question: "کد رو وارد کن",
-          hint: `کد ۶ رقمی رو به ${identifier} فرستادیم`,
-          onResend: resend,
-          submit: verify,
-          finish: true,
-          nextLabel: "ورود",
-        },
-      ]}
-    />
+    >
+      <AuthForm
+        submitLabel="ارسال کد"
+        onSubmit={handleRequestSubmit}
+        fields={[
+          {
+            name: "identifier",
+            label: "ایمیل یا شماره موبایل",
+            ltr: true,
+            inputMode: "email",
+            autoComplete: "username",
+            icon: <AtSign className="h-5 w-5" />,
+            validate: validators.emailOrPhone,
+          },
+        ]}
+      />
+    </AuthShell>
   );
 }
