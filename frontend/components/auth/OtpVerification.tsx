@@ -3,9 +3,11 @@
 import { useEffect, useState } from "react";
 import RehashButton from "@/components/ui/buttons/RehashButton";
 import OtpInput from "@/components/ui/forms/OtpInput";
+import { useAuthMood } from "./AuthMood";
 
 type OtpVerificationProps = {
-  onSubmitOtp: (otp: string) => void | Promise<void>;
+  /** return `false` for a wrong code (buddies wince) */
+  onSubmitOtp: (otp: string) => void | boolean | Promise<void | boolean>;
   onResend: () => void | Promise<void>;
   initialSeconds?: number;
   length?: number;
@@ -31,6 +33,14 @@ export default function OtpVerification({
   const [isResending, setIsResending] = useState(false);
   const [busy, setBusy] = useState(false);
   const [resetKey, setResetKey] = useState(0);
+  const mood = useAuthMood();
+
+  // Keep the buddies glancing down at the code while this step is open.
+  useEffect(() => {
+    mood.setFocused("otp");
+    return () => mood.setFocused(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (secondsLeft === 0) return;
@@ -43,8 +53,12 @@ export default function OtpVerification({
   const submit = async (value: string) => {
     if (busy || value.length < length) return;
     setBusy(true);
+    mood.setStatus("submitting");
     try {
-      await onSubmitOtp(value);
+      const result = await onSubmitOtp(value);
+      mood.setStatus(result === false ? "error" : "success");
+    } catch {
+      mood.setStatus("error");
     } finally {
       setBusy(false);
     }

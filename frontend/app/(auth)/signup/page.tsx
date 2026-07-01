@@ -58,7 +58,7 @@ export default function Signup() {
 
     if (existingData.status !== "available") {
       showRehashToast({ message: "این ایمیل یا شماره قبلاً ثبت شده", type: "error" });
-      return;
+      return false;
     }
 
     setIdentifier(values.email);
@@ -74,7 +74,7 @@ export default function Signup() {
         message: sendCodeJson?.error || "خطا در ایجاد حساب",
         type: "error",
       });
-      return;
+      return false;
     }
 
     setPendingUserId(sendCodeJson.pendingUserId);
@@ -90,7 +90,7 @@ export default function Signup() {
         message: otpJson?.error || "ارسال کد ناموفق بود",
         type: "error",
       });
-      return;
+      return false;
     }
 
     setStep("verify");
@@ -118,7 +118,7 @@ export default function Signup() {
 
     if (!res.ok) {
       showRehashToast({ message: json?.error || "کد وارد شده درست نیست", type: "error" });
-      return;
+      return false;
     }
 
     setPendingUserId("");
@@ -172,14 +172,6 @@ export default function Signup() {
             icon: <Lock className="h-5 w-5" />,
             validate: validators.password,
             strengthMeter: true,
-          },
-          {
-            name: "confirmPassword",
-            label: "تکرار رمز عبور",
-            type: "password",
-            autoComplete: "new-password",
-            icon: <ShieldCheck className="h-5 w-5" />,
-            validate: validators.match("password"),
           },
         ]}
         footer={

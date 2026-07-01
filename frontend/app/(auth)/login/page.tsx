@@ -26,7 +26,7 @@ const Login = () => {
 
     if (!res.ok) {
       showRehashToast({ message: json?.error || "ورود ناموفق بود", type: "error" });
-      return;
+      return false;
     }
     setAuth(json.accessToken, json.user);
     showRehashToast({ message: "خوش برگشتی!", type: "success" });

@@ -4,6 +4,7 @@ import React, { useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import AuthField from "./AuthField";
 import PasswordStrength from "./PasswordStrength";
+import { useAuthMood } from "./AuthMood";
 
 export type Validator = (
   value: string,
@@ -44,7 +45,10 @@ export type AuthFieldDef = {
 type AuthFormProps = {
   fields: AuthFieldDef[];
   submitLabel: string;
-  onSubmit: (values: Record<string, string>) => void | Promise<void>;
+  /** return `false` to signal a failed submit (buddies wince) */
+  onSubmit: (
+    values: Record<string, string>
+  ) => void | boolean | Promise<void | boolean>;
   initialValues?: Record<string, string>;
   /** rendered between the fields and the submit button (e.g. a forgot link) */
   aboveButton?: React.ReactNode;
@@ -69,6 +73,7 @@ export default function AuthForm({
   });
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [submitting, setSubmitting] = useState(false);
+  const mood = useAuthMood();
 
   const errors = useMemo(() => {
     const e: Record<string, string | null> = {};
@@ -88,10 +93,17 @@ export default function AuthForm({
       all[f.name] = true;
     });
     setTouched(all);
-    if (!allValid) return;
+    if (!allValid) {
+      mood.setStatus("error");
+      return;
+    }
     setSubmitting(true);
+    mood.setStatus("submitting");
     try {
-      await onSubmit(values);
+      const result = await onSubmit(values);
+      mood.setStatus(result === false ? "error" : "success");
+    } catch {
+      mood.setStatus("error");
     } finally {
       setSubmitting(false);
     }

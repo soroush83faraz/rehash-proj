@@ -2,6 +2,7 @@ import Link from "next/link";
 import { MapPin } from "lucide-react";
 import RehashButton from "@/components/ui/buttons/RehashButton";
 import LivingPin from "@/components/ui/brand/LivingPin";
+import AuthBuddies from "@/components/auth/AuthBuddies";
 
 const WelcomePage = () => {
   return (
@@ -32,6 +33,9 @@ const WelcomePage = () => {
             </p>
           </div>
         </div>
+
+        {/* The welcoming committee — they follow your cursor */}
+        <AuthBuddies standing scale={0.9} />
 
         {/* Actions */}
         <div className="flex w-full flex-col gap-3">

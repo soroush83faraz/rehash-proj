@@ -3,6 +3,7 @@
 import React, { useId, useState } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { Eye, EyeOff, Check, AlertCircle } from "lucide-react";
+import { useAuthMood } from "./AuthMood";
 
 export type AuthFieldProps = {
   name: string;
@@ -39,10 +40,30 @@ export default function AuthField({
 }: AuthFieldProps) {
   const id = useId();
   const reduce = useReducedMotion();
+  const mood = useAuthMood();
   const [focused, setFocused] = useState(false);
   const [show, setShow] = useState(false);
 
   const isPassword = type === "password";
+
+  const handleFocus = () => {
+    setFocused(true);
+    mood.setFocused(name);
+    if (isPassword) mood.setSecret(show ? "revealed" : "hidden");
+  };
+
+  const handleBlur = () => {
+    setFocused(false);
+    if (isPassword) mood.setSecret("off");
+    mood.setFocused(null);
+    onBlur?.();
+  };
+
+  const toggleShow = () => {
+    const next = !show;
+    setShow(next);
+    if (isPassword && focused) mood.setSecret(next ? "revealed" : "hidden");
+  };
   const floated = focused || value.length > 0;
   const showError = !!error && !!touched;
   const showValid = !!valid && value.length > 0 && !showError;
@@ -92,11 +113,8 @@ export default function AuthField({
           type={inputType}
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          onFocus={() => setFocused(true)}
-          onBlur={() => {
-            setFocused(false);
-            onBlur?.();
-          }}
+          onFocus={handleFocus}
+          onBlur={handleBlur}
           autoComplete={autoComplete}
           inputMode={inputMode}
           dir={ltr ? "ltr" : undefined}
@@ -112,7 +130,7 @@ export default function AuthField({
             <button
               type="button"
               tabIndex={-1}
-              onClick={() => setShow((s) => !s)}
+              onClick={toggleShow}
               aria-label={show ? "پنهان کردن رمز" : "نمایش رمز"}
               className="text-content-muted transition hover:text-content"
             >
