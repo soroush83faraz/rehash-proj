@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 
 import { apiFetch } from "@/lib/api";
 import RehashText from "@/components/ui/typography/RehashText";
-import RehashBackLink from "@/components/ui/navigation/RehashBackLink";
+import RehashAppBar from "@/components/ui/navigation/RehashAppBar";
 import { ActivityIcon } from "@/components/ui/icons/Icons";
 import type { ActivityId } from "@/data/activities";
 
@@ -138,22 +138,28 @@ function toViewModel(api: ProfileDetailsApi): ProfileDetailsViewModel {
 
 function ProfileSkeleton() {
   return (
-    <div dir="rtl" className="h-full w-full bg-canvas">
-      <div className="mx-auto max-w-md px-4 pt-20 pb-8 space-y-4 animate-pulse">
-        <div className="rounded-3xl overflow-hidden border border-line bg-surface shadow-sm">
-          <div className="h-20 bg-elevated" />
-          <div className="px-4 pb-5 -mt-10">
-            <div className="flex items-center gap-4">
-              <div className="w-20 h-20 rounded-full bg-elevated border-4 border-surface" />
-              <div className="flex-1 space-y-2">
-                <div className="h-4 w-2/3 bg-elevated rounded" />
-                <div className="h-3 w-1/2 bg-elevated rounded" />
-                <div className="h-3 w-1/3 bg-elevated rounded" />
-              </div>
-            </div>
-          </div>
-        </div>
+    <div dir="rtl" className="min-h-screen w-full bg-canvas">
+      <div
+        className="flex flex-col items-center rounded-b-[var(--radius-xl)] px-5 pb-6 pt-16 shadow-elev-2"
+        style={{ background: "var(--grad-twilight)" }}
+      >
+        <div className="h-20 w-20 animate-pulse rounded-full bg-white/15" />
+        <div className="mt-3 h-5 w-40 animate-pulse rounded bg-white/15" />
+        <div className="mt-2 h-3 w-24 animate-pulse rounded bg-white/10" />
       </div>
+      <div className="mx-auto max-w-md space-y-4 px-4 pt-4">
+        <div className="h-32 animate-pulse rounded-[var(--radius-xl)] bg-surface shadow-elev-1" />
+        <div className="h-40 animate-pulse rounded-[var(--radius-xl)] bg-surface shadow-elev-1" />
+      </div>
+    </div>
+  );
+}
+
+function InfoRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-center justify-between gap-3 py-3">
+      <span className="text-label text-content-muted">{label}</span>
+      <span className="text-subhead font-medium text-content">{value || "—"}</span>
     </div>
   );
 }
@@ -170,67 +176,75 @@ function ErrorState({ message }: { message: string }) {
 
 function ProfileDetailsCard({ vm }: { vm: ProfileDetailsViewModel }) {
   return (
-    <div dir="rtl" className="h-full w-full bg-canvas">
-      <div className="mx-auto max-w-md px-4 pt-20 pb-8 space-y-4">
-        {/* HEADER */}
-        <div className="rounded-3xl overflow-hidden border border-line bg-surface shadow-sm">
-          <div className="h-20 bg-linear-to-b from-navy-900/10 to-surface" />
-          <div className="px-4 pb-5 -mt-10">
-            <div className="flex items-center gap-4">
-              <div className="relative w-20 h-20 rounded-full bg-elevated overflow-hidden border-4 border-surface ring-2 ring-gold-400 shadow-sm flex items-center justify-center">
-                {vm.avatarUrl ? (
-                  <img src={vm.avatarUrl} alt={vm.fullName} className="w-full h-full object-cover" />
-                ) : (
-                  <span className="text-content font-extrabold text-xl">{vm.initial}</span>
-                )}
-              </div>
-              <div className="flex-1">
-                <RehashText className="text-[18px] font-extrabold text-content leading-tight">{vm.fullName}</RehashText>
-                <RehashText className="text-xs text-content-muted mt-1">نام مستعار: {vm.nickname}</RehashText>
-                {vm.createdAtLabel && (
-                  <RehashText className="text-[11px] text-content-muted mt-2">تاریخ عضویت: {vm.createdAtLabel}</RehashText>
-                )}
-              </div>
-            </div>
+    <div dir="rtl" className="min-h-screen w-full bg-canvas pb-10">
+      {/* twilight hero */}
+      <header
+        className="relative overflow-hidden rounded-b-[var(--radius-xl)] pb-6 shadow-elev-2"
+        style={{ background: "var(--grad-twilight)" }}
+      >
+        <RehashAppBar variant="glass" title="پروفایل" backHref="/map" />
+        <div className="mt-1 flex flex-col items-center px-5 text-center">
+          <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-full bg-elevated ring-4 ring-accent/70">
+            {vm.avatarUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={vm.avatarUrl} alt={vm.fullName} className="h-full w-full object-cover" />
+            ) : (
+              <span className="font-display text-2xl font-extrabold text-content">{vm.initial}</span>
+            )}
+          </div>
+          <h1 className="mt-3 font-display text-title font-extrabold text-white">{vm.fullName}</h1>
+          {vm.nickname && vm.nickname !== "ثبت نشده" && (
+            <p className="mt-0.5 text-caption text-white/60">{vm.nickname}</p>
+          )}
+          {vm.createdAtLabel && (
+            <p className="mt-2 rounded-full bg-white/10 px-3 py-1 text-micro text-white/80 backdrop-blur">
+              عضو از {vm.createdAtLabel}
+            </p>
+          )}
+        </div>
+      </header>
+
+      {/* body */}
+      <div className="mx-auto mt-4 max-w-md space-y-4 px-4">
+        {/* identity */}
+        <div className="rounded-[var(--radius-xl)] bg-surface p-4 shadow-elev-1">
+          <h2 className="mb-1 font-display text-heading text-content">مشخصات</h2>
+          <div className="divide-y divide-line">
+            <InfoRow label="جنسیت" value={vm.genderLabel} />
+            <InfoRow label="تاریخ تولد" value={vm.birthdateLabel} />
           </div>
         </div>
 
-        {/* INFO */}
-        <div className="rounded-3xl border border-line bg-surface shadow-sm p-4">
-          <div className="grid grid-cols-2 gap-3 text-sm">
-            <div className="bg-elevated rounded-2xl p-3">
-              <p className="text-xs text-content-muted mb-1">جنسیت</p>
-              <p className="font-extrabold text-content">{vm.genderLabel}</p>
-            </div>
-            <div className="bg-elevated rounded-2xl p-3">
-              <p className="text-xs text-content-muted mb-1">تاریخ تولد</p>
-              <p className="font-extrabold text-content">{vm.birthdateLabel}</p>
-            </div>
-          </div>
-        </div>
-
-        {/* FAVORITE ACTIVITIES */}
-        <div className="rounded-3xl border border-line bg-surface shadow-sm p-4 space-y-3">
-          <p className="text-sm font-extrabold text-content">فعالیت‌های موردعلاقه</p>
-
+        {/* favorite activities */}
+        <div className="rounded-[var(--radius-xl)] bg-surface p-4 shadow-elev-1">
+          <h2 className="mb-3 font-display text-heading text-content">فعالیت‌های مورد علاقه</h2>
           {vm.favoriteActivities.length === 0 ? (
-            <p className="text-xs text-content-muted">هنوز فعالیتی ثبت نشده است.</p>
+            <div className="rounded-[var(--radius-md)] bg-haze px-4 py-4 text-body text-content-muted">
+              هنوز فعالیت مورد علاقه‌ای ثبت نشده است.
+            </div>
           ) : (
-            <div className="space-y-2">
+            <div className="-mx-1 flex gap-3 overflow-x-auto px-1 pb-1">
               {vm.favoriteActivities.map((activity) => {
                 const activityType = getActivityTypeFromName(activity.name);
-
                 return (
-                  <div key={activity.id} className="flex items-center gap-3 bg-elevated rounded-2xl p-3">
-                    <div className="w-12 h-12 rounded-xl bg-accent/15 flex items-center justify-center">
-                      <ActivityIcon
-                        type={activityType}
-                        className="w-6 h-6 text-navy-700 dark:text-gold-400"
-                      />
+                  <div key={activity.id} className="w-24 shrink-0">
+                    <div className="relative aspect-[3/4] overflow-hidden rounded-[var(--radius-md)] bg-brand ring-1 ring-line">
+                      {activity.showcaseImageUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={activity.showcaseImageUrl}
+                          alt={activity.name}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center">
+                          <ActivityIcon type={activityType} className="h-6 w-6 text-gold-400" />
+                        </div>
+                      )}
                     </div>
-                    <div className="flex-1">
-                      <p className="font-extrabold text-content text-sm">{activity.name}</p>
-                    </div>
+                    <p className="mt-1.5 truncate text-center text-caption font-medium text-content">
+                      {activity.name}
+                    </p>
                   </div>
                 );
               })}
@@ -268,8 +282,16 @@ export default function ProfileDetailsPage() {
         setVm(null);
 
         const res = await apiFetch(PROFILE_ENDPOINT(id!));
+        if (!res.ok) {
+          if (!cancelled)
+            setError(
+              res.status === 404
+                ? "این کاربر یافت نشد."
+                : "اطلاعات پروفایل در دسترس نیست."
+            );
+          return;
+        }
         const raw = await res.json();
-        console.log("RAW PROFILE:", raw);
 
         const normalized: ProfileDetailsApi = {
           id: raw.id ?? id!,
@@ -284,7 +306,6 @@ export default function ProfileDetailsPage() {
         };
 
         const mapped = toViewModel(normalized);
-        console.log("MAPPED VM:", mapped);
 
         if (!cancelled) setVm(mapped);
       } catch (e) {
@@ -307,11 +328,8 @@ export default function ProfileDetailsPage() {
   if (!vm) return <ErrorState message="اطلاعات پروفایل قابل نمایش نیست." />;
 
   return (
-    <div className="relative h-screen w-screen">
-      <div className="fixed top-4 right-4 z-50">
-        <RehashBackLink href="/map" />
-      </div>
-      <div className="h-full">{ready && <ProfileDetailsCard vm={vm} />}</div>
+    <div className="min-h-screen w-full bg-canvas">
+      {ready && <ProfileDetailsCard vm={vm} />}
     </div>
   );
 }

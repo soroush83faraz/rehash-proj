@@ -92,7 +92,7 @@ export default function ActivityScroller({
               active ? "scale-100 ring-2 ring-accent" : "scale-[0.86] opacity-70 ring-1 ring-line"
             }`}
           >
-            <div className="relative w-full" style={{ aspectRatio: "3 / 4" }}>
+            <div className="relative w-full" style={{ aspectRatio: "1054 / 1492" }}>
               {a.showcaseImageUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={a.showcaseImageUrl} alt={a.name} className="h-full w-full object-cover" />

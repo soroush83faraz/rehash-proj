@@ -8,6 +8,8 @@ import GenderSelector from "./components/genderselector";
 import RehashButton from "@/components/ui/buttons/RehashButton";
 import RehashLabel from "@/components/ui/typography/RehashLabel";
 import Skeleton from "@/components/ui/feedback/Skeleton";
+import RehashAppBar from "@/components/ui/navigation/RehashAppBar";
+import SubmitBar from "@/app/(user)/AddEvent/components/SubmitBar";
 
 import { DatePicker } from "@heroui/react";
 import { I18nProvider } from "@react-aria/i18n";
@@ -274,25 +276,38 @@ export default function ProfilePage() {
     <div dir="rtl" className="min-h-dvh bg-canvas pb-28 md:pb-10 md:pr-60">
       {/* ---------------- Stats-forward hero ---------------- */}
       <header
-        className="relative px-5 pb-6 pt-4"
+        className="relative overflow-hidden rounded-b-[var(--radius-xl)] pb-6 shadow-elev-2"
         style={{ background: "var(--grad-twilight)" }}
       >
-        {/* top row: edit (settings now lives in the nav bar) */}
-        <div className="flex h-10 items-center justify-end">
-          {!isEditing && profile && (
-            <button
-              type="button"
-              onClick={startEdit}
-              aria-label="ویرایش پروفایل"
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur transition-colors hover:bg-white/20"
-            >
-              <Pencil className="h-[18px] w-[18px]" />
-            </button>
-          )}
-        </div>
+        {/* modern glass app-bar (title + edit / cancel action) */}
+        <RehashAppBar
+          variant="glass"
+          title="پروفایل"
+          right={
+            isEditing ? (
+              <button
+                type="button"
+                onClick={cancelEdit}
+                disabled={saving}
+                className="rounded-full bg-white/10 px-4 py-2 text-label font-semibold text-white backdrop-blur transition-colors hover:bg-white/20 disabled:opacity-50"
+              >
+                انصراف
+              </button>
+            ) : profile ? (
+              <button
+                type="button"
+                onClick={startEdit}
+                aria-label="ویرایش پروفایل"
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur transition-colors hover:bg-white/20"
+              >
+                <Pencil className="h-[18px] w-[18px]" />
+              </button>
+            ) : undefined
+          }
+        />
 
         {/* avatar + name */}
-        <div className="mt-1 flex flex-col items-center text-center">
+        <div className="mt-1 flex flex-col items-center px-5 text-center">
           <div className="relative h-20 w-20">
             <div className="h-20 w-20 overflow-hidden rounded-full bg-elevated ring-4 ring-accent/70">
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -319,7 +334,7 @@ export default function ProfilePage() {
         </div>
 
         {/* stats */}
-        <div className="mt-5 flex items-stretch rounded-[var(--radius-lg)] bg-white/10 px-2 py-3 backdrop-blur">
+        <div className="mx-5 mt-5 flex items-stretch rounded-[var(--radius-lg)] bg-white/10 px-2 py-3 backdrop-blur">
           <Stat
             value={hostedCount == null ? "—" : fa(hostedCount)}
             label="میزبانی"
@@ -375,15 +390,27 @@ export default function ProfilePage() {
                 </Link>
               </div>
               {safeFavoriteActivities.length ? (
-                <div className="flex flex-wrap gap-2">
+                <div className="-mx-1 flex gap-3 overflow-x-auto px-1 pb-1">
                   {safeFavoriteActivities.map((a) => (
-                    <span
-                      key={a.id}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-accent/15 px-3.5 py-1.5 text-label font-medium text-content ring-1 ring-accent/30"
-                    >
-                      <Tag className="h-3.5 w-3.5 text-accent" />
-                      {a.name}
-                    </span>
+                    <div key={a.id} className="w-24 shrink-0">
+                      <div className="relative aspect-[3/4] overflow-hidden rounded-[var(--radius-md)] bg-brand ring-1 ring-line">
+                        {a.showcaseImageUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={a.showcaseImageUrl}
+                            alt={a.name}
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center">
+                            <Tag className="h-6 w-6 text-accent" />
+                          </div>
+                        )}
+                      </div>
+                      <p className="mt-1.5 truncate text-center text-caption font-medium text-content">
+                        {a.name}
+                      </p>
+                    </div>
                   ))}
                 </div>
               ) : (
@@ -450,33 +477,19 @@ export default function ProfilePage() {
                 />
               </div>
             </div>
-
-            <div className="flex gap-3">
-              <div className="flex-1">
-                <RehashButton
-                  text={saving ? "در حال ذخیره..." : "ذخیره تغییرات"}
-                  type="button"
-                  isFullWidth
-                  customColor="green"
-                  isDisabled={saving}
-                  onClick={save}
-                />
-              </div>
-              <div className="flex-1">
-                <RehashButton
-                  text="انصراف"
-                  type="button"
-                  isFullWidth
-                  customColor="white"
-                  isBordered
-                  isDisabled={saving}
-                  onClick={cancelEdit}
-                />
-              </div>
-            </div>
           </div>
         )}
       </div>
+
+      {/* sticky save bar (cancel lives in the app-bar) */}
+      {isEditing && (
+        <SubmitBar
+          isLoading={saving}
+          onSubmit={save}
+          text="ذخیره تغییرات"
+          loadingText="در حال ذخیره..."
+        />
+      )}
 
       {/* hidden file inputs */}
       <input
@@ -550,7 +563,7 @@ function EditField({
       <input
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full rounded-[var(--radius-md)] bg-haze px-4 py-3 text-right text-body text-content outline-none ring-1 ring-line transition focus:ring-2 focus:ring-[var(--ring)]"
+        className="w-full rounded-[var(--radius-md)] border border-transparent bg-haze px-4 py-3 text-right text-body text-content outline-none transition-colors placeholder:text-content-muted focus:border-accent"
       />
     </div>
   );

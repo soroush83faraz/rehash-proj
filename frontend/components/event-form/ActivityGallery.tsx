@@ -57,18 +57,19 @@ export default function ActivityGallery({
   value,
   onChange,
   onRetry,
+  onDark = false,
 }: {
   activities: ActivitiesByCategory | null;
   loading: boolean;
   value: string;
   onChange: (activityId: string) => void;
   onRetry?: () => void;
+  /** rendered on a dark gradient hero → use light tab/label colors */
+  onDark?: boolean;
 }) {
   const [tab, setTab] = useState<ActivityCategory>("SPORTS");
   const [webgl, setWebgl] = useState<boolean | null>(null);
   const prefilled = useRef(false);
-  // labels overlay the photos → white with a baked-in dark shadow reads in both themes
-  const labelColor = "#ffffff";
 
   useEffect(() => {
     setWebgl(hasWebGL());
@@ -119,7 +120,11 @@ export default function ActivityGallery({
               type="button"
               onClick={() => switchTab(t.id)}
               className={`rounded-full px-4 py-1.5 text-label font-semibold transition-colors ${
-                on ? "bg-accent text-on-accent" : "bg-haze text-content-muted hover:text-content"
+                on
+                  ? "bg-accent text-on-accent"
+                  : onDark
+                    ? "bg-white/12 text-white/70 hover:text-white"
+                    : "bg-haze text-content-muted hover:text-content"
               }`}
             >
               {t.label}
@@ -129,10 +134,10 @@ export default function ActivityGallery({
       </div>
 
       {loading || webgl === null ? (
-        <div className="flex h-[300px] items-center justify-center gap-3 px-6">
-          <Skeleton rounded="lg" className="h-[220px] w-[150px] shrink-0 scale-90 opacity-70" />
-          <Skeleton rounded="lg" className="h-[260px] w-[180px] shrink-0" />
-          <Skeleton rounded="lg" className="h-[220px] w-[150px] shrink-0 scale-90 opacity-70" />
+        <div className="flex h-[440px] items-center justify-center gap-3 px-6">
+          <Skeleton rounded="lg" className="h-[300px] w-[212px] shrink-0 scale-90 opacity-70" />
+          <Skeleton rounded="lg" className="h-[360px] w-[254px] shrink-0" />
+          <Skeleton rounded="lg" className="h-[300px] w-[212px] shrink-0 scale-90 opacity-70" />
         </div>
       ) : isEmpty ? (
         <EmptyState
@@ -146,12 +151,12 @@ export default function ActivityGallery({
           }
         />
       ) : items.length === 0 ? (
-        <div className="flex h-[300px] items-center justify-center">
+        <div className="flex h-[440px] items-center justify-center">
           <span className="text-caption text-content-muted">موردی در این دسته نیست.</span>
         </div>
       ) : (
         <>
-          <div className="relative h-[300px] w-full" style={{ touchAction: "pan-y" }}>
+          <div className="relative h-[440px] w-full" style={{ touchAction: "pan-y" }}>
             {webgl ? (
               <CircularGallery
                 key={tab}
@@ -161,9 +166,8 @@ export default function ActivityGallery({
                   const a = items[i];
                   if (a && a.id !== value) onChange(a.id);
                 }}
-                textColor={labelColor}
-                bend={2.4}
-                borderRadius={0.06}
+                bend={2}
+                borderRadius={0}
                 scrollEase={0.04}
               />
             ) : (
@@ -177,7 +181,7 @@ export default function ActivityGallery({
           </div>
 
           {/* selected رویداد name */}
-          <p className="text-center text-heading font-bold text-content">
+          <p className={`text-center text-heading font-bold ${onDark ? "text-white" : "text-content"}`}>
             {selectedName || "بکش و انتخاب کن"}
           </p>
         </>

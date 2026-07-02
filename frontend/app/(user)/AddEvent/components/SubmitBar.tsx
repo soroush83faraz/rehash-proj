@@ -6,9 +6,16 @@ type Props = {
   isLoading: boolean;
   text: string;
   onSubmit: () => void;
+  /** label shown while loading (defaults to the create wording) */
+  loadingText?: string;
 };
 
-export default function SubmitBar({ isLoading, onSubmit, text }: Props) {
+export default function SubmitBar({
+  isLoading,
+  onSubmit,
+  text,
+  loadingText = "در حال ایجاد...",
+}: Props) {
   return (
     <div
       className="fixed left-0 right-0 z-20 flex justify-center md:pr-60"
@@ -16,7 +23,7 @@ export default function SubmitBar({ isLoading, onSubmit, text }: Props) {
     >
       <div className="w-full max-w-md border-t border-line bg-surface px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
         <RehashButton
-          text={isLoading ? "در حال ایجاد..." : text}
+          text={isLoading ? loadingText : text}
           onPress={onSubmit}
           isLoading={isLoading}
           customSize="medium"

@@ -6,133 +6,39 @@
 //    hijack); touch-action:pan-y keeps vertical page scroll working.
 //  - onActiveChange(index) fires when the centered card changes → drives selection.
 //  - initialIndex centers a given card on mount (edit prefill).
-//  - default label font is the site's Vazirmatn (loaded from /fonts).
+//  - no text overlay: each card's art is self-labeled, and the selected name is
+//    shown below the gallery by the parent.
 import { Camera, Mesh, Plane, Program, Renderer, Texture, Transform } from "ogl";
 import { useEffect, useRef } from "react";
 import "./CircularGallery.css";
 
-export type GalleryItem = { image: string; text: string };
+export type GalleryItem = { image: string; text?: string };
+
+// Aspect ratio (w/h) of the activity card art. The shader fits the texture with
+// "cover", so locking the plane to the art's own ratio means the WHOLE card —
+// including the bottom title banner — renders with no crop.
+const CARD_RATIO = 1054 / 1492; // ≈ 0.706
 
 function lerp(p1: number, p2: number, t: number) {
   return p1 + (p2 - p1) * t;
-}
-function autoBind(instance: any) {
-  const proto = Object.getPrototypeOf(instance);
-  Object.getOwnPropertyNames(proto).forEach((key) => {
-    if (key !== "constructor" && typeof instance[key] === "function") {
-      instance[key] = instance[key].bind(instance);
-    }
-  });
-}
-function deriveFontFamilyFromUrl(url: string) {
-  const fileName = (url.split("/").pop() || "custom-font").split("?")[0];
-  const base = fileName.replace(/\.(woff2?|ttf|otf|eot)$/i, "");
-  return base.replace(/[^a-zA-Z0-9-_ ]/g, "").trim() || "CircularGalleryFont";
-}
-async function loadFontFromFile(url: string) {
-  const family = deriveFontFamilyFromUrl(url);
-  const fontFace = new FontFace(family, `url(${url})`);
-  await fontFace.load();
-  (document as any).fonts.add(fontFace);
-  return family;
-}
-async function resolveFont(font: string, fontUrl?: string) {
-  if (!fontUrl) return font;
-  try {
-    const family = await loadFontFromFile(fontUrl);
-    const sizeMatch = font.match(/^\s*(.*?\d+px)/);
-    const prefix = sizeMatch ? sizeMatch[1].trim() : "bold 28px";
-    const resolved = `${prefix} "${family}"`;
-    try {
-      await (document as any).fonts.load(resolved);
-    } catch {
-      /* ignore */
-    }
-    return resolved;
-  } catch (e) {
-    console.error("CircularGallery: font load failed", e);
-    return font;
-  }
-}
-function getFontSize(font: string) {
-  const m = font.match(/(\d+)px/);
-  return m ? parseInt(m[1], 10) : 30;
-}
-function createTextTexture(gl: any, text: string, font: string, color: string) {
-  const canvas = document.createElement("canvas");
-  const context = canvas.getContext("2d")!;
-  context.font = font;
-  const metrics = context.measureText(text);
-  const textWidth = Math.ceil(metrics.width);
-  const textHeight = Math.ceil(getFontSize(font) * 1.4);
-  canvas.width = textWidth + 56;
-  canvas.height = textHeight + 40;
-  // resizing the canvas resets context state → re-apply font + style
-  context.font = font;
-  context.fillStyle = color;
-  context.textBaseline = "middle";
-  context.textAlign = "center";
-  context.direction = "rtl";
-  context.clearRect(0, 0, canvas.width, canvas.height);
-  // soft shadow so the label stays readable over any photo it overlays
-  context.shadowColor = "rgba(0,0,0,0.6)";
-  context.shadowBlur = 12;
-  context.shadowOffsetY = 1;
-  context.fillText(text, canvas.width / 2, canvas.height / 2);
-  const texture = new Texture(gl, { generateMipmaps: false });
-  texture.image = canvas;
-  return { texture, width: canvas.width, height: canvas.height };
-}
-
-class Title {
-  gl: any; plane: any; text: string; textColor: string; font: string; mesh: any;
-  constructor({ gl, plane, text, textColor, font }: any) {
-    autoBind(this);
-    this.gl = gl; this.plane = plane; this.text = text; this.textColor = textColor; this.font = font;
-    this.createMesh();
-  }
-  createMesh() {
-    const { texture, width, height } = createTextTexture(this.gl, this.text, this.font, this.textColor);
-    const geometry = new Plane(this.gl);
-    const program = new Program(this.gl, {
-      // depthTest/Write off + a small z-offset so the label always draws ON TOP
-      // of the image it overlays (otherwise it z-fights / is occluded).
-      depthTest: false,
-      depthWrite: false,
-      vertex: `attribute vec3 position; attribute vec2 uv; uniform mat4 modelViewMatrix; uniform mat4 projectionMatrix; varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-      fragment: `precision highp float; uniform sampler2D tMap; varying vec2 vUv; void main(){ vec4 color = texture2D(tMap, vUv); if(color.a < 0.1) discard; gl_FragColor = color; }`,
-      uniforms: { tMap: { value: texture } },
-      transparent: true,
-    });
-    this.mesh = new Mesh(this.gl, { geometry, program });
-    const aspect = width / height;
-    // larger label, positioned over the TOP of the image
-    const textHeight = this.plane.scale.y * 0.2;
-    const textWidth = textHeight * aspect;
-    this.mesh.scale.set(textWidth, textHeight, 1);
-    this.mesh.position.y = this.plane.scale.y * 0.5 - textHeight * 0.5 - 0.06;
-    this.mesh.position.z = 0.1; // in front of the image plane
-    this.mesh.setParent(this.plane);
-  }
 }
 
 class Media {
   extra = 0;
   geometry: any; gl: any; image!: string; index!: number; length!: number; scene: any;
-  screen: any; text!: string; viewport: any; bend!: number; textColor!: string;
-  borderRadius!: number; font!: string; program: any; plane: any; title: any;
+  screen: any; viewport: any; bend!: number; borderRadius!: number; program: any; plane: any;
   scale = 0; padding = 0; width = 0; widthTotal = 0; x = 0; speed = 0;
   isBefore = false; isAfter = false;
   constructor(o: any) {
     Object.assign(this, o);
-    this.createShader(); this.createMesh(); this.createTitle(); this.onResize();
+    this.createShader(); this.createMesh(); this.onResize();
   }
   createShader() {
     const texture = new Texture(this.gl, { generateMipmaps: true });
     this.program = new Program(this.gl, {
       depthTest: false, depthWrite: false,
       vertex: `precision highp float; attribute vec3 position; attribute vec2 uv; uniform mat4 modelViewMatrix; uniform mat4 projectionMatrix; uniform float uTime; uniform float uSpeed; varying vec2 vUv; void main(){ vUv = uv; vec3 p = position; p.z = (sin(p.x*4.0+uTime)*1.5 + cos(p.y*2.0+uTime)*1.5)*(0.1+uSpeed*0.5); gl_Position = projectionMatrix * modelViewMatrix * vec4(p,1.0); }`,
-      fragment: `precision highp float; uniform vec2 uImageSizes; uniform vec2 uPlaneSizes; uniform sampler2D tMap; uniform float uBorderRadius; varying vec2 vUv; float roundedBoxSDF(vec2 p, vec2 b, float r){ vec2 d = abs(p)-b; return length(max(d,vec2(0.0)))+min(max(d.x,d.y),0.0)-r; } void main(){ vec2 ratio = vec2( min((uPlaneSizes.x/uPlaneSizes.y)/(uImageSizes.x/uImageSizes.y),1.0), min((uPlaneSizes.y/uPlaneSizes.x)/(uImageSizes.y/uImageSizes.x),1.0) ); vec2 uv = vec2( vUv.x*ratio.x+(1.0-ratio.x)*0.5, vUv.y*ratio.y+(1.0-ratio.y)*0.5 ); vec4 color = texture2D(tMap, uv); float d = roundedBoxSDF(vUv-0.5, vec2(0.5-uBorderRadius), uBorderRadius); float edgeSmooth = 0.002; float alpha = 1.0 - smoothstep(-edgeSmooth, edgeSmooth, d); gl_FragColor = vec4(color.rgb, alpha); }`,
+      fragment: `precision highp float; uniform vec2 uImageSizes; uniform vec2 uPlaneSizes; uniform sampler2D tMap; uniform float uBorderRadius; uniform float uActive; varying vec2 vUv; float roundedBoxSDF(vec2 p, vec2 b, float r){ vec2 d = abs(p)-b; return length(max(d,vec2(0.0)))+min(max(d.x,d.y),0.0)-r; } void main(){ vec2 ratio = vec2( min((uPlaneSizes.x/uPlaneSizes.y)/(uImageSizes.x/uImageSizes.y),1.0), min((uPlaneSizes.y/uPlaneSizes.x)/(uImageSizes.y/uImageSizes.x),1.0) ); vec2 uv = vec2( vUv.x*ratio.x+(1.0-ratio.x)*0.5, vUv.y*ratio.y+(1.0-ratio.y)*0.5 ); vec4 color = texture2D(tMap, uv); float d = roundedBoxSDF(vUv-0.5, vec2(0.5-uBorderRadius), uBorderRadius); float edgeSmooth = 0.002; float alpha = (1.0 - smoothstep(-edgeSmooth, edgeSmooth, d)) * color.a; vec3 rgb = color.rgb; float gray = dot(rgb, vec3(0.299,0.587,0.114)); rgb = mix(vec3(gray), rgb, mix(0.5, 1.0, uActive)); rgb *= mix(0.52, 1.0, uActive); gl_FragColor = vec4(rgb, alpha); }`,
       uniforms: {
         tMap: { value: texture },
         uPlaneSizes: { value: [0, 0] },
@@ -140,6 +46,7 @@ class Media {
         uSpeed: { value: 0 },
         uTime: { value: 100 * Math.random() },
         uBorderRadius: { value: this.borderRadius },
+        uActive: { value: 1 },
       },
       transparent: true,
     });
@@ -155,12 +62,11 @@ class Media {
     this.plane = new Mesh(this.gl, { geometry: this.geometry, program: this.program });
     this.plane.setParent(this.scene);
   }
-  createTitle() {
-    this.title = new Title({ gl: this.gl, plane: this.plane, text: this.text, textColor: this.textColor, font: this.font });
-  }
   update(scroll: any, direction: string) {
     this.plane.position.x = this.x - scroll.current - this.extra;
     const x = this.plane.position.x;
+    // cards overlap now → keep the one nearest center drawn on top
+    this.plane.renderOrder = -Math.abs(x);
     const H = this.viewport.width / 2;
     if (this.bend === 0) {
       this.plane.position.y = 0;
@@ -181,6 +87,8 @@ class Media {
     this.speed = scroll.current - scroll.last;
     this.program.uniforms.uTime.value += 0.04;
     this.program.uniforms.uSpeed.value = this.speed;
+    // centered card is full-color; neighbours dim + desaturate
+    this.program.uniforms.uActive.value = 1 - Math.min(Math.abs(x) / (this.plane.scale.x * 2.0), 1);
     const planeOffset = this.plane.scale.x / 2;
     const viewportOffset = this.viewport.width / 2;
     this.isBefore = this.plane.position.x + planeOffset < -viewportOffset;
@@ -198,10 +106,11 @@ class Media {
     if (screen) this.screen = screen;
     if (viewport) this.viewport = viewport;
     this.scale = this.screen.height / 1500;
-    this.plane.scale.y = (this.viewport.height * (900 * this.scale)) / this.screen.height;
-    this.plane.scale.x = (this.viewport.width * (700 * this.scale)) / this.screen.width;
+    // bigger card; width locked to the art's ratio so the full card renders
+    this.plane.scale.y = (this.viewport.height * (1200 * this.scale)) / this.screen.height;
+    this.plane.scale.x = this.plane.scale.y * CARD_RATIO;
     this.plane.program.uniforms.uPlaneSizes.value = [this.plane.scale.x, this.plane.scale.y];
-    this.padding = 2;
+    this.padding = this.plane.scale.x * 0.1; // small gap scales with card width
     this.width = this.plane.scale.x + this.padding;
     this.widthTotal = this.width * this.length;
     this.x = this.width * this.index;
@@ -213,7 +122,7 @@ class App {
   realLength: number; activeIndex = -1; initialIndex: number;
   renderer: any; gl: any; camera: any; scene: any; planeGeometry: any;
   medias: Media[] = []; mediasImages: any[] = []; screen: any; viewport: any;
-  isDown = false; start = 0; raf = 0;
+  isDown = false; moved = false; start = 0; raf = 0;
   boundResize: any; boundPointerDown: any; boundPointerMove: any; boundPointerUp: any; boundKeyDown: any;
   constructor(container: HTMLElement, opts: any) {
     document.documentElement.classList.remove("no-js");
@@ -251,8 +160,7 @@ class App {
       new Media({
         geometry: this.planeGeometry, gl: this.gl, image: data.image, index,
         length: this.mediasImages.length, scene: this.scene, screen: this.screen,
-        text: data.text, viewport: this.viewport, bend: opts.bend, textColor: opts.textColor,
-        borderRadius: opts.borderRadius, font: opts.font,
+        viewport: this.viewport, bend: opts.bend, borderRadius: opts.borderRadius,
       })
     );
   }
@@ -264,16 +172,27 @@ class App {
   }
   onPointerDown(e: PointerEvent) {
     this.isDown = true;
+    this.moved = false;
     this.scroll.position = this.scroll.current;
     this.start = e.clientX;
   }
   onPointerMove(e: PointerEvent) {
     if (!this.isDown) return;
+    if (Math.abs(e.clientX - this.start) > 6) this.moved = true;
     const distance = (this.start - e.clientX) * (this.scrollSpeed * 0.025);
     this.scroll.target = this.scroll.position + distance;
   }
-  onPointerUp() {
+  onPointerUp(e?: PointerEvent) {
+    if (!this.isDown) return;
     this.isDown = false;
+    // a tap (no drag) selects the tapped card by bringing it to center
+    if (!this.moved && e && this.medias[0]) {
+      const rect = this.container.getBoundingClientRect();
+      const rel = e.clientX - rect.left - rect.width / 2;
+      const cardPx = (this.medias[0].plane.scale.x / this.viewport.width) * rect.width || 1;
+      const steps = Math.max(-3, Math.min(3, Math.round(rel / cardPx)));
+      this.scroll.target = this.scroll.current + steps * this.medias[0].width;
+    }
     this.onCheck();
   }
   onKeyDown(e: KeyboardEvent) {
@@ -347,10 +266,7 @@ class App {
 export default function CircularGallery({
   items,
   bend = 2.4,
-  textColor = "#ffffff",
   borderRadius = 0.06,
-  font = "bold 42px Vazirmatn",
-  fontUrl = "/fonts/Vazirmatn-Bold.woff2",
   scrollSpeed = 2,
   scrollEase = 0.05,
   initialIndex = 0,
@@ -358,10 +274,7 @@ export default function CircularGallery({
 }: {
   items: GalleryItem[];
   bend?: number;
-  textColor?: string;
   borderRadius?: number;
-  font?: string;
-  fontUrl?: string;
   scrollSpeed?: number;
   scrollEase?: number;
   initialIndex?: number;
@@ -374,22 +287,13 @@ export default function CircularGallery({
 
   useEffect(() => {
     if (!containerRef.current || !items?.length) return;
-    let app: App | undefined;
-    let mounted = true;
-    resolveFont(font, fontUrl).then((resolvedFont) => {
-      if (!mounted || !containerRef.current) return;
-      app = new App(containerRef.current, {
-        items, bend, textColor, borderRadius, font: resolvedFont,
-        scrollSpeed, scrollEase, initialIndex,
-        onActiveChange: (i: number) => activeRef.current?.(i),
-      });
+    const app = new App(containerRef.current, {
+      items, bend, borderRadius, scrollSpeed, scrollEase, initialIndex,
+      onActiveChange: (i: number) => activeRef.current?.(i),
     });
-    return () => {
-      mounted = false;
-      app?.destroy();
-    };
+    return () => app.destroy();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items, bend, textColor, borderRadius, font, fontUrl, scrollSpeed, scrollEase]);
+  }, [items, bend, borderRadius, scrollSpeed, scrollEase]);
 
   return (
     <div

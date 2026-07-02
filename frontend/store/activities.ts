@@ -22,7 +22,7 @@ export const useActivitiesStore = create<ActivitiesState>()(
       fetchedAt: null,
       setActivities: (data) => set({ byCategory: data, fetchedAt: Date.now() }),
     }),
-    { name: "rehash-activities", version: 1 }
+    { name: "rehash-activities", version: 3 }
   )
 );
 

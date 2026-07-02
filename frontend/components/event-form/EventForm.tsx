@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { CalendarClock, ChevronLeft } from "lucide-react";
 
-import RehashBackLink from "@/components/ui/navigation/RehashBackLink";
+import RehashAppBar from "@/components/ui/navigation/RehashAppBar";
 import SubmitBar from "@/app/(user)/AddEvent/components/SubmitBar";
 import type { ActivitiesByCategory } from "@/store/activities";
 import type { EventFormErrors, EventFormState } from "@/store/eventDraft";
@@ -83,24 +83,26 @@ export default function EventForm({
 
   return (
     <div dir="rtl" className="min-h-screen bg-canvas pb-32">
-      {/* header (plain, default font) */}
-      <div className="px-5 pt-6">
-        <RehashBackLink href={hero.backHref} />
-        <h1 className="mt-3 text-title font-extrabold text-content">{hero.title}</h1>
-        <p className="mt-1 text-body text-content-muted">{hero.subtitle}</p>
-      </div>
+      {/* modern sticky app-bar (back + title) */}
+      <RehashAppBar title={hero.title} backHref={hero.backHref} sticky />
 
-      {/* activity gallery hero (full-bleed swipe) */}
-      <div id="fld-activityId" className="mt-5 scroll-mt-24">
+      {/* twilight-gradient hero: swipeable activity gallery floats on brand color */}
+      <div
+        id="fld-activityId"
+        className="relative scroll-mt-24 overflow-hidden rounded-b-[var(--radius-xl)] pt-4 pb-5 shadow-elev-2"
+        style={{ background: "var(--grad-twilight)" }}
+      >
+        <p className="px-5 pb-2 text-center text-body text-white/70">{hero.subtitle}</p>
         <ActivityGallery
           activities={activities}
           loading={activitiesLoading}
           value={form.activityId}
           onChange={(activityId) => onChange({ activityId })}
           onRetry={onRetryActivities}
+          onDark
         />
         {errors.activityId && (
-          <p role="alert" className="mt-1 px-5 text-center text-caption text-danger">
+          <p role="alert" className="mt-1 px-5 text-center text-caption text-white">
             {errors.activityId}
           </p>
         )}

@@ -26,7 +26,7 @@ import { apiFetch } from "@/lib/api";
 import { ActivityIcon } from "../icons/Icons";
 import { ActivityId } from "@/data/activities";
 import { EventActivityApi } from "@/lib/api/events";
-import RehashBackLink from "@/components/ui/navigation/RehashBackLink";
+import RehashAppBar from "@/components/ui/navigation/RehashAppBar";
 
 import LivingPin from "@/components/ui/brand/LivingPin";
 import AvatarStack from "@/components/ui/media/AvatarStack";
@@ -413,19 +413,22 @@ export default function EventDetailsCard({
     <div className="flex h-full w-full flex-col overflow-x-hidden bg-canvas" dir="rtl">
       {/* ---------------- Living-Pin hero ---------------- */}
       <header
-        className="relative px-4 pb-5 pt-3"
+        className="relative overflow-hidden rounded-b-[var(--radius-xl)] pb-6 shadow-elev-2"
         style={{ background: "var(--grad-twilight)" }}
       >
-        <div className="flex items-center justify-between">
-          <RehashBackLink href="/" className="text-white [&_*]:text-white" />
-          {ended && (
-            <span className="rounded-full bg-white/15 px-3 py-1 text-micro font-semibold text-white">
-              پایان‌یافته
-            </span>
-          )}
-        </div>
+        <RehashAppBar
+          variant="glass"
+          backHref="/"
+          right={
+            ended ? (
+              <span className="rounded-full bg-white/15 px-3 py-1 text-micro font-semibold text-white">
+                پایان‌یافته
+              </span>
+            ) : undefined
+          }
+        />
 
-        <div className="mt-1 flex flex-col items-center text-center">
+        <div className="mt-1 flex flex-col items-center px-4 text-center">
           <LivingPin size={58} fill={fillFraction} live={hasStarted && !ended} groundRing>
             <ActivityIcon type={activity.id} className="h-6 w-6" />
           </LivingPin>

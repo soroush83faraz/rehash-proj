@@ -29,7 +29,7 @@ import { CalendarDate } from "@internationalized/date";
 import { SlidersHorizontal, MapPin } from "lucide-react";
 
 import ActivityCard from "@/components/ui/cards/RehashEventCard";
-import RehashBackLink from "@/components/ui/navigation/RehashBackLink";
+import RehashAppBar from "@/components/ui/navigation/RehashAppBar";
 
 // -------------------- Types --------------------
 type BackendActivityItem = {
@@ -491,27 +491,25 @@ export default function MyActivitiesPage() {
   return (
     <main className="rtl text-right w-full min-h-dvh flex flex-col bg-canvas md:pr-60">
       {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-line">
-        <RehashBackLink href="/" />
-
-        <div>
-          <h1 className="text-base font-semibold text-content">فعالیت‌های من</h1>
-          <p className="text-[11px] text-content-muted">
-            رویدادهایی که عضو آن‌ها هستید
-          </p>
-        </div>
-
-        <Button
-          isIconOnly
-          radius="full"
-          variant="solid"
-          onPress={openFilterSheet}
-          className="bg-accent text-on-accent shadow-[0_4px_14px_rgba(255,195,0,0.45)] hover:brightness-105"
-          aria-label="فیلتر"
-        >
-          <SlidersHorizontal className="w-5 h-5" />
-        </Button>
-      </div>
+      <RehashAppBar
+        variant="surface"
+        sticky
+        backHref="/"
+        title="فعالیت‌های من"
+        subtitle="رویدادهایی که عضو آن‌ها هستید"
+        right={
+          <Button
+            isIconOnly
+            radius="full"
+            variant="solid"
+            onPress={openFilterSheet}
+            className="bg-accent text-on-accent shadow-[0_4px_14px_rgba(255,195,0,0.45)] hover:brightness-105"
+            aria-label="فیلتر"
+          >
+            <SlidersHorizontal className="w-5 h-5" />
+          </Button>
+        }
+      />
 
       <Spacer y={2} />
 

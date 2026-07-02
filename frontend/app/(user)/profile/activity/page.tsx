@@ -6,7 +6,7 @@ import { apiFetch } from "@/lib/api";
 import { showRehashToast } from "@/components/ui/feedback/rehashToast";
 import ActivityCard from "./components/activitycard";
 import RehashButton from "@/components/ui/buttons/RehashButton";
-import RehashBackLink from "@/components/ui/navigation/RehashBackLink";
+import RehashAppBar from "@/components/ui/navigation/RehashAppBar";
 
 type ActivityCategory = "SPORTS" | "FUN" | "INTELLECTUAL";
 
@@ -169,16 +169,13 @@ export default function ActivitiesPage() {
       </div>
 
       <div className="relative z-10 flex w-full max-w-[390px] flex-col mx-auto pb-32">
-        <div className="px-6 pt-6">
-          <RehashBackLink href="/profile" />
+        <RehashAppBar variant="surface" sticky backHref="/profile" title="علاقه‌مندی‌ها" />
 
-          <h1
-            className="m-0 mb-2 text-right text-content"
-            style={{ fontSize: "1.75rem", fontWeight: 700 }}
-          >
+        <div className="px-6 pt-4">
+          <h1 className="m-0 mb-2 text-right text-title font-bold text-content">
             فعالیت‌های مورد علاقه‌ات را انتخاب کن
           </h1>
-          <p className="m-0 text-right text-content-muted text-[0.938rem]">
+          <p className="m-0 text-right text-content-muted text-body">
             می‌توانی از هر دسته چند تا انتخاب کنی
           </p>
         </div>

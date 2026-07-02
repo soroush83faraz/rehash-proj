@@ -10,7 +10,7 @@ import RehashTitle from "@/components/ui/typography/RehashTitle";
 import RehashDescription from "@/components/ui/typography/RehashDescription";
 import RehashLabel from "@/components/ui/typography/RehashLabel";
 import RehashText from "@/components/ui/typography/RehashText";
-import RehashBackLink from "@/components/ui/navigation/RehashBackLink";
+import RehashAppBar from "@/components/ui/navigation/RehashAppBar";
 
 import { apiFetch } from "@/lib/api";
 import { showRehashToast } from "@/components/ui/feedback/rehashToast";
@@ -257,9 +257,10 @@ export default function SignupForm() {
     "https://placehold.co/128x128/png?text=%20";
 
   return (
-    <main className="flex min-h-screen justify-center bg-canvas px-4 py-6" dir="rtl">
+    <main className="min-h-screen bg-canvas" dir="rtl">
+      <RehashAppBar variant="surface" backHref="/login" title="تکمیل پروفایل" />
+      <div className="flex justify-center px-4 py-6">
       <div className="w-full max-w-sm rounded-2xl border border-line bg-surface p-6 shadow-sm">
-        <RehashBackLink href="/login" />
         <RehashTitle className="mb-4 text-center text-xl font-semibold">
           تکمیل پروفایل کاربر
         </RehashTitle>
@@ -383,6 +384,7 @@ export default function SignupForm() {
             </div>
           </div>
         )}
+      </div>
       </div>
     </main>
   );

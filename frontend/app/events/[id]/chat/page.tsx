@@ -5,11 +5,12 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { Spinner } from "@heroui/react";
-import { MessageCircle, MoreHorizontal, Send, X } from "lucide-react";
+import { MessageCircle, MoreHorizontal, Send, X, Info } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useChatRealtime } from "@/hooks/useChatRealtime";
 import RehashButton from "@/components/ui/buttons/RehashButton";
-import RehashBackButton from "@/components/ui/navigation/RehashBackButton";
+import RehashAppBar from "@/components/ui/navigation/RehashAppBar";
+import EmptyState from "@/components/ui/feedback/EmptyState";
 
 // ✅ make sure this is the SAME MessageBubble you edited (green + alignment rules)
 import { MessageBubble } from "@/components/ui/chat/MessageBubble";
@@ -29,6 +30,7 @@ type EventDetailsApiMinimal = {
   id: string;
   chatId: string;
   isHost?: boolean;
+  name?: string;
 };
 
 type ApiSender = {
@@ -350,6 +352,7 @@ export default function EventChatPage() {
 
   const [chatId, setChatId] = useState<string>("");
   const [isHost, setIsHost] = useState<boolean>(false);
+  const [eventName, setEventName] = useState<string>("");
   const [eventLoading, setEventLoading] = useState(true);
   const [eventError, setEventError] = useState<string | null>(null);
 
@@ -552,6 +555,7 @@ export default function EventChatPage() {
 
         setChatId(ev.chatId);
         setIsHost(Boolean(ev.isHost));
+        setEventName(ev.name ?? "");
       } catch (e) {
         console.error(e);
         if (!cancelled) setEventError("چت این رویداد پیدا نشد.");
@@ -885,18 +889,29 @@ export default function EventChatPage() {
     >
       <div className="mx-auto flex h-full w-full max-w-3xl flex-col">
         {/* Fixed header */}
-        <header className="shrink-0 border-b border-line bg-elevated/80 backdrop-blur px-4 py-3">
-          <div className="flex items-center justify-between">
-            <RehashBackButton onClick={() => router.back()} />
-          </div>
-        </header>
+        <RehashAppBar
+          variant="surface"
+          className="shrink-0"
+          onBack={() => router.back()}
+          title={eventName || "گفتگو"}
+          subtitle="گفتگوی رویداد"
+          right={
+            <Link
+              href={`/events/${eventId}`}
+              aria-label="جزئیات رویداد"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-line bg-surface text-content shadow-elev-1 transition hover:bg-content/5"
+            >
+              <Info className="h-5 w-5" />
+            </Link>
+          }
+        />
 
         {/* Scrollable list */}
         <main className="flex min-h-0 flex-1 flex-col px-4 py-3">
           <div
             ref={listRef}
             onScroll={handleScroll}
-            className="min-h-0 flex-1 overflow-y-auto rounded-2xl border border-line bg-surface shadow-sm"
+            className="min-h-0 flex-1 overflow-y-auto rounded-[var(--radius-xl)] border border-line bg-surface shadow-elev-1"
             style={{
               paddingTop: 12,
               paddingBottom: 12,
@@ -941,9 +956,12 @@ export default function EventChatPage() {
                 )}
 
                 {rendered.length === 0 ? (
-                  <div className="flex h-[60%] flex-col items-center justify-center gap-3 text-sm text-content-muted">
-                    <MessageCircle className="h-10 w-10 text-content-muted/60" />
-                    هنوز پیامی نیست. اولین پیام را بفرست.
+                  <div className="flex h-[60%] items-center justify-center">
+                    <EmptyState
+                      icon={<MessageCircle className="h-7 w-7" />}
+                      title="هنوز پیامی نیست"
+                      description="اولین نفری باش که پیام می‌فرستد."
+                    />
                   </div>
                 ) : (
                   <div className="space-y-2 px-3">
@@ -1159,7 +1177,7 @@ export default function EventChatPage() {
         {/* Fixed composer */}
         <footer className="shrink-0 px-4 pb-[env(safe-area-inset-bottom)]">
           <form
-            className="rounded-2xl border-t border-line bg-elevated p-3 shadow-sm"
+            className="rounded-t-[var(--radius-xl)] border-t border-line bg-elevated p-3 shadow-elev-2"
             onSubmit={(e) => {
               e.preventDefault();
               sendMessage();
@@ -1172,7 +1190,7 @@ export default function EventChatPage() {
             ) : null}
 
             {replyTo ? (
-              <div className="mb-2 flex items-start justify-between gap-2 rounded-xl border border-line bg-surface px-3 py-2">
+              <div className="mb-2 flex items-start justify-between gap-2 rounded-[var(--radius-md)] border-r-2 border-accent bg-haze px-3 py-2">
                 <div className="min-w-0">
                   <div className="text-xs font-semibold text-content">
                     پاسخ به {replyTo.nickname}
@@ -1188,7 +1206,7 @@ export default function EventChatPage() {
                   type="button"
                   aria-label="لغو پاسخ"
                   onClick={() => setReplyTo(null)}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-line bg-surface text-content-muted hover:bg-content/5"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-content-muted hover:bg-content/5"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -1206,7 +1224,7 @@ export default function EventChatPage() {
                   }
                 }}
                 placeholder="پیام خود را بنویسید…"
-                className="min-h-11 w-full resize-none rounded-xl border border-line bg-surface px-3 py-2 text-sm text-content placeholder:text-content-muted outline-none focus:border-gold-400 focus:ring-2 focus:ring-gold-400/30 text-right"
+                className="min-h-11 w-full resize-none rounded-[var(--radius-lg)] border border-transparent bg-haze px-4 py-2.5 text-body text-content placeholder:text-content-muted outline-none transition-colors focus:border-accent text-right"
               />
 
               <button
@@ -1216,7 +1234,7 @@ export default function EventChatPage() {
                 disabled={
                   !draft.trim() || !chatId || !!eventError || eventLoading
                 }
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent text-on-accent shadow-[0_4px_14px_rgba(255,195,0,0.45)] transition hover:brightness-105 active:scale-95 disabled:opacity-50 disabled:shadow-none"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--radius-md)] bg-accent text-on-accent shadow-[0_4px_14px_rgba(255,195,0,0.45)] transition hover:brightness-105 active:scale-95 disabled:opacity-50 disabled:shadow-none"
               >
                 {isSending ? (
                   <Spinner size="sm" classNames={{ circle1: "border-b-on-accent", circle2: "border-b-on-accent" }} />
@@ -1239,27 +1257,27 @@ export default function EventChatPage() {
           className="fixed inset-0 z-50 flex items-center justify-center bg-navy-900/50 p-4"
           dir="rtl"
         >
-          <div className="w-full max-w-md rounded-2xl border border-line bg-elevated p-4 shadow-xl">
-            <div className="mb-3 text-sm font-semibold text-content">
+          <div className="w-full max-w-md rounded-[var(--radius-xl)] border border-line bg-elevated p-4 shadow-elev-3">
+            <div className="mb-3 text-subhead font-bold text-content">
               گزارش پیام
             </div>
 
-            <label className="block text-xs text-content-muted">دلیل</label>
+            <label className="block text-label font-semibold text-content">دلیل</label>
             <input
               value={reportReason}
               onChange={(e) => setReportReason(e.target.value)}
               placeholder="مثلاً توهین، اسپم، آزار..."
-              className="mt-1 w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-content placeholder:text-content-muted outline-none focus:border-gold-400 focus:ring-2 focus:ring-gold-400/30"
+              className="mt-1.5 w-full rounded-[var(--radius-md)] border border-transparent bg-haze px-4 py-2.5 text-body text-content placeholder:text-content-muted outline-none transition-colors focus:border-accent"
             />
 
-            <label className="mt-3 block text-xs text-content-muted">
+            <label className="mt-3 block text-label font-semibold text-content">
               جزئیات (اختیاری)
             </label>
             <textarea
               value={reportDetails}
               onChange={(e) => setReportDetails(e.target.value)}
               placeholder="توضیح بیشتر…"
-              className="mt-1 min-h-[90px] w-full resize-none rounded-xl border border-line bg-surface px-3 py-2 text-sm text-content placeholder:text-content-muted outline-none focus:border-gold-400 focus:ring-2 focus:ring-gold-400/30"
+              className="mt-1.5 min-h-[90px] w-full resize-none rounded-[var(--radius-md)] border border-transparent bg-haze px-4 py-2.5 text-body text-content placeholder:text-content-muted outline-none transition-colors focus:border-accent"
             />
 
             <div className="mt-4 flex items-center gap-2">

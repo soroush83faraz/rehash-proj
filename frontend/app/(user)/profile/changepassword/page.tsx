@@ -9,8 +9,7 @@ import { showRehashToast } from "@/components/ui/feedback/rehashToast";
 import RehashSubTitle from "@/components/ui/typography/RehashSubTitle";
 import RehashText from "@/components/ui/typography/RehashText";
 
-import RehashBackButton from "@/components/ui/navigation/RehashBackButton";
-import RehashBackLink from "@/components/ui/navigation/RehashBackLink";
+import RehashAppBar from "@/components/ui/navigation/RehashAppBar";
 
 type Step = "request" | "verify" | "reset";
 
@@ -112,19 +111,19 @@ export default function ChangePasswordPage() {
   // ------------------ UI ------------------
 
   return (
-    <div className="flex min-h-screen justify-center bg-canvas px-4 py-6">
-      <div className="w-full max-w-md" dir="rtl">
-        {/* Back */}
-        <div className="mb-4 flex justify-start">
-          {step === "request" ? (
-            <RehashBackLink href="/profile" />
-          ) : (
-            <RehashBackButton
-              onClick={() => setStep(step === "reset" ? "verify" : "request")}
-            />
-          )}
-        </div>
+    <div className="min-h-screen bg-canvas" dir="rtl">
+      {/* modern app-bar (step 1 → profile, later steps → previous step) */}
+      {step === "request" ? (
+        <RehashAppBar variant="surface" title="تغییر رمز عبور" backHref="/profile" />
+      ) : (
+        <RehashAppBar
+          variant="surface"
+          title="تغییر رمز عبور"
+          onBack={() => setStep(step === "reset" ? "verify" : "request")}
+        />
+      )}
 
+      <div className="mx-auto w-full max-w-md px-4 py-6">
         {/* STEP 1 — Request */}
         {step === "request" && (
           <div className="rounded-2xl border border-line bg-surface p-5 shadow-sm">

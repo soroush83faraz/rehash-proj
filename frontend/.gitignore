@@ -39,3 +39,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# raw showcase source images (large PNGs); only the optimized /showcase/*.webp
+# assets that the app actually serves are committed.
+/public/showcase-src/
