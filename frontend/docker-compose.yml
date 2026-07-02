@@ -1,6 +1,12 @@
 services:
   frontend:
-    build: .
+    build:
+      context: .
+      args:
+        # Baked into the client bundle at build time. Set the real public API
+        # origin here for any non-local deploy (see .dockerignore note).
+        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:3004}
+        NEXT_PUBLIC_OFFLINE_TILES: ${NEXT_PUBLIC_OFFLINE_TILES:-}
     container_name: outdoor_frontend
     restart: unless-stopped
     ports:

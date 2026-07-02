@@ -1,67 +1,51 @@
+# Credentials are interpolated from ./.env (see .env.example). Use strong,
+# non-default values for any non-local deployment.
 services:
   postgres:
     image: postgis/postgis:17-3.5
     container_name: outdoor_postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: outdoor_activities
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-outdoor_activities}
     ports:
-      - "5433:5432"
+      # Bound to loopback so the DB is not exposed on the network by default.
+      - "127.0.0.1:5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
-      # - ./docker/init-postgis.sql:/docker-entrypoint-initdb.d/init-postgis.sql
-    
-  prisma-studio:
-    image: node:20
-    working_dir: /app
-    volumes:
-      - .:/app
-    env_file:
-      - ./.env
-    ports:
-      - "5555:5555"
-    command: npx prisma studio
-    depends_on:
-      - postgres
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-outdoor_activities}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
 
   redis:
-    image: redis:7
+    image: redis:7-alpine
     container_name: outdoor_redis
     restart: unless-stopped
     ports:
-      - "16379:6379"
+      - "127.0.0.1:16379:6379"
     command: ["redis-server", "--appendonly", "yes"]
-
-  backend:
-    build: .
-    container_name: outdoor_backend
-    restart: unless-stopped
-    depends_on:
-      - postgres
-      - redis
-      - minio
-    env_file:
-      - ./.env
-    ports:
-      - "3004:3004"
-    command: sh -c "
-      echo 'Waiting for Postgres...' &&
-      npx prisma migrate deploy &&
-      node src/server.js"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
 
   minio:
     image: minio/minio:latest
     container_name: outdoor_minio
     restart: unless-stopped
     environment:
-      MINIO_ROOT_USER: minioadmin
-      MINIO_ROOT_PASSWORD: minioadmin123
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin123}
     command: server /data --console-address ":9001"
     ports:
-      - "9000:9000"
-      - "9001:9001"
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
     volumes:
       - minio_data:/data
     healthcheck:
@@ -77,16 +61,57 @@ services:
         condition: service_healthy
     entrypoint: >
       /bin/sh -c "
-      until mc alias set local http://minio:9000 minioadmin minioadmin123; do
+      until mc alias set local http://minio:9000 ${MINIO_ROOT_USER:-minioadmin} ${MINIO_ROOT_PASSWORD:-minioadmin123}; do
         echo 'waiting for minio...'; sleep 2;
       done &&
-      mc mb -p local/outdoor-avatars || true &&
-      mc anonymous set download local/outdoor-avatars &&
-      echo 'MinIO bucket outdoor-avatars is ready';
+      mc mb -p local/${S3_BUCKET:-outdoor-avatars} || true &&
+      mc anonymous set download local/${S3_BUCKET:-outdoor-avatars} &&
+      echo 'MinIO bucket ${S3_BUCKET:-outdoor-avatars} is ready';
       "
 
+  backend:
+    build: .
+    container_name: outdoor_backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+    env_file:
+      - ./.env
+    ports:
+      - "3004:3004"
+    # `exec` so node becomes the shell's process and receives SIGTERM for
+    # graceful shutdown. Postgres readiness is guaranteed by depends_on above.
+    command: sh -c "npx prisma migrate deploy && exec node src/server.js"
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:3004/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 40s
 
+  # Dev-only DB browser. Not started by default; enable with:
+  #   docker compose --profile dev up prisma-studio
+  prisma-studio:
+    image: node:22-bookworm
+    profiles: ["dev"]
+    working_dir: /app
+    volumes:
+      - .:/app
+    env_file:
+      - ./.env
+    ports:
+      - "127.0.0.1:5555:5555"
+    command: npx prisma studio
+    depends_on:
+      postgres:
+        condition: service_healthy
 
 volumes:
   pgdata:
   minio_data:
+  redis_data:

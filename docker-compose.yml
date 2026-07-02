@@ -1,0 +1,15 @@
+# Full-stack entrypoint: brings up backend (+ postgres/redis/minio) and frontend
+# on one shared network. Run from the repo root:
+#
+#   cp backend/.env.example backend/.env   # then fill in real values
+#   docker compose up --build
+#
+# The included files' relative paths (build contexts, env_file, volumes) resolve
+# against their own directories.
+name: rehash
+
+include:
+  - path: ./backend/docker-compose.yml
+    # Use backend/.env for ${...} interpolation of the backend services.
+    env_file: ./backend/.env
+  - ./frontend/docker-compose.yml

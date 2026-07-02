@@ -1,9 +1,7 @@
-CREATE SCHEMA IF NOT EXISTS "extensions";
-
-CREATE EXTENSION IF NOT EXISTS "postgis" WITH SCHEMA "extensions";
-
+-- PostGIS lives in the public schema. The postgis/postgis image pre-installs it
+-- there; on a bare postgis-enabled server this creates it. Geometry types and
+-- ST_* functions are referenced unqualified (public is on the search_path).
 CREATE EXTENSION IF NOT EXISTS postgis;
-CREATE EXTENSION IF NOT EXISTS postgis_topology;
 
 
 -- CreateEnum
@@ -115,7 +113,7 @@ CREATE TABLE "Event" (
     "name" TEXT NOT NULL,
     "description" TEXT,
     "hasEnded" BOOLEAN NOT NULL DEFAULT false,
-    "location" extensions.geometry(Point,4326),
+    "location" geometry(Point,4326),
     "startTime" TIMESTAMP(3) NOT NULL,
     "maxParticipants" INTEGER NOT NULL,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,

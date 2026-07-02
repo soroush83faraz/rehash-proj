@@ -58,8 +58,8 @@ async function main() {
 
     await prisma.$executeRawUnsafe(`
       UPDATE "Event"
-      SET location = extensions.ST_SetSRID(
-        extensions.ST_MakePoint(${lon}, ${lat}),
+      SET location = ST_SetSRID(
+        ST_MakePoint(${lon}, ${lat}),
         4326
       )
       WHERE id = '${event.id}';

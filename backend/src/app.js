@@ -9,17 +9,47 @@ const eventRoute = require('./modules/event/event.routes.js');
 const activityRoute = require('./modules/activity/activity.routes.js')
 const chatRoute = require('./modules/chat/chat.routes.js')
 const reportRoute = require('./modules/report/report.routes.js');
+const prisma = require('./config/prisma');
+const redis = require('./config/redis');
+const logger = require('./config/logger');
+const pinoHttp = require('pino-http');
+const crypto = require('crypto');
 const app = express();
+
+// -------------------------------------------------------
+// REQUEST LOGGING (structured, per-request correlation id)
+// -------------------------------------------------------
+app.use(pinoHttp({
+  logger,
+  genReqId(req, res) {
+    const id = req.headers['x-request-id'] || crypto.randomUUID();
+    res.setHeader('x-request-id', id);
+    return id;
+  },
+  autoLogging: {
+    // Don't log the health/readiness probes (the container hits them often).
+    ignore: (req) => req.url === '/health' || req.url === '/ready',
+  },
+  customLogLevel(req, res, err) {
+    if (err || res.statusCode >= 500) return 'error';
+    if (res.statusCode >= 400) return 'warn';
+    return 'info';
+  },
+}));
 
 // -------------------------------------------------------
 // CORS CONFIGURATION
 // -------------------------------------------------------
 
-const allowedOrigins = [
-  "http://localhost:3000",
-  "http://rehash.hamidrezabayat.com",
-  "https://rehash.hamidrezabayat.com",
-];
+// Origins come from CORS_ORIGINS (comma-separated) so a new deployment can be
+// configured without editing source. Falls back to localhost for dev.
+const allowedOrigins = (process.env.CORS_ORIGINS || "http://localhost:3000")
+  .split(",")
+  .map((o) => o.trim())
+  .filter(Boolean);
+
+// Exposed so the Socket.IO layer (server.js) can reuse the same allowlist.
+app.locals.allowedOrigins = allowedOrigins;
 
 const corsOptions = {
   origin: function (origin, cb) {
@@ -48,6 +78,20 @@ app.use(cookieParser());
 // -------------------------------------------------------
 app.get('/', (req, res) => {
   res.status(200).send('Hello World');
+});
+
+// Liveness: cheap, dependency-free (used by the container HEALTHCHECK).
+app.get('/health', (req, res) => res.status(200).json({ status: 'ok' }));
+
+// Readiness: verifies the backing services are reachable.
+app.get('/ready', async (req, res) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    await redis.ping();
+    res.status(200).json({ status: 'ready' });
+  } catch (err) {
+    res.status(503).json({ status: 'not-ready', error: err.message });
+  }
 });
 
 app.use('/auth', authRoute);

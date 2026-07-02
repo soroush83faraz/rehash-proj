@@ -1,5 +1,8 @@
+const logger = require("../config/logger");
+
 function middlewareErrorHandler(err, req, res, next) {
-  console.error(err);
+  // Prefer the per-request child logger (carries the correlation id).
+  (req.log || logger).error({ err }, "request error");
 
   // Multer (file upload) errors
   if (err && err.name === "MulterError") {

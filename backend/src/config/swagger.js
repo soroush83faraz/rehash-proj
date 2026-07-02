@@ -7,7 +7,13 @@ const swaggerDefinition = {
     version: "1.0.0",
   },
   servers: [
-    { url: "http://localhost:3004", description: "Local" },
+    {
+      // Configurable so /docs "Try it out" targets the deployed host.
+      url:
+        process.env.PUBLIC_API_URL ||
+        `http://localhost:${process.env.PORT || 3004}`,
+      description: process.env.PUBLIC_API_URL ? "Configured" : "Local",
+    },
   ],
   components: {
     securitySchemes: {

@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+    branches: [main, redesign]
+  pull_request:
+
+jobs:
+  backend:
+    name: Backend build + migrate + smoke
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+
+    services:
+      postgres:
+        image: postgis/postgis:17-3.5
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: outdoor_activities
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/outdoor_activities
+      REDIS_URL: redis://localhost:6379
+      ACCESS_TOKEN_SECRET: ci-access-secret-not-for-prod
+      REFRESH_TOKEN_SECRET: ci-refresh-secret-not-for-prod
+      INTERNAL_EXPORT_KEY: ci-internal-key-not-for-prod
+      CORS_ORIGINS: http://localhost:3000
+      PORT: 3004
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install (from lockfile)
+        run: npm ci
+
+      - name: Validate Prisma schema
+        run: npx prisma validate
+
+      - name: Generate Prisma client
+        run: npx prisma generate
+
+      - name: Apply migrations to a fresh database
+        run: npx prisma migrate deploy
+
+      - name: Smoke-boot the server and probe health
+        run: |
+          node src/server.js &
+          SERVER_PID=$!
+          ok=0
+          for i in $(seq 1 30); do
+            if curl -fs http://localhost:3004/health >/dev/null; then ok=1; break; fi
+            sleep 1
+          done
+          if [ "$ok" != "1" ]; then echo "server never became healthy"; kill $SERVER_PID; exit 1; fi
+          curl -fs http://localhost:3004/health
+          curl -fs http://localhost:3004/ready
+          kill $SERVER_PID

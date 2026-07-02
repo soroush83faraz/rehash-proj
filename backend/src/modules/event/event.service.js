@@ -5,8 +5,8 @@ const { Prisma } = require("@prisma/client");
 async function setEventLocation(tx, eventId, lat, lng) {
   await tx.$executeRaw`
     UPDATE "Event"
-    SET location = extensions.ST_SetSRID(
-      extensions.ST_MakePoint(${lng}::float, ${lat}::float),
+    SET location = ST_SetSRID(
+      ST_MakePoint(${lng}::float, ${lat}::float),
       4326
     )
     WHERE id = ${eventId}
@@ -138,8 +138,8 @@ module.exports.getEvent = async (eventId, userId) => {
   // 3) Extract lat/lng from PostGIS (safe queryRaw)
   const coords = await prisma.$queryRaw`
     SELECT
-      extensions.ST_Y(location::extensions.geometry) AS latitude,
-      extensions.ST_X(location::extensions.geometry) AS longitude
+      ST_Y(location::geometry) AS latitude,
+      ST_X(location::geometry) AS longitude
     FROM "Event"
     WHERE id = ${eventId}
   `;
@@ -294,10 +294,10 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
   // GEO FILTER
   if (hasLocation) {
     whereClauses.push(`
-      extensions.ST_DWithin(
+      ST_DWithin(
         e.location,
-        extensions.ST_SetSRID(
-          extensions.ST_MakePoint(${long}::float, ${lat}::float),
+        ST_SetSRID(
+          ST_MakePoint(${long}::float, ${lat}::float),
           4326
         ),
         ${dist}::float
@@ -400,12 +400,12 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
       e."maxParticipants",
 
       ${hasLocation ? `
-        extensions.ST_Y(e.location) AS latitude,
-        extensions.ST_X(e.location) AS longitude,
-        extensions.ST_Distance(
+        ST_Y(e.location) AS latitude,
+        ST_X(e.location) AS longitude,
+        ST_Distance(
           e.location,
-          extensions.ST_SetSRID(
-            extensions.ST_MakePoint(${long}::float, ${lat}::float),
+          ST_SetSRID(
+            ST_MakePoint(${long}::float, ${lat}::float),
             4326
           )
         ) AS distance
@@ -672,8 +672,8 @@ module.exports.updateEvent = async (eventId, userId, data) => {
   if (latitude !== undefined && longitude !== undefined) {
     await prisma.$executeRawUnsafe(`
       UPDATE "Event"
-      SET location = extensions.ST_SetSRID(
-        extensions.ST_MakePoint(${longitude}::float, ${latitude}::float),
+      SET location = ST_SetSRID(
+        ST_MakePoint(${longitude}::float, ${latitude}::float),
         4326
       )
       WHERE id = '${eventId}'

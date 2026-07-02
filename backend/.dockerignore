@@ -1,0 +1,12 @@
+# Keep host-built modules, secrets, and VCS out of the build context/image.
+node_modules
+npm-debug.log*
+.env
+.env.*
+.git
+.gitignore
+Dockerfile
+.dockerignore
+docker-compose.yml
+endPointTest.rest
+*.md

@@ -45,18 +45,16 @@ module.exports.sendOtp = async (identifier) => {
   await slidingWindowLimit(hourlyKey, 5, 3600);
 
   // generate new OTP
-  const rawCode = Math.floor(1000 + Math.random() * 9000).toString();
+  const rawCode = Math.floor(100000 + Math.random() * 900000).toString();
   const codeHash = await hashInput(rawCode);
 
-  const expiresAt = new Date(
-    Date.now() + process.env.VERIFICATION_CODE_EXPIRY_MINUTES * 60 * 1000
-  );
+  const expiryMinutes = Number(process.env.VERIFICATION_CODE_EXPIRY_MINUTES || 5);
+  const expiresAt = new Date(Date.now() + expiryMinutes * 60 * 1000);
 
   const otp = await prisma.otpVerification.create({
     data: { identifier, codeHash, expiresAt }
   });
 
-  console.log("Verification code:", rawCode);
   await sendOtpByIdentifier(parsed, rawCode);
 
   return { verificationId: otp.id };
@@ -98,7 +96,7 @@ module.exports.resendOtp = async (verificationId) => {
   // 4. Apply hourly rate limit (max 5 per hour)
   await slidingWindowLimit(hourlyKey, 5, 3600);
 
-  const rawCode = Math.floor(1000 + Math.random() * 9000).toString();
+  const rawCode = Math.floor(100000 + Math.random() * 900000).toString();
   const codeHash = await hashInput(rawCode);
 
   const expiryMinutes = Number(process.env.VERIFICATION_CODE_EXPIRY_MINUTES || 5);
@@ -111,8 +109,6 @@ module.exports.resendOtp = async (verificationId) => {
       expiresAt
     }
   });
-
-  console.log("Verification code:", rawCode);
 
   await sendOtpByIdentifier(parsed, rawCode);
 

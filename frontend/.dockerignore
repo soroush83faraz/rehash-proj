@@ -1,0 +1,12 @@
+# Keep host-built artifacts, secrets, and VCS out of the build context/image.
+node_modules
+.next
+npm-debug.log*
+.env
+.env.*
+.git
+.gitignore
+Dockerfile
+.dockerignore
+docker-compose.yml
+README.md

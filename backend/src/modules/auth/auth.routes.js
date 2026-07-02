@@ -133,8 +133,8 @@ const controller = require("./auth.controller");
  *           example: "0bf4f4bb-cd83-45e9-92fb-446a82d8c06c"
  *         code:
  *           type: string
- *           description: 4-digit code
- *           example: "1234"
+ *           description: 6-digit code
+ *           example: "123456"
  *
  *     VerifyOtpRequest:
  *       type: object
@@ -145,8 +145,8 @@ const controller = require("./auth.controller");
  *           example: "5a3c9d2e-5e2a-4c62-9a7e-3f4db0b0f1d1"
  *         code:
  *           type: string
- *           description: 4-digit code
- *           example: "1234"
+ *           description: 6-digit code
+ *           example: "123456"
  *
  *     TokensResponse:
  *       type: object

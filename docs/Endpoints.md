@@ -858,3 +858,35 @@ Deletes the `EventMember` row, clearing the removed state.
 *   **500** – Internal server errors
 
 ------------------------------------------------------------------------
+
+## Health & Observability
+
+### GET /health
+
+Liveness probe. Cheap, no dependencies — used by the container HEALTHCHECK.
+
+``` json
+{ "status": "ok" }
+```
+
+Always `200` while the process is up.
+
+### GET /ready
+
+Readiness probe. Verifies that Postgres and Redis are reachable.
+
+``` json
+{ "status": "ready" }
+```
+
+*   `200` — ready
+*   `503` — not ready (`{ "status": "not-ready", "error": "<reason>" }`)
+
+### Request correlation id
+
+Every response carries an **`x-request-id`** header. Send your own
+`x-request-id` on a request to have it echoed back and used in the server logs,
+or let the server generate one. Use this id to correlate a client call with its
+backend log lines.
+
+------------------------------------------------------------------------

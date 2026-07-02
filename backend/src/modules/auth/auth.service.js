@@ -115,7 +115,7 @@ module.exports.createPendingUser = async (identifier, password) => {
   const passwordHash = await hashInput(password);
 
   // generate initial code
-  // const rawCode = Math.floor(1000 + Math.random() * 9000).toString();
+  // const rawCode = Math.floor(100000 + Math.random() * 900000).toString();
   // const hashedCode = await hashInput(rawCode);
 
   const expiresAt = new Date(Date.now() + 2 * 60 * 1000); // 10 min
@@ -130,10 +130,7 @@ module.exports.createPendingUser = async (identifier, password) => {
     }
   });
 
-  // console.log("Verification code:", rawCode);
-
   // if (email){
-  //   console.log("123")
   //   await sendOtpEmail(email, rawCode)
   // }
     
@@ -166,11 +163,11 @@ module.exports.sendVerificationCode = async (pendingUserId) => {
   // 4. Apply hourly rate limit (max 5 per hour)
   await slidingWindowLimit(hourlyKey, 5, 3600);
 
-  const rawCode = Math.floor(1000 + Math.random() * 9000).toString();
-  console.log("Verification code:", rawCode);
+  const rawCode = Math.floor(100000 + Math.random() * 900000).toString();
 
   const hashedCode = await hashInput(rawCode);
-  const expiresAt = new Date(Date.now() + process.env.VERIFICATION_CODE_EXPIRY_MINUTES * 60 * 1000);
+  const expiryMinutes = Number(process.env.VERIFICATION_CODE_EXPIRY_MINUTES || 5);
+  const expiresAt = new Date(Date.now() + expiryMinutes * 60 * 1000);
 
   await prisma.pendingUser.update({
     where: { id: pendingUserId },

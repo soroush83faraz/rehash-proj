@@ -2,6 +2,7 @@
 const socketRequireAuth = require("./auth.middleware");
 const registerChatHandlers = require("./chat.handlers");
 const { initPublisher } = require("./chat.publisher");
+const log = require("../config/logger").child({ module: "socket" });
 
 module.exports = function initSockets(io) {
   // allow REST controllers to emit socket events
@@ -11,12 +12,12 @@ module.exports = function initSockets(io) {
   io.use(socketRequireAuth);
 
   io.on("connection", (socket) => {
-    console.log("socket connected:", socket.id, socket.user.id);
+    log.info({ socketId: socket.id, userId: socket.user.id }, "socket connected");
 
     registerChatHandlers(io, socket);
 
     socket.on("disconnect", (reason) => {
-      console.log("socket disconnected:", socket.id, reason);
+      log.info({ socketId: socket.id, reason }, "socket disconnected");
     });
   });
 };
