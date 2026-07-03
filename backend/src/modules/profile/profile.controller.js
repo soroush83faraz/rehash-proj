@@ -5,7 +5,13 @@ const {
   updateAvatar,
   getFavoriteActivities,
   setFavoriteActivities,
-  getOtherUserProfile
+  getOtherUserProfile,
+  getMySummary,
+  getMemberSummary,
+  getMyReviews,
+  getMemberReviews,
+  getMyEvents,
+  getMemberEvents
 } = require('./profile.service.js');
 
 const { uploadAvatarToStorage } = require('../../utils/storage/avatar.storage.js');
@@ -147,6 +153,58 @@ module.exports.getFavoriteActivities = async (req, res, next) => {
       message: "فعالیت های مورد علاقه کاربر با موفقیت دریافت شد",
       data: activities
     });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// ----------------------------
+// Host trust / credibility reads
+// ----------------------------
+
+module.exports.getMyHostSummary = async (req, res, next) => {
+  try {
+    return res.json(await getMySummary(req.user.id));
+  } catch (err) {
+    next(err);
+  }
+};
+
+module.exports.getMemberHostSummary = async (req, res, next) => {
+  try {
+    return res.json(await getMemberSummary(req.params.id));
+  } catch (err) {
+    next(err);
+  }
+};
+
+module.exports.getMyHostReviews = async (req, res, next) => {
+  try {
+    return res.json(await getMyReviews(req.user.id, req.query));
+  } catch (err) {
+    next(err);
+  }
+};
+
+module.exports.getMemberHostReviews = async (req, res, next) => {
+  try {
+    return res.json(await getMemberReviews(req.params.id, req.query));
+  } catch (err) {
+    next(err);
+  }
+};
+
+module.exports.getMyHostEvents = async (req, res, next) => {
+  try {
+    return res.json(await getMyEvents(req.user.id));
+  } catch (err) {
+    next(err);
+  }
+};
+
+module.exports.getMemberHostEvents = async (req, res, next) => {
+  try {
+    return res.json(await getMemberEvents(req.params.id));
   } catch (err) {
     next(err);
   }

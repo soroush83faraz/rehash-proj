@@ -1,4 +1,4 @@
-// app/(user)/profile/page.tsx — redesigned (stats-forward hero)
+// app/(user)/profile/page.tsx — trust-forward profile (reputation ring + credibility)
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -20,6 +20,16 @@ import RehashBottomSheet from "@/components/ui/drawer/RehashBottomSheet";
 import { showRehashToast } from "@/components/ui/feedback/rehashToast";
 import { uploadProfileAvatar } from "@/lib/avatarUploader";
 import { Pencil, Camera, Tag } from "lucide-react";
+
+import ReputationRing from "@/components/profile/ReputationRing";
+import CredibilityRibbon from "@/components/profile/CredibilityRibbon";
+import StatTile from "@/components/profile/StatTile";
+import ProfileSection from "@/components/profile/ProfileSection";
+import HostReviews from "@/components/profile/HostReviews";
+import HostEvents from "@/components/profile/HostEvents";
+import CompletenessNudge from "@/components/profile/CompletenessNudge";
+import { faNum } from "@/lib/date";
+import type { HostSummary } from "@/lib/profileTypes";
 
 type Gender = "MALE" | "FEMALE" | "none";
 type FavoriteActivity = { id: string; name: string; showcaseImageUrl?: string };
@@ -80,20 +90,6 @@ function normalizeFavoriteActivities(
   return [];
 }
 
-const fa = (n: number) => n.toLocaleString("fa-IR");
-
-/** A single hero statistic. */
-function Stat({ value, label }: { value: string; label: string }) {
-  return (
-    <div className="flex flex-1 flex-col items-center">
-      <span className="font-display text-2xl font-extrabold text-accent">
-        {value}
-      </span>
-      <span className="mt-0.5 text-caption text-white/70">{label}</span>
-    </div>
-  );
-}
-
 function InfoRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-center justify-between gap-3 py-3">
@@ -117,9 +113,8 @@ export default function ProfilePage() {
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
   const [isAvatarSheetOpen, setIsAvatarSheetOpen] = useState(false);
 
-  // derived counts for the stats hero (best-effort, graceful on failure)
-  const [hostedCount, setHostedCount] = useState<number | null>(null);
-  const [joinedCount, setJoinedCount] = useState<number | null>(null);
+  // Host credibility summary (fail-safe: hero/stats degrade gracefully if absent)
+  const [summary, setSummary] = useState<HostSummary | null>(null);
 
   const safeFavoriteActivities: FavoriteActivity[] = useMemo(() => {
     return normalizeFavoriteActivities(profile?.favoriteActivities).filter(
@@ -152,34 +147,17 @@ export default function ProfilePage() {
     })();
   }, []);
 
-  // Best-effort hosted/joined counts (mirrors My-Activities: no location needed).
+  // Host credibility summary (real hosted/completed counts + received rating).
   useEffect(() => {
     let alive = true;
-    const count = async (filter: Record<string, unknown>) => {
-      const res = await apiFetch("/events/search", {
-        method: "POST",
-        body: JSON.stringify({
-          filter,
-          pagination: { cursor: 0, limit: 100 },
-          fields: ["id"],
-        }),
-      });
-      if (!res.ok) throw new Error("search failed");
-      const data = await res.json();
-      return Array.isArray(data) ? data.length : 0;
-    };
     (async () => {
       try {
-        const [h, j] = await Promise.all([
-          count({ is_host: true }),
-          count({ is_member: true }),
-        ]);
-        if (alive) {
-          setHostedCount(h);
-          setJoinedCount(j);
-        }
+        const res = await apiFetch("/profile/me/summary");
+        if (!res.ok) return;
+        const data = await res.json();
+        if (alive) setSummary(data as HostSummary);
       } catch {
-        /* leave as null → shows — */
+        /* leave summary null → ribbon/host stats simply hide */
       }
     })();
     return () => {
@@ -254,10 +232,7 @@ export default function ProfilePage() {
     }
   };
 
-  const avatarSrc =
-    avatarPreviewUrl ||
-    profile?.avatarUrl ||
-    "https://placehold.co/160x160/png?text=%20";
+  const avatarUrl = avatarPreviewUrl || profile?.avatarUrl || null;
   const fullName = profile
     ? `${profile.firstName ?? ""} ${profile.lastName ?? ""}`.trim()
     : "";
@@ -265,6 +240,14 @@ export default function ProfilePage() {
     (profile?.nickname ?? "").trim().length > 0
       ? (profile?.nickname as string)
       : fullName || "کاربر";
+  const initial = (
+    profile?.nickname?.trim() ||
+    profile?.firstName?.trim() ||
+    fullName ||
+    "U"
+  )
+    .charAt(0)
+    .toUpperCase();
   const genderLabel =
     profile?.gender === "MALE"
       ? "مرد"
@@ -274,12 +257,11 @@ export default function ProfilePage() {
 
   return (
     <div dir="rtl" className="min-h-dvh bg-canvas pb-28 md:pb-10 md:pr-60">
-      {/* ---------------- Stats-forward hero ---------------- */}
+      {/* ---------------- Trust-forward hero ---------------- */}
       <header
         className="relative overflow-hidden rounded-b-[var(--radius-xl)] pb-6 shadow-elev-2"
         style={{ background: "var(--grad-twilight)" }}
       >
-        {/* modern glass app-bar (title + edit / cancel action) */}
         <RehashAppBar
           variant="glass"
           title="پروفایل"
@@ -306,18 +288,20 @@ export default function ProfilePage() {
           }
         />
 
-        {/* avatar + name */}
+        {/* reputation ring + name */}
         <div className="mt-1 flex flex-col items-center px-5 text-center">
-          <div className="relative h-20 w-20">
-            <div className="h-20 w-20 overflow-hidden rounded-full bg-elevated ring-4 ring-accent/70">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={avatarSrc} alt="avatar" className="h-full w-full object-cover" />
-            </div>
+          <div className="relative">
+            <ReputationRing
+              rating={summary?.rating?.average ?? null}
+              avatarUrl={avatarUrl}
+              initial={initial}
+              size={96}
+            />
             {isEditing && (
               <button
                 type="button"
                 onClick={() => setIsAvatarSheetOpen(true)}
-                className="absolute -bottom-1 -left-1 flex h-8 w-8 items-center justify-center rounded-full bg-accent text-on-accent shadow-elev-2"
+                className="absolute -bottom-1 left-0 flex h-8 w-8 items-center justify-center rounded-full bg-accent text-on-accent shadow-elev-2"
                 aria-label="تغییر تصویر پروفایل"
               >
                 <Camera className="h-4 w-4" />
@@ -331,38 +315,37 @@ export default function ProfilePage() {
           {!loading && fullName && profile?.nickname && (
             <p className="mt-0.5 text-caption text-white/60">{fullName}</p>
           )}
-        </div>
-
-        {/* stats */}
-        <div className="mx-5 mt-5 flex items-stretch rounded-[var(--radius-lg)] bg-white/10 px-2 py-3 backdrop-blur">
-          <Stat
-            value={hostedCount == null ? "—" : fa(hostedCount)}
-            label="میزبانی"
-          />
-          <span className="w-px self-stretch bg-white/15" />
-          <Stat
-            value={joinedCount == null ? "—" : fa(joinedCount)}
-            label="شرکت"
-          />
-          <span className="w-px self-stretch bg-white/15" />
-          <Stat value={fa(safeFavoriteActivities.length)} label="علاقه‌مندی" />
+          {!isEditing && <CredibilityRibbon summary={summary} />}
         </div>
       </header>
 
       {/* ---------------- Body ---------------- */}
-      <div className="mx-auto mt-4 max-w-md space-y-4 px-4">
+      <div className="mx-auto mt-4 max-w-md space-y-5 px-4">
         {loading ? (
           <div className="space-y-3">
+            <Skeleton className="h-24 w-full" rounded="xl" />
             <Skeleton className="h-40 w-full" rounded="xl" />
-            <Skeleton className="h-28 w-full" rounded="xl" />
           </div>
         ) : !isEditing ? (
           <>
+            {/* trust stats */}
+            <div className="grid grid-cols-3 gap-2.5">
+              <StatTile value={summary?.eventsHosted ?? null} label="میزبانی" />
+              <StatTile value={summary?.eventsCompleted ?? null} label="برگزارشده" />
+              <StatTile value={safeFavoriteActivities.length} label="علاقه‌مندی" />
+            </div>
+
+            {/* completeness nudge */}
+            <CompletenessNudge
+              hasAvatar={!!profile?.avatarUrl}
+              favoritesCount={safeFavoriteActivities.length}
+              eventsHosted={summary?.eventsHosted ?? 0}
+              onAddAvatar={() => setIsAvatarSheetOpen(true)}
+            />
+
             {/* identity card */}
             <div className="rounded-[var(--radius-xl)] bg-surface p-4 shadow-elev-1">
-              <h2 className="mb-1 font-display text-heading text-content">
-                مشخصات
-              </h2>
+              <h2 className="mb-1 font-display text-heading text-content">مشخصات</h2>
               <div className="divide-y divide-line">
                 <InfoRow label="نام" value={profile?.firstName ?? ""} />
                 <InfoRow label="نام خانوادگی" value={profile?.lastName ?? ""} />
@@ -372,16 +355,14 @@ export default function ProfilePage() {
                   value={profile?.birthdate ? formatJalaliDate(profile.birthdate) : "ثبت نشده"}
                 />
                 <InfoRow label="جنسیت" value={genderLabel} />
-                <InfoRow label="سن" value={age == null ? "—" : fa(age)} />
+                <InfoRow label="سن" value={age == null ? "—" : faNum(age)} />
               </div>
             </div>
 
             {/* favorite activities */}
             <div className="rounded-[var(--radius-xl)] bg-surface p-4 shadow-elev-1">
               <div className="mb-3 flex items-center justify-between">
-                <h2 className="font-display text-heading text-content">
-                  فعالیت‌های مورد علاقه
-                </h2>
+                <h2 className="font-display text-heading text-content">فعالیت‌های مورد علاقه</h2>
                 <Link
                   href="/profile/activity"
                   className="rounded-full bg-haze px-4 py-1.5 text-label font-semibold text-content transition-colors hover:bg-content/5"
@@ -419,6 +400,12 @@ export default function ProfilePage() {
                 </div>
               )}
             </div>
+
+            {/* reviews received */}
+            <HostReviews base="/profile/me" rating={summary?.rating ?? null} />
+
+            {/* what I host */}
+            <HostEvents base="/profile/me" />
           </>
         ) : (
           /* ---------------- Edit mode ---------------- */
@@ -543,7 +530,6 @@ export default function ProfilePage() {
           </div>
         </div>
       </RehashBottomSheet>
-
     </div>
   );
 }

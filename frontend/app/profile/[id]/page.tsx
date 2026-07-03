@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 
 import { apiFetch } from "@/lib/api";
@@ -8,6 +8,14 @@ import RehashText from "@/components/ui/typography/RehashText";
 import RehashAppBar from "@/components/ui/navigation/RehashAppBar";
 import { ActivityIcon } from "@/components/ui/icons/Icons";
 import type { ActivityId } from "@/data/activities";
+
+import ReputationRing from "@/components/profile/ReputationRing";
+import CredibilityRibbon from "@/components/profile/CredibilityRibbon";
+import StatTile from "@/components/profile/StatTile";
+import ProfileSection from "@/components/profile/ProfileSection";
+import HostReviews from "@/components/profile/HostReviews";
+import HostEvents from "@/components/profile/HostEvents";
+import type { HostSummary } from "@/lib/profileTypes";
 
 /* =======================================================
    TYPES
@@ -44,7 +52,6 @@ type ProfileDetailsViewModel = {
   avatarUrl: string | null;
   genderLabel: string;
   birthdateLabel: string;
-  createdAtLabel: string | null;
   initial: string;
   favoriteActivities: FavoriteActivityVM[];
 };
@@ -64,7 +71,7 @@ function mapGenderToFa(g: ProfileDetailsApi["gender"]) {
 
 function getActivityTypeFromName(name: string): ActivityId {
   const lowerName = name.toLowerCase();
-  
+
   // مپ کردن نام‌های فعالیت‌ها به type‌های موجود
   if (lowerName.includes("فوتبال")) return "football";
   if (lowerName.includes("فوتسال")) return "futsal";
@@ -95,7 +102,7 @@ function getActivityTypeFromName(name: string): ActivityId {
   if (lowerName.includes("پیاده‌روی") || lowerName.includes("پیاده روی")) return "park_walk";
   if (lowerName.includes("قهوه")) return "coffee";
   if (lowerName.includes("گفتگو")) return "friendly_gathering";
-  
+
   return "football"; // fallback
 }
 
@@ -106,10 +113,9 @@ function toViewModel(api: ProfileDetailsApi): ProfileDetailsViewModel {
   const birthdateLabel = api.birthdate
     ? new Date(api.birthdate).toLocaleDateString("fa-IR")
     : "ثبت نشده";
-  const createdAtLabel = api.createdAt
-    ? new Date(api.createdAt).toLocaleDateString("fa-IR")
-    : null;
-  const initialSrc = (api.nickname?.trim() || api.firstName?.trim() || fullName.trim() || "U").charAt(0).toUpperCase();
+  const initialSrc = (api.nickname?.trim() || api.firstName?.trim() || fullName.trim() || "U")
+    .charAt(0)
+    .toUpperCase();
 
   // 🔹 ترکیب تمام فعالیت‌ها از دسته‌بندی‌ها
   const favoriteActivities: FavoriteActivityVM[] = [];
@@ -126,14 +132,13 @@ function toViewModel(api: ProfileDetailsApi): ProfileDetailsViewModel {
     avatarUrl: api.avatarUrl ?? null,
     genderLabel,
     birthdateLabel,
-    createdAtLabel,
     initial: initialSrc,
     favoriteActivities,
   };
 }
 
 /* =======================================================
-   UI COMPONENTS
+   UI
 ======================================================= */
 
 function ProfileSkeleton() {
@@ -143,11 +148,12 @@ function ProfileSkeleton() {
         className="flex flex-col items-center rounded-b-[var(--radius-xl)] px-5 pb-6 pt-16 shadow-elev-2"
         style={{ background: "var(--grad-twilight)" }}
       >
-        <div className="h-20 w-20 animate-pulse rounded-full bg-white/15" />
+        <div className="h-24 w-24 animate-pulse rounded-full bg-white/15" />
         <div className="mt-3 h-5 w-40 animate-pulse rounded bg-white/15" />
-        <div className="mt-2 h-3 w-24 animate-pulse rounded bg-white/10" />
+        <div className="mt-2 h-3 w-28 animate-pulse rounded bg-white/10" />
       </div>
       <div className="mx-auto max-w-md space-y-4 px-4 pt-4">
+        <div className="h-20 animate-pulse rounded-[var(--radius-xl)] bg-surface shadow-elev-1" />
         <div className="h-32 animate-pulse rounded-[var(--radius-xl)] bg-surface shadow-elev-1" />
         <div className="h-40 animate-pulse rounded-[var(--radius-xl)] bg-surface shadow-elev-1" />
       </div>
@@ -166,61 +172,84 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 
 function ErrorState({ message }: { message: string }) {
   return (
-    <div className="flex h-full w-full items-center justify-center bg-canvas px-6">
-      <RehashText className="text-sm text-content-muted text-center leading-relaxed">
+    <div className="flex min-h-dvh w-full items-center justify-center bg-canvas px-6">
+      <RehashText className="text-center text-sm leading-relaxed text-content-muted">
         {message}
       </RehashText>
     </div>
   );
 }
 
-function ProfileDetailsCard({ vm }: { vm: ProfileDetailsViewModel }) {
+function ProfileView({
+  vm,
+  summary,
+  memberId,
+}: {
+  vm: ProfileDetailsViewModel;
+  summary: HostSummary | null;
+  memberId: string;
+}) {
+  const base = `/profile/${memberId}`;
   return (
-    <div dir="rtl" className="min-h-screen w-full bg-canvas pb-10">
-      {/* twilight hero */}
+    <div dir="rtl" className="min-h-dvh w-full bg-canvas pb-10">
+      {/* twilight hero — trust up top */}
       <header
         className="relative overflow-hidden rounded-b-[var(--radius-xl)] pb-6 shadow-elev-2"
         style={{ background: "var(--grad-twilight)" }}
       >
         <RehashAppBar variant="glass" title="پروفایل" backHref="/map" />
         <div className="mt-1 flex flex-col items-center px-5 text-center">
-          <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-full bg-elevated ring-4 ring-accent/70">
-            {vm.avatarUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={vm.avatarUrl} alt={vm.fullName} className="h-full w-full object-cover" />
-            ) : (
-              <span className="font-display text-2xl font-extrabold text-content">{vm.initial}</span>
-            )}
-          </div>
+          <ReputationRing
+            rating={summary?.rating?.average ?? null}
+            avatarUrl={vm.avatarUrl}
+            initial={vm.initial}
+          />
           <h1 className="mt-3 font-display text-title font-extrabold text-white">{vm.fullName}</h1>
           {vm.nickname && vm.nickname !== "ثبت نشده" && (
-            <p className="mt-0.5 text-caption text-white/60">{vm.nickname}</p>
+            <p className="mt-0.5 text-caption text-white/60">@{vm.nickname}</p>
           )}
-          {vm.createdAtLabel && (
-            <p className="mt-2 rounded-full bg-white/10 px-3 py-1 text-micro text-white/80 backdrop-blur">
-              عضو از {vm.createdAtLabel}
-            </p>
-          )}
+          <CredibilityRibbon summary={summary} />
         </div>
       </header>
 
       {/* body */}
-      <div className="mx-auto mt-4 max-w-md space-y-4 px-4">
-        {/* identity */}
-        <div className="rounded-[var(--radius-xl)] bg-surface p-4 shadow-elev-1">
-          <h2 className="mb-1 font-display text-heading text-content">مشخصات</h2>
-          <div className="divide-y divide-line">
-            <InfoRow label="جنسیت" value={vm.genderLabel} />
-            <InfoRow label="تاریخ تولد" value={vm.birthdateLabel} />
+      <div className="mx-auto mt-4 max-w-md space-y-5 px-4">
+        {/* trust stats */}
+        {summary && (summary.eventsHosted > 0 || summary.reach.people > 0) && (
+          <div className="grid grid-cols-3 gap-2.5">
+            <StatTile value={summary.eventsCompleted} label="برگزارشده" />
+            <StatTile value={summary.reach.people} label="نفر" hint="در رویدادها" />
+            <StatTile
+              value={summary.reach.repeat}
+              label="بازگشتی"
+              hint="دوباره آمده‌اند"
+            />
           </div>
-        </div>
+        )}
+
+        {/* reviews received */}
+        <HostReviews base={base} rating={summary?.rating ?? null} />
+
+        {/* what they host */}
+        <HostEvents base={base} />
+
+        {/* identity */}
+        <ProfileSection title="مشخصات">
+          <div className="rounded-[var(--radius-xl)] bg-surface p-4 shadow-elev-1">
+            <div className="divide-y divide-line">
+              <InfoRow label="جنسیت" value={vm.genderLabel} />
+              <InfoRow label="تاریخ تولد" value={vm.birthdateLabel} />
+            </div>
+          </div>
+        </ProfileSection>
 
         {/* favorite activities */}
-        <div className="rounded-[var(--radius-xl)] bg-surface p-4 shadow-elev-1">
-          <h2 className="mb-3 font-display text-heading text-content">فعالیت‌های مورد علاقه</h2>
+        <ProfileSection title="فعالیت‌های مورد علاقه">
           {vm.favoriteActivities.length === 0 ? (
-            <div className="rounded-[var(--radius-md)] bg-haze px-4 py-4 text-body text-content-muted">
-              هنوز فعالیت مورد علاقه‌ای ثبت نشده است.
+            <div className="rounded-[var(--radius-xl)] bg-surface p-4 shadow-elev-1">
+              <div className="rounded-[var(--radius-md)] bg-haze px-4 py-4 text-body text-content-muted">
+                هنوز فعالیت مورد علاقه‌ای ثبت نشده است.
+              </div>
             </div>
           ) : (
             <div className="-mx-1 flex gap-3 overflow-x-auto px-1 pb-1">
@@ -238,7 +267,7 @@ function ProfileDetailsCard({ vm }: { vm: ProfileDetailsViewModel }) {
                         />
                       ) : (
                         <div className="flex h-full w-full items-center justify-center">
-                          <ActivityIcon type={activityType} className="h-6 w-6 text-gold-400" />
+                          <ActivityIcon type={activityType} className="h-6 w-6 text-accent" />
                         </div>
                       )}
                     </div>
@@ -250,7 +279,7 @@ function ProfileDetailsCard({ vm }: { vm: ProfileDetailsViewModel }) {
               })}
             </div>
           )}
-        </div>
+        </ProfileSection>
       </div>
     </div>
   );
@@ -268,9 +297,9 @@ export default function ProfileDetailsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [vm, setVm] = useState<ProfileDetailsViewModel | null>(null);
+  const [summary, setSummary] = useState<HostSummary | null>(null);
 
-  const ready = useMemo(() => Boolean(id && !loading && !error && vm), [id, loading, error, vm]);
-
+  // Basic profile (required)
   useEffect(() => {
     if (!id) return;
     let cancelled = false;
@@ -285,9 +314,7 @@ export default function ProfileDetailsPage() {
         if (!res.ok) {
           if (!cancelled)
             setError(
-              res.status === 404
-                ? "این کاربر یافت نشد."
-                : "اطلاعات پروفایل در دسترس نیست."
+              res.status === 404 ? "این کاربر یافت نشد." : "اطلاعات پروفایل در دسترس نیست."
             );
           return;
         }
@@ -305,9 +332,7 @@ export default function ProfileDetailsPage() {
           favoriteActivities: raw.favoriteActivities ?? {},
         };
 
-        const mapped = toViewModel(normalized);
-
-        if (!cancelled) setVm(mapped);
+        if (!cancelled) setVm(toViewModel(normalized));
       } catch (e) {
         console.error(e);
         if (!cancelled) setError("ارتباط با سرور برقرار نشد.");
@@ -322,14 +347,29 @@ export default function ProfileDetailsPage() {
     };
   }, [id]);
 
+  // Host credibility summary (fail-safe — hero degrades gracefully if absent)
+  useEffect(() => {
+    if (!id) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await apiFetch(`/profile/${id}/summary`);
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!cancelled) setSummary(data as HostSummary);
+      } catch {
+        /* leave summary null — ribbon/stats simply hide */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
+
   if (!id) return <ErrorState message="شناسه کاربر نامعتبر است." />;
   if (loading) return <ProfileSkeleton />;
   if (error) return <ErrorState message={error} />;
   if (!vm) return <ErrorState message="اطلاعات پروفایل قابل نمایش نیست." />;
 
-  return (
-    <div className="min-h-screen w-full bg-canvas">
-      {ready && <ProfileDetailsCard vm={vm} />}
-    </div>
-  );
+  return <ProfileView vm={vm} summary={summary} memberId={id} />;
 }

@@ -176,7 +176,7 @@ html.dark {
 
   --font-sans: "Vazirmatn", ui-sans-serif, system-ui, sans-serif;
   --font-vazirmatn: "Vazirmatn", sans-serif;
-  --font-display: "Gandom", "Vazirmatn", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Vazirmatn", ui-sans-serif, system-ui, sans-serif;
 
   --radius-sm: var(--radius-sm);
   --radius-md: var(--radius-md);

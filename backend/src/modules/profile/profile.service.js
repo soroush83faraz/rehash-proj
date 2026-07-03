@@ -266,3 +266,208 @@ module.exports.setFavoriteActivities = async (userId, activityIds) => {
   return activities;
 
 };
+
+
+// ==========================================================================
+// Host trust / credibility read cluster
+// Additive: aggregates over existing data only (no schema changes).
+// ==========================================================================
+
+async function resolveMemberUserId(memberId) {
+  const member = await prisma.eventMember.findUnique({
+    where: { id: memberId },
+    select: { userId: true },
+  });
+  if (!member) {
+    throw { status: 404, code: "MEMBER_NOT_FOUND", message: "عضو یافت نشد" };
+  }
+  return member.userId;
+}
+
+async function requireUser(userId) {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { createdAt: true, deletedAt: true },
+  });
+  if (!user || user.deletedAt) {
+    throw { status: 404, code: "USER_NOT_FOUND", message: "کاربر یافت نشد" };
+  }
+  return user;
+}
+
+// Aggregate host-credibility summary for a user.
+const getUserSummary = async (userId) => {
+  const user = await requireUser(userId);
+
+  const hostedEvents = await prisma.event.findMany({
+    where: { hostId: userId, deletedAt: null },
+    select: { id: true },
+  });
+  const hostedIds = hostedEvents.map((e) => e.id);
+
+  const [eventsCompleted, ratingAgg, lastHosted] = await Promise.all([
+    prisma.event.count({
+      where: { hostId: userId, deletedAt: null, hasEnded: true },
+    }),
+    // Received rating: reviews on this host's events, written by *others* (drop self-reviews).
+    prisma.eventReview.aggregate({
+      _avg: { rating: true },
+      _count: { rating: true },
+      where: { userId: { not: userId }, event: { hostId: userId, deletedAt: null } },
+    }),
+    prisma.event.findFirst({
+      where: { hostId: userId, deletedAt: null, hasEnded: true },
+      orderBy: { startTime: "desc" },
+      select: { startTime: true },
+    }),
+  ]);
+
+  // Reach: distinct people who joined this host's events, and how many came back.
+  let people = 0;
+  let repeat = 0;
+  if (hostedIds.length) {
+    const grouped = await prisma.eventMember.groupBy({
+      by: ["userId"],
+      where: { eventId: { in: hostedIds }, userId: { not: userId } },
+      _count: { eventId: true },
+    });
+    people = grouped.length;
+    repeat = grouped.filter((g) => g._count.eventId > 1).length;
+  }
+
+  const count = ratingAgg._count.rating;
+  const average =
+    count > 0 && ratingAgg._avg.rating != null
+      ? Math.round(Number(ratingAgg._avg.rating) * 10) / 10
+      : null;
+
+  return {
+    rating: average == null ? null : { average, count },
+    eventsHosted: hostedIds.length,
+    eventsCompleted,
+    memberSince: user.createdAt ? user.createdAt.toISOString() : null,
+    lastHostedAt: lastHosted?.startTime ? lastHosted.startTime.toISOString() : null,
+    reach: { people, repeat },
+  };
+};
+
+// Paginated list of reviews a host has RECEIVED (written by others about their events).
+const getUserReviews = async (userId, { cursor, limit } = {}) => {
+  await requireUser(userId);
+
+  const take = Math.min(Math.max(parseInt(limit, 10) || 10, 1), 30);
+
+  const rows = await prisma.eventReview.findMany({
+    where: { userId: { not: userId }, event: { hostId: userId, deletedAt: null } },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: take + 1,
+    ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+    select: {
+      id: true,
+      rating: true,
+      description: true,
+      createdAt: true,
+      event: { select: { name: true } },
+      user: {
+        select: {
+          profile: {
+            select: { firstName: true, lastName: true, nickname: true, avatarUrl: true },
+          },
+        },
+      },
+    },
+  });
+
+  const hasMore = rows.length > take;
+  const page = hasMore ? rows.slice(0, take) : rows;
+  const nextCursor = hasMore ? page[page.length - 1].id : null;
+
+  return {
+    reviews: page.map((r) => {
+      const p = r.user?.profile || {};
+      const fullName = `${p.firstName ?? ""} ${p.lastName ?? ""}`.trim();
+      return {
+        id: r.id,
+        rating: r.rating,
+        description: r.description,
+        createdAt: r.createdAt ? r.createdAt.toISOString() : null,
+        eventName: r.event?.name ?? null,
+        reviewer: {
+          name: fullName || p.nickname || "کاربر",
+          nickname: p.nickname ?? null,
+          avatarUrl: p.avatarUrl ?? null,
+        },
+      };
+    }),
+    nextCursor,
+  };
+};
+
+// Events a user hosts, split into upcoming (joinable) and past.
+const getUserEvents = async (userId) => {
+  await requireUser(userId);
+  const now = new Date();
+
+  const events = await prisma.event.findMany({
+    where: { hostId: userId, deletedAt: null },
+    orderBy: { startTime: "desc" },
+    select: {
+      id: true,
+      name: true,
+      startTime: true,
+      hasEnded: true,
+      maxParticipants: true,
+      activity: { select: { id: true, name: true, type: true, showcaseImageUrl: true } },
+    },
+  });
+
+  const ids = events.map((e) => e.id);
+  const counts = ids.length
+    ? await prisma.eventMember.groupBy({
+        by: ["eventId"],
+        where: { eventId: { in: ids }, state: "ACTIVE" },
+        _count: { _all: true },
+      })
+    : [];
+  const countMap = new Map(counts.map((c) => [c.eventId, c._count._all]));
+
+  const shape = (e) => ({
+    id: e.id,
+    name: e.name,
+    startTime: e.startTime ? e.startTime.toISOString() : null,
+    hasEnded: e.hasEnded,
+    maxParticipants: e.maxParticipants,
+    participantCount: countMap.get(e.id) ?? 0,
+    activity: e.activity
+      ? {
+          id: e.activity.id,
+          name: e.activity.name,
+          type: e.activity.type,
+          showcaseImageUrl: e.activity.showcaseImageUrl,
+        }
+      : null,
+  });
+
+  const upcoming = [];
+  const past = [];
+  for (const e of events) {
+    const isUpcoming = !e.hasEnded && e.startTime && new Date(e.startTime) >= now;
+    if (isUpcoming) upcoming.push(shape(e));
+    else past.push(shape(e));
+  }
+  upcoming.sort((a, b) => new Date(a.startTime) - new Date(b.startTime));
+
+  return { upcoming, past };
+};
+
+module.exports.getMySummary = (userId) => getUserSummary(userId);
+module.exports.getMemberSummary = async (memberId) =>
+  getUserSummary(await resolveMemberUserId(memberId));
+
+module.exports.getMyReviews = (userId, query) => getUserReviews(userId, query);
+module.exports.getMemberReviews = async (memberId, query) =>
+  getUserReviews(await resolveMemberUserId(memberId), query);
+
+module.exports.getMyEvents = (userId) => getUserEvents(userId);
+module.exports.getMemberEvents = async (memberId) =>
+  getUserEvents(await resolveMemberUserId(memberId));

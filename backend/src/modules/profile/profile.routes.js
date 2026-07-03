@@ -6,7 +6,13 @@ const {
   getUserProfile,
   updateUserProfile,
   uploadAvatar,
-  getOtherUserProfile
+  getOtherUserProfile,
+  getMyHostSummary,
+  getMemberHostSummary,
+  getMyHostReviews,
+  getMemberHostReviews,
+  getMyHostEvents,
+  getMemberHostEvents
 } = require('./profile.controller.js');
 
 /**
@@ -222,6 +228,47 @@ router.patch('/', requireAuth, updateUserProfile);
  */
 
 router.post('/avatar',requireAuth,avatarUpload.single('avatar'),uploadAvatar);
+
+/**
+ * @openapi
+ * /profile/me/summary:
+ *   get:
+ *     tags: [Profile]
+ *     summary: Host credibility summary for the current user
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: OK
+ */
+router.get('/me/summary', requireAuth, getMyHostSummary);
+router.get('/me/reviews', requireAuth, getMyHostReviews);
+router.get('/me/events', requireAuth, getMyHostEvents);
+
+/**
+ * @openapi
+ * /profile/{id}/summary:
+ *   get:
+ *     tags: [Profile]
+ *     summary: Host credibility summary for a member (by EventMember id)
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - name: id
+ *         in: path
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Member ID
+ *     responses:
+ *       200:
+ *         description: OK
+ *       404:
+ *         description: Member not found
+ */
+router.get('/:id/summary', requireAuth, getMemberHostSummary);
+router.get('/:id/reviews', requireAuth, getMemberHostReviews);
+router.get('/:id/events', requireAuth, getMemberHostEvents);
 
 /**
  * @openapi

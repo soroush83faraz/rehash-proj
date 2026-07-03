@@ -1,4 +1,4 @@
-// src/components/ui/cards/EventDetailsCard.tsx — redesigned (Living-Pin hero + reviews)
+// src/components/ui/cards/EventDetailsCard.tsx — redesigned: immersive hero + continuous editorial flow
 "use client";
 
 import Link from "next/link";
@@ -15,7 +15,6 @@ import {
   CalendarOff,
   X,
   UserMinus,
-  Star,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 
@@ -34,6 +33,7 @@ import StarRating from "@/components/ui/feedback/StarRating";
 import RatingInput from "@/components/ui/forms/RatingInput";
 import ReviewCard from "@/components/ui/cards/ReviewCard";
 import ConfirmDialog from "@/components/ui/feedback/ConfirmDialog";
+import HostCredibilityCard from "@/components/profile/HostCredibilityCard";
 
 export type MemberRole = "HOST" | "PARTICIPANT" | "REMOVED";
 
@@ -183,6 +183,11 @@ export default function EventDetailsCard({
   );
 
   const fillFraction = capacity > 0 ? localMembersCount / capacity : 0;
+
+  const hostMember = useMemo(
+    () => localMembers.find((m) => m.role === "HOST"),
+    [localMembers]
+  );
 
   const startMs = useMemo(() => {
     const raw = startTimeIso ?? startDateTime;
@@ -410,10 +415,10 @@ export default function EventDetailsCard({
   }
 
   return (
-    <div className="flex h-full w-full flex-col overflow-x-hidden bg-canvas" dir="rtl">
-      {/* ---------------- Living-Pin hero ---------------- */}
+    <div className="relative flex h-full w-full flex-col overflow-x-hidden bg-canvas" dir="rtl">
+      {/* ---------------- Immersive twilight hero ---------------- */}
       <header
-        className="relative overflow-hidden rounded-b-[var(--radius-xl)] pb-6 shadow-elev-2"
+        className="relative overflow-hidden rounded-b-[28px] pb-5 shadow-elev-2"
         style={{ background: "var(--grad-twilight)" }}
       >
         <RehashAppBar
@@ -428,16 +433,17 @@ export default function EventDetailsCard({
           }
         />
 
-        <div className="mt-1 flex flex-col items-center px-4 text-center">
-          <LivingPin size={58} fill={fillFraction} live={hasStarted && !ended} groundRing>
-            <ActivityIcon type={activity.id} className="h-6 w-6" />
+        <div className="mt-1 flex flex-col items-center px-5 text-center">
+          <LivingPin size={76} fill={fillFraction} live={hasStarted && !ended} groundRing>
+            <ActivityIcon type={activity.id} className="h-7 w-7" />
           </LivingPin>
 
-          <h1 className="mt-2 font-display text-heading font-extrabold text-white">
+          <h1 className="mt-3 font-display text-title font-extrabold leading-tight text-white">
             {name}
           </h1>
-          <div className="mt-1.5 flex flex-wrap items-center justify-center gap-1.5">
-            <span className="inline-flex items-center rounded-full bg-white/12 px-3 py-1 text-micro font-medium text-white/90">
+
+          <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5">
+            <span className="rounded-full bg-white/12 px-3 py-1 text-micro font-medium text-white/90">
               {activity.name}
             </span>
             {isMember && (
@@ -447,259 +453,259 @@ export default function EventDetailsCard({
               </span>
             )}
           </div>
+
+          {/* frosted glass info-rail (replaces boxed fact cards) */}
+          <div className="mt-4 flex w-full items-stretch overflow-hidden rounded-[var(--radius-lg)] bg-white/10 backdrop-blur">
+            <div className="flex flex-1 flex-col items-center gap-1 px-3 py-3">
+              <Clock className="h-[18px] w-[18px] text-accent" />
+              <span className="text-micro text-white/55">زمان شروع</span>
+              <span className="text-caption font-semibold text-white">{startDateTime}</span>
+            </div>
+            <span className="w-px self-stretch bg-white/15" />
+            <div className="flex flex-1 flex-col items-center gap-1 px-3 py-3">
+              <Users className="h-[18px] w-[18px] text-accent" />
+              <span className="text-micro text-white/55">ظرفیت</span>
+              <span className="text-caption font-semibold text-white">
+                {fa(localMembersCount)} / {fa(capacity)}
+                {isFull ? " · تکمیل" : ""}
+              </span>
+            </div>
+          </div>
         </div>
       </header>
 
-      {/* ---------------- Scrollable content ---------------- */}
-      <div className="flex-1 overflow-y-auto overflow-x-hidden px-4 pb-4 pt-4">
-        {/* quick facts */}
-        <div className="grid grid-cols-2 gap-3">
-          <Fact
-            icon={<Clock className="h-5 w-5 text-accent" />}
-            label="زمان شروع"
-            value={startDateTime}
+      {/* ---------------- Continuous editorial body ---------------- */}
+      <div className="flex-1 overflow-y-auto overflow-x-hidden px-5 pb-24 pt-5">
+        {/* host trust band */}
+        {hostMember && (
+          <HostCredibilityCard
+            memberId={hostMember.memberId}
+            name={hostMember.name}
+            avatarUrl={hostMember.avatarUrl}
           />
-          <Fact
-            icon={<Users className="h-5 w-5 text-accent" />}
-            label="ظرفیت"
-            value={`${fa(localMembersCount)} / ${fa(capacity)}`}
-            badge={isFull ? "تکمیل" : undefined}
-          />
-        </div>
+        )}
 
-        {/* description */}
+        {/* about */}
         {description && (
-          <Section title="توضیحات">
+          <>
+            <Divider />
+            <Eyebrow>دربارهٔ رویداد</Eyebrow>
             <p className="text-body leading-relaxed text-content/90">{description}</p>
-          </Section>
+          </>
         )}
 
         {/* location */}
-        <Section
-          title="مکان فعالیت"
-          icon={<MapPin className="h-4 w-4 text-location" />}
+        <Divider />
+        <Eyebrow>مکان</Eyebrow>
+        <button
+          type="button"
+          onClick={openInGoogleMaps}
+          className="block w-full overflow-hidden rounded-[var(--radius-lg)] border border-line bg-haze"
         >
-          <button
-            type="button"
-            onClick={openInGoogleMaps}
-            className="block w-full overflow-hidden rounded-[var(--radius-md)] border border-line bg-haze"
-          >
-            <div className="relative h-40 w-full">
-              <iframe
-                title="activity-location-map"
-                src={`https://www.google.com/maps?q=${encodeURIComponent(
-                  latitude != null && longitude != null
-                    ? `${latitude},${longitude}`
-                    : locationName
-                )}&z=15&output=embed`}
-                className="h-full w-full"
-                loading="lazy"
-              />
-            </div>
-            <div className="flex items-center justify-center gap-1.5 py-2.5 text-label font-semibold text-content">
-              <MapPin className="h-3.5 w-3.5 text-location" />
-              نمایش در نقشه
-            </div>
-          </button>
-        </Section>
+          <div className="relative h-44 w-full">
+            <iframe
+              title="activity-location-map"
+              src={`https://www.google.com/maps?q=${encodeURIComponent(
+                latitude != null && longitude != null
+                  ? `${latitude},${longitude}`
+                  : locationName
+              )}&z=15&output=embed`}
+              className="h-full w-full"
+              loading="lazy"
+            />
+          </div>
+          <div className="flex items-center justify-center gap-1.5 py-2.5 text-label font-semibold text-content">
+            <MapPin className="h-3.5 w-3.5 text-location" />
+            نمایش در نقشه
+          </div>
+        </button>
 
-        {/* members */}
-        <Section
-          title="اعضای فعالیت"
-          icon={<Users className="h-4 w-4 text-content-muted" />}
-          action={
-            isHost ? (
-              <Button
-                size="sm"
-                variant="bordered"
-                className={`rounded-full border-line text-label ${
-                  removeMode ? "border-danger/40 text-danger" : "text-content-muted"
-                }`}
-                onPress={() => setRemoveMode((v) => !v)}
-              >
-                {removeMode ? "پایان مدیریت" : "مدیریت اعضا"}
-              </Button>
-            ) : undefined
-          }
-        >
-          {localMembers.length === 0 ? (
-            <RehashText className="text-caption text-content-muted">
-              هنوز عضوی ثبت نشده است.
-            </RehashText>
-          ) : !removeMode ? (
-            <div className="flex items-center gap-3">
-              <AvatarStack
-                members={localMembers.map((m) => ({
-                  id: m.memberId,
-                  name: m.name,
-                  src: m.avatarUrl,
-                }))}
-                max={6}
-              />
-              <span className="text-caption text-content-muted">
-                {fa(localMembersCount)} نفر
-              </span>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {localMembers.map((member) => {
-                const isHostMember = member.role === "HOST";
-                return (
-                  <div
-                    key={member.memberId}
-                    className="flex items-center justify-between gap-3 rounded-[var(--radius-md)] bg-haze px-3 py-2"
-                  >
-                    <Link
-                      href={`/profile/${member.userId}`}
-                      className="flex min-w-0 items-center gap-2 text-content"
-                    >
-                      <span className="truncate text-body">{member.name}</span>
-                      {isHostMember && (
-                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-accent/15 px-2 py-0.5 text-micro font-semibold text-content ring-1 ring-accent/30">
-                          <Crown className="h-3 w-3 text-accent" />
-                          میزبان
-                        </span>
-                      )}
-                    </Link>
-                    {!isHostMember && (
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveMember(member.memberId)}
-                        disabled={removingMemberId === member.memberId}
-                        className="flex h-9 w-9 items-center justify-center rounded-full bg-danger/10 text-danger disabled:opacity-50"
-                        aria-label="حذف عضو"
-                      >
-                        <X className="h-4 w-4" />
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
+        {/* who's going */}
+        <Divider />
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <Eyebrow className="mb-0">چه کسانی می‌آیند</Eyebrow>
           {isHost && (
-            <div className="mt-3">
-              <Button
-                size="sm"
-                variant="light"
-                className="text-label text-content-muted"
-                startContent={<UserMinus className="h-4 w-4" />}
-                onPress={() => setRemovedListOpen((v) => !v)}
-              >
-                اعضای حذف‌شده ({fa(localRemovedMembers.length)})
-              </Button>
-              {removedListOpen && (
-                <div className="mt-2 space-y-2 rounded-[var(--radius-md)] bg-haze p-3">
-                  {localRemovedMembers.length === 0 ? (
-                    <RehashText className="text-caption text-content-muted">
-                      کسی در لیست حذف‌شده‌ها نیست.
-                    </RehashText>
-                  ) : (
-                    localRemovedMembers.map((m) => (
-                      <div
-                        key={m.memberId}
-                        className="flex items-center justify-between gap-2 rounded-[var(--radius-sm)] bg-surface px-3 py-2"
-                      >
-                        <span className="truncate text-caption text-content">
-                          {m.name}
-                        </span>
-                        <Button
-                          size="sm"
-                          variant="flat"
-                          className="shrink-0 rounded-full text-micro"
-                          isDisabled={allowingMemberId === m.memberId}
-                          onPress={() => handleAllowRejoin(m.memberId)}
-                        >
-                          اجازه بازگشت
-                        </Button>
-                      </div>
-                    ))
+            <Button
+              size="sm"
+              variant="bordered"
+              className={`rounded-full border-line text-label ${
+                removeMode ? "border-danger/40 text-danger" : "text-content-muted"
+              }`}
+              onPress={() => setRemoveMode((v) => !v)}
+            >
+              {removeMode ? "پایان مدیریت" : "مدیریت اعضا"}
+            </Button>
+          )}
+        </div>
+
+        {localMembers.length === 0 ? (
+          <RehashText className="text-caption text-content-muted">
+            هنوز عضوی ثبت نشده است.
+          </RehashText>
+        ) : !removeMode ? (
+          <div className="flex items-center gap-3">
+            <AvatarStack
+              members={localMembers.map((m) => ({
+                id: m.memberId,
+                name: m.name,
+                src: m.avatarUrl,
+              }))}
+              max={6}
+            />
+            <span className="text-caption text-content-muted">
+              {fa(localMembersCount)} نفر پیوسته‌اند
+            </span>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {localMembers.map((member) => {
+              const isHostMember = member.role === "HOST";
+              return (
+                <div
+                  key={member.memberId}
+                  className="flex items-center justify-between gap-3 rounded-[var(--radius-md)] bg-haze px-3 py-2"
+                >
+                  <Link
+                    href={`/profile/${member.memberId}`}
+                    className="flex min-w-0 items-center gap-2 text-content"
+                  >
+                    <span className="truncate text-body">{member.name}</span>
+                    {isHostMember && (
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-accent/15 px-2 py-0.5 text-micro font-semibold text-content ring-1 ring-accent/30">
+                        <Crown className="h-3 w-3 text-accent" />
+                        میزبان
+                      </span>
+                    )}
+                  </Link>
+                  {!isHostMember && (
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveMember(member.memberId)}
+                      disabled={removingMemberId === member.memberId}
+                      className="flex h-9 w-9 items-center justify-center rounded-full bg-danger/10 text-danger disabled:opacity-50"
+                      aria-label="حذف عضو"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
                   )}
                 </div>
-              )}
-            </div>
-          )}
-        </Section>
+              );
+            })}
+          </div>
+        )}
+
+        {isHost && (
+          <div className="mt-3">
+            <Button
+              size="sm"
+              variant="light"
+              className="text-label text-content-muted"
+              startContent={<UserMinus className="h-4 w-4" />}
+              onPress={() => setRemovedListOpen((v) => !v)}
+            >
+              اعضای حذف‌شده ({fa(localRemovedMembers.length)})
+            </Button>
+            {removedListOpen && (
+              <div className="mt-2 space-y-2 rounded-[var(--radius-md)] bg-haze p-3">
+                {localRemovedMembers.length === 0 ? (
+                  <RehashText className="text-caption text-content-muted">
+                    کسی در لیست حذف‌شده‌ها نیست.
+                  </RehashText>
+                ) : (
+                  localRemovedMembers.map((m) => (
+                    <div
+                      key={m.memberId}
+                      className="flex items-center justify-between gap-2 rounded-[var(--radius-sm)] bg-surface px-3 py-2"
+                    >
+                      <span className="truncate text-caption text-content">{m.name}</span>
+                      <Button
+                        size="sm"
+                        variant="flat"
+                        className="shrink-0 rounded-full text-micro"
+                        isDisabled={allowingMemberId === m.memberId}
+                        onPress={() => handleAllowRejoin(m.memberId)}
+                      >
+                        اجازه بازگشت
+                      </Button>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* reviews */}
-        <Section
-          title="نظرها و امتیازها"
-          icon={<Star className="h-4 w-4 text-accent" />}
-          action={
-            reviews.length > 0 ? (
-              <StarRating value={avgRating} count={reviews.length} size="sm" showValue />
-            ) : undefined
-          }
-        >
-          {canReview && !writeMode && (
-            <button
-              type="button"
-              onClick={() => setWriteMode(true)}
-              className="mb-3 w-full rounded-[var(--radius-md)] border border-dashed border-accent/50 bg-accent/5 py-2.5 text-label font-semibold text-content"
-            >
-              نوشتن نظر
-            </button>
+        <Divider />
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <Eyebrow className="mb-0">نظرها</Eyebrow>
+          {reviews.length > 0 && (
+            <StarRating value={avgRating} count={reviews.length} size="sm" showValue />
           )}
+        </div>
 
-          {writeMode && (
-            <div className="mb-3 rounded-[var(--radius-md)] bg-haze p-3">
-              <div className="flex justify-center py-1">
-                <RatingInput value={draftRating} onChange={setDraftRating} />
-              </div>
-              <textarea
-                value={draftComment}
-                onChange={(e) => setDraftComment(e.target.value)}
-                maxLength={1000}
-                rows={3}
-                placeholder="تجربه‌ات از این رویداد چطور بود؟"
-                className="mt-2 w-full resize-none rounded-[var(--radius-sm)] bg-surface px-3 py-2 text-body text-content outline-none ring-1 ring-line focus:ring-2 focus:ring-[var(--ring)]"
+        {canReview && !writeMode && (
+          <button
+            type="button"
+            onClick={() => setWriteMode(true)}
+            className="mb-3 w-full rounded-[var(--radius-md)] border border-dashed border-accent/50 bg-accent/5 py-2.5 text-label font-semibold text-content"
+          >
+            نوشتن نظر
+          </button>
+        )}
+
+        {writeMode && (
+          <div className="mb-3 rounded-[var(--radius-md)] bg-haze p-3">
+            <div className="flex justify-center py-1">
+              <RatingInput value={draftRating} onChange={setDraftRating} />
+            </div>
+            <textarea
+              value={draftComment}
+              onChange={(e) => setDraftComment(e.target.value)}
+              maxLength={1000}
+              rows={3}
+              placeholder="تجربه‌ات از این رویداد چطور بود؟"
+              className="mt-2 w-full resize-none rounded-[var(--radius-sm)] bg-surface px-3 py-2 text-body text-content outline-none ring-1 ring-line focus:ring-2 focus:ring-[var(--ring)]"
+            />
+            <div className="mt-2 flex gap-2">
+              <Button size="sm" variant="light" className="text-content" onPress={() => setWriteMode(false)}>
+                انصراف
+              </Button>
+              <Button
+                size="sm"
+                color="primary"
+                className="flex-1"
+                isLoading={submittingReview}
+                onPress={submitReview}
+              >
+                ثبت نظر
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {reviews.length === 0 ? (
+          <RehashText className="text-caption text-content-muted">
+            {hasStarted ? "هنوز نظری ثبت نشده است." : "پس از برگزاری، نظرها اینجا نمایش داده می‌شوند."}
+          </RehashText>
+        ) : (
+          <div className="space-y-2">
+            {reviews.map((r) => (
+              <ReviewCard
+                key={r.id}
+                name={r.name}
+                avatarUrl={r.avatarUrl}
+                rating={r.rating}
+                comment={r.comment}
+                dateLabel={r.dateLabel}
               />
-              <div className="mt-2 flex gap-2">
-                <Button
-                  size="sm"
-                  variant="light"
-                  className="text-content"
-                  onPress={() => setWriteMode(false)}
-                >
-                  انصراف
-                </Button>
-                <Button
-                  size="sm"
-                  color="primary"
-                  className="flex-1"
-                  isLoading={submittingReview}
-                  onPress={submitReview}
-                >
-                  ثبت نظر
-                </Button>
-              </div>
-            </div>
-          )}
-
-          {reviews.length === 0 ? (
-            <RehashText className="text-caption text-content-muted">
-              {hasStarted ? "هنوز نظری ثبت نشده است." : "پس از برگزاری، نظرها اینجا نمایش داده می‌شوند."}
-            </RehashText>
-          ) : (
-            <div className="space-y-2">
-              {reviews.map((r) => (
-                <ReviewCard
-                  key={r.id}
-                  name={r.name}
-                  avatarUrl={r.avatarUrl}
-                  rating={r.rating}
-                  comment={r.comment}
-                  dateLabel={r.dateLabel}
-                />
-              ))}
-            </div>
-          )}
-        </Section>
+            ))}
+          </div>
+        )}
 
         {/* host danger zone */}
         {isHost && (canEnd || canHostDeleteBeforeStart) && (
-          <div className="mt-4 flex flex-wrap gap-2">
+          <div className="mt-6 flex flex-wrap gap-2">
             {canEnd && (
               <Button
                 variant="bordered"
@@ -722,18 +728,16 @@ export default function EventDetailsCard({
             )}
           </div>
         )}
-
-        <div className="h-4" />
       </div>
 
-      {/* ---------------- Bottom action bar ---------------- */}
-      <div className="sticky bottom-0 border-t border-line bg-elevated px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-3 shadow-elev-3">
-        <div className="flex gap-2">
+      {/* ---------------- Floating action bar ---------------- */}
+      <div className="pointer-events-none px-4 pb-[calc(env(safe-area-inset-bottom)+14px)] pt-2">
+        <div className="pointer-events-auto flex items-center gap-2.5 rounded-[var(--radius-xl)] border border-line bg-elevated/95 px-3 py-2.5 shadow-elev-3 backdrop-blur">
           {isHost && (
             <Button
               isIconOnly
               variant="bordered"
-              className="h-12 w-12 shrink-0 rounded-full border-accent text-content"
+              className="h-12 w-12 shrink-0 rounded-[var(--radius-lg)] border-accent text-content"
               aria-label="ویرایش رویداد"
               onPress={() => id && router.push(`/events/${id}/edit`)}
             >
@@ -744,7 +748,7 @@ export default function EventDetailsCard({
           {isMember && !isHost && (
             <Button
               variant="bordered"
-              className="h-12 shrink-0 rounded-full border-danger/40 px-5 text-danger"
+              className="h-12 shrink-0 rounded-[var(--radius-lg)] border-danger/40 px-5 text-danger"
               isDisabled={isJoining}
               onPress={handleLeaveEvent}
             >
@@ -804,58 +808,14 @@ export default function EventDetailsCard({
 
 /* ---------- small presentational helpers ---------- */
 
-function Fact({
-  icon,
-  label,
-  value,
-  badge,
-}: {
-  icon: ReactNode;
-  label: string;
-  value: string;
-  badge?: string;
-}) {
+function Eyebrow({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
-    <div className="rounded-[var(--radius-lg)] bg-surface p-3 shadow-elev-1">
-      <div className="flex items-center gap-2">
-        <span className="flex h-9 w-9 items-center justify-center rounded-[var(--radius-sm)] bg-brand">
-          {icon}
-        </span>
-        <div className="min-w-0">
-          <div className="text-micro text-content-muted">{label}</div>
-          <div className="truncate text-label font-semibold text-content">{value}</div>
-        </div>
-      </div>
-      {badge && (
-        <span className="mt-2 inline-block rounded-full bg-warning/15 px-2 py-0.5 text-micro font-semibold text-warning">
-          {badge}
-        </span>
-      )}
+    <div className={`mb-3 text-micro font-semibold uppercase tracking-wider text-content-muted ${className}`}>
+      {children}
     </div>
   );
 }
 
-function Section({
-  title,
-  icon,
-  action,
-  children,
-}: {
-  title: string;
-  icon?: ReactNode;
-  action?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <div className="mt-4 rounded-[var(--radius-xl)] bg-surface p-4 shadow-elev-1">
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          {icon}
-          <h2 className="font-display text-subhead font-bold text-content">{title}</h2>
-        </div>
-        {action}
-      </div>
-      {children}
-    </div>
-  );
+function Divider() {
+  return <div className="my-5 h-px w-full bg-line" />;
 }

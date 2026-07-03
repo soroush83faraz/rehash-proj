@@ -5,7 +5,16 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { Spinner } from "@heroui/react";
-import { MessageCircle, MoreHorizontal, Send, X, Info } from "lucide-react";
+import {
+  MessageCircle,
+  MoreHorizontal,
+  Send,
+  X,
+  Info,
+  Clock,
+  CheckCheck,
+  AlertCircle,
+} from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useChatRealtime } from "@/hooks/useChatRealtime";
 import RehashButton from "@/components/ui/buttons/RehashButton";
@@ -911,7 +920,7 @@ export default function EventChatPage() {
           <div
             ref={listRef}
             onScroll={handleScroll}
-            className="min-h-0 flex-1 overflow-y-auto rounded-[var(--radius-xl)] border border-line bg-surface shadow-elev-1"
+            className="min-h-0 flex-1 overflow-y-auto"
             style={{
               paddingTop: 12,
               paddingBottom: 12,
@@ -1045,17 +1054,26 @@ export default function EventChatPage() {
                                     : "")
                                 }
                                 meta={
-                                  <div className="flex items-center gap-2">
+                                  <div className="flex items-center gap-1.5">
                                     <span>{formatTimeFaFromMs(timeMs)}</span>
 
                                     {isMine ? (
-                                      <span className="text-[11px]">
-                                        {status === "sending"
-                                          ? "در حال ارسال…"
-                                          : status === "failed"
-                                          ? "ناموفق"
-                                          : "ارسال شد"}
-                                      </span>
+                                      status === "sending" ? (
+                                        <Clock
+                                          className="h-3 w-3 opacity-60"
+                                          aria-label="در حال ارسال"
+                                        />
+                                      ) : status === "failed" ? (
+                                        <AlertCircle
+                                          className="h-3 w-3 text-danger"
+                                          aria-label="ناموفق"
+                                        />
+                                      ) : (
+                                        <CheckCheck
+                                          className="h-3.5 w-3.5 opacity-70"
+                                          aria-label="ارسال شد"
+                                        />
+                                      )
                                     ) : null}
 
                                     {isMine && status === "failed" ? (
@@ -1175,9 +1193,9 @@ export default function EventChatPage() {
         </main>
 
         {/* Fixed composer */}
-        <footer className="shrink-0 px-4 pb-[env(safe-area-inset-bottom)]">
+        <footer className="shrink-0 px-3 pb-[calc(env(safe-area-inset-bottom)+10px)] pt-1">
           <form
-            className="rounded-t-[var(--radius-xl)] border-t border-line bg-elevated p-3 shadow-elev-2"
+            className="rounded-[var(--radius-xl)] border border-line bg-elevated/95 p-2.5 shadow-elev-3 backdrop-blur"
             onSubmit={(e) => {
               e.preventDefault();
               sendMessage();
@@ -1234,7 +1252,7 @@ export default function EventChatPage() {
                 disabled={
                   !draft.trim() || !chatId || !!eventError || eventLoading
                 }
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--radius-md)] bg-accent text-on-accent shadow-[0_4px_14px_rgba(255,195,0,0.45)] transition hover:brightness-105 active:scale-95 disabled:opacity-50 disabled:shadow-none"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent shadow-[0_4px_14px_rgba(255,195,0,0.45)] transition hover:brightness-105 active:scale-95 disabled:opacity-50 disabled:shadow-none"
               >
                 {isSending ? (
                   <Spinner size="sm" classNames={{ circle1: "border-b-on-accent", circle2: "border-b-on-accent" }} />
