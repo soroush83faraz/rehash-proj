@@ -22,6 +22,7 @@ router.patch("/:id/allow", requireAuth, controller.allowRejoin);
 router.patch("/:id/end", requireAuth, controller.endEvent);
 
 router.post("/:id/reviews", requireAuth, controller.createReview);
+router.get("/:id/reviews/all", requireAuth, controller.listReviews);
 router.get("/:id/reviews", requireAuth, controller.getReview);
 router.patch("/:id/reviews", requireAuth, controller.updateReview);
 

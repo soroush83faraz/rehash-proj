@@ -54,7 +54,11 @@ export default function HostCredibilityCard({
       href={`/profile/${memberId}`}
       className="flex items-center gap-3 rounded-[var(--radius-lg)] py-1 transition-opacity active:opacity-80"
     >
-      <Avatar src={avatarUrl} name={name} size="md" className="shrink-0 ring-2 ring-accent/40" />
+      <Avatar
+        src={avatarUrl}
+        name={name}
+        className="h-16 w-16 shrink-0 text-large ring-2 ring-accent/40"
+      />
 
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">

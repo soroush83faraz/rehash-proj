@@ -32,8 +32,8 @@
  *       description: |
  *         Computed event state:
  *         - NOT_STARTED: now <= startTime
- *         - TAKING_PLACE: now > startTime AND event is not ended
- *         - ENDED: event ended by host
+ *         - TAKING_PLACE: startTime < now < endTime AND not ended by host
+ *         - ENDED: host ended it (hasEnded) OR now >= endTime
  *       enum: [NOT_STARTED, TAKING_PLACE, ENDED]
  *       example: TAKING_PLACE
  *
@@ -91,6 +91,7 @@
  *         - longitude
  *         - startTime
  *         - maxParticipants
+ *         - durationMinutes
  *       properties:
  *         activityId:
  *           type: string
@@ -120,6 +121,12 @@
  *           type: integer
  *           minimum: 1
  *           example: 10
+ *         durationMinutes:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 1440
+ *           description: Event length in minutes (1 min .. 24h). endTime = startTime + durationMinutes.
+ *           example: 120
  *
  *     AddEventResponse:
  *       type: object
@@ -130,6 +137,7 @@
  *         name: { type: string, example: "بازی دوستانه" }
  *         description: { type: string, nullable: true, example: "توضیحات تستی" }
  *         startTime: { type: string, format: date-time, example: "2025-12-20 18:00:00" }
+ *         endTime: { type: string, format: date-time, example: "2025-12-20 20:00:00" }
  *         maxParticipants: { type: integer, example: 10 }
  *         chatId: { type: string, example: "uuid" }
  *
@@ -187,6 +195,32 @@
  *           nullable: true
  *           allOf:
  *             - $ref: '#/components/schemas/EventReview'
+ *
+ *     EventReviewListItem:
+ *       type: object
+ *       properties:
+ *         id: { type: string, example: "uuid" }
+ *         rating: { type: integer, minimum: 1, maximum: 5, example: 5 }
+ *         description: { type: string, nullable: true, example: "Great event." }
+ *         createdAt: { type: string, format: date-time, example: "2025-12-31T20:15:30.000Z" }
+ *         isMine: { type: boolean, description: "True if this review belongs to the caller", example: false }
+ *         profile:
+ *           type: object
+ *           nullable: true
+ *           properties:
+ *             firstName: { type: string, nullable: true, example: "علی" }
+ *             lastName: { type: string, nullable: true, example: "رضایی" }
+ *             avatarUrl: { type: string, nullable: true, example: "https://.../a.png" }
+ *
+ *     ListEventReviewsResponse:
+ *       type: object
+ *       properties:
+ *         reviews:
+ *           type: array
+ *           items:
+ *             $ref: '#/components/schemas/EventReviewListItem'
+ *         count: { type: integer, example: 3 }
+ *         average: { type: number, format: float, example: 4.33 }
  */
 
 /**
@@ -643,6 +677,43 @@
  *           application/json:
  *             schema:
  *               $ref: '#/components/schemas/ErrorResponse'
+ *       404:
+ *         description: Event not found
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ */
+
+/**
+ * @openapi
+ * /events/{id}/reviews/all:
+ *   get:
+ *     tags: [Events, Reviews]
+ *     summary: List all reviews for an event (public social proof)
+ *     description: |
+ *       Returns every review for the event, newest first, each with the reviewer's public
+ *       profile and an `isMine` flag for the caller's own review.\n
+ *       NOT membership-gated: anyone who can see the event can read its reviews.\n
+ *       Reviews only exist once the event is ENDED, so a never-ended event returns an empty list.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Event ID
+ *     responses:
+ *       200:
+ *         description: Reviews list
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ListEventReviewsResponse'
+ *       401:
+ *         description: Unauthorized
  *       404:
  *         description: Event not found
  *         content:

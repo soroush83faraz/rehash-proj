@@ -4,9 +4,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 export type WheelItem = { value: number; label: string };
 
-const ITEM_H = 40; // px per row
-const VISIBLE = 5; // odd → one centered slot
-const PAD = (VISIBLE - 1) / 2;
 const COPIES = 7; // loop mode: buffer copies either side of the middle copy
 const MID = Math.floor(COPIES / 2);
 
@@ -16,6 +13,10 @@ const MID = Math.floor(COPIES / 2);
  * the middle copy → an endless wheel that scrolls both ways from the first frame.
  * Emphasis is by POSITION (only the centered row), so duplicated copies never all
  * light up. Reduced-motion → instant snaps.
+ *
+ * `visibleRows` / `itemHeight` size the column (default 5×40 = 200px); pass a smaller
+ * pair (e.g. 3×32) for a compact picker. `fadeColor` tints the top/bottom scroll
+ * shadows to match the container background.
  */
 export default function WheelColumn({
   items,
@@ -23,13 +24,24 @@ export default function WheelColumn({
   onChange,
   ariaLabel,
   loop = false,
+  visibleRows = 5,
+  itemHeight = 40,
+  fadeColor = "var(--bg-surface)",
 }: {
   items: WheelItem[];
   value: number;
   onChange: (value: number) => void;
   ariaLabel?: string;
   loop?: boolean;
+  visibleRows?: number;
+  itemHeight?: number;
+  fadeColor?: string;
 }) {
+  const ITEM_H = itemHeight;
+  const VISIBLE = visibleRows;
+  const PAD = (VISIBLE - 1) / 2;
+  const FADE_H = PAD * ITEM_H;
+
   const ref = useRef<HTMLDivElement | null>(null);
   const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const programmatic = useRef(false);
@@ -71,7 +83,7 @@ export default function WheelColumn({
         smooth && !reduce ? 320 : 60
       );
     },
-    [setCenter]
+    [setCenter, ITEM_H]
   );
 
   // seed on the external value; FIRST seed goes to the middle copy so the wheel is
@@ -120,7 +132,7 @@ export default function WheelColumn({
       const next = items[real]?.value;
       if (next != null && next !== value) onChange(next);
     }, 120);
-  }, [items, len, list.length, loop, onChange, setCenter, value]);
+  }, [items, len, list.length, loop, onChange, setCenter, value, ITEM_H]);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     const i = realIndexOf(value);
@@ -136,6 +148,9 @@ export default function WheelColumn({
     const next = items[ni]?.value;
     if (next != null && next !== value) onChange(next);
   };
+
+  const fade = (dir: "bottom" | "top") =>
+    `linear-gradient(to ${dir}, ${fadeColor} 0%, color-mix(in srgb, ${fadeColor} 80%, transparent) 55%, transparent 100%)`;
 
   return (
     <div
@@ -158,11 +173,13 @@ export default function WheelColumn({
       />
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[72px] bg-gradient-to-b from-surface via-surface/80 to-transparent"
+        className="pointer-events-none absolute inset-x-0 top-0 z-20"
+        style={{ height: FADE_H, background: fade("bottom") }}
       />
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-[72px] bg-gradient-to-t from-surface via-surface/80 to-transparent"
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-20"
+        style={{ height: FADE_H, background: fade("top") }}
       />
 
       <div

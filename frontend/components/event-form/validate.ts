@@ -30,6 +30,10 @@ export function validateEventForm(
   if (!form.startTime) e.startTime = "زمان شروع را انتخاب کن";
   else if (isPastJalaliString(form.startTime)) e.startTime = "زمان شروع باید در آینده باشد";
 
+  const dur = form.durationMinutes;
+  if (dur == null || !Number.isFinite(dur) || dur < 1) e.durationMinutes = "مدت رویداد را انتخاب کن";
+  else if (dur > 24 * 60) e.durationMinutes = "مدت رویداد نمی‌تواند بیش از ۲۴ ساعت باشد";
+
   if (!form.capacity || Number.isNaN(Number(form.capacity)) || Number(form.capacity) <= 0)
     e.capacity = "ظرفیت معتبر وارد کن";
 

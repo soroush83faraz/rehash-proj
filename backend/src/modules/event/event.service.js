@@ -1,6 +1,19 @@
 const prisma = require('../../config/prisma.js');
-const { computeEventState } = require("./event.utils.js");
+const { computeEventState, MAX_DURATION_MIN, DEFAULT_DURATION_MS } = require("./event.utils.js");
 const { Prisma } = require("@prisma/client");
+
+// Validate a mandatory event duration (minutes): positive integer, at most 24h.
+function cleanDurationMinutes(value) {
+  const minutes = Number(value);
+  if (!Number.isInteger(minutes) || minutes < 1 || minutes > MAX_DURATION_MIN) {
+    throw {
+      status: 400,
+      code: "BAD_DURATION",
+      message: `مدت رویداد باید عددی بین ۱ دقیقه تا ۲۴ ساعت باشد`,
+    };
+  }
+  return minutes;
+}
 
 async function setEventLocation(tx, eventId, lat, lng) {
   await tx.$executeRaw`
@@ -24,6 +37,7 @@ module.exports.addEvent = async (data) => {
     longitude,
     startTime,
     maxParticipants,
+    durationMinutes,
   } = data;
 
   // ---- Basic validations ----
@@ -50,6 +64,10 @@ module.exports.addEvent = async (data) => {
     throw { status: 400, code: "INVALID_START", message: "Start time must be in the future." };
   }
 
+  // ---- Mandatory duration (1 min .. 24h) -> derive endTime ----
+  const durMin = cleanDurationMinutes(durationMinutes);
+  const endTime = new Date(start.getTime() + durMin * 60000);
+
   return prisma.$transaction(async (tx) => {
     // ---- Verify host exists ----
     const host = await tx.user.findUnique({ where: { id: hostId }, select: { id: true } });
@@ -67,6 +85,7 @@ module.exports.addEvent = async (data) => {
         name,
         description,
         startTime: start,
+        endTime,
         maxParticipants: capacity, // <- use validated value
       },
     });
@@ -105,6 +124,7 @@ module.exports.getEvent = async (eventId, userId) => {
       createdAt: true,
       description: true,
       startTime: true,
+      endTime: true,
       maxParticipants: true,
       hasEnded: true,
 
@@ -113,6 +133,7 @@ module.exports.getEvent = async (eventId, userId) => {
       chat: { select: { id: true } },
 
       members: {
+        where: { state: "ACTIVE" },
         select: {
           id: true,
           role: true,
@@ -133,7 +154,11 @@ module.exports.getEvent = async (eventId, userId) => {
   }
 
   // 2) Compute state (single source of truth)
-  const state = computeEventState({ startTime: event.startTime, hasEnded: event.hasEnded });
+  const state = computeEventState({
+    startTime: event.startTime,
+    endTime: event.endTime,
+    hasEnded: event.hasEnded,
+  });
 
   // 3) Extract lat/lng from PostGIS (safe queryRaw)
   const coords = await prisma.$queryRaw`
@@ -202,6 +227,7 @@ module.exports.getEvent = async (eventId, userId) => {
     createdAt: event.createdAt,
     description: event.description,
     startTime: event.startTime,
+    endTime: event.endTime,
     maxParticipants: event.maxParticipants,
     participantCount,
 
@@ -210,6 +236,7 @@ module.exports.getEvent = async (eventId, userId) => {
     location: { latitude, longitude },
 
     state, // <-- required field
+    hasEnded: event.hasEnded,
 
     members,
     ...(isHost ? { removedMembers } : {}),
@@ -615,7 +642,8 @@ module.exports.updateEvent = async (eventId, userId, data) => {
     latitude,
     longitude,
     startTime,
-    maxParticipants
+    maxParticipants,
+    durationMinutes
   } = data;
 
   // 1. Fetch event
@@ -632,6 +660,11 @@ module.exports.updateEvent = async (eventId, userId, data) => {
     throw { status: 403, code: "NOT_HOST", message: "فقط میزبان قادر به ویرایش رویداد است" };
   }
 
+  // 2b. Cannot edit an ended event (would "un-end" it and hide its reviews)
+  if (computeEventState(event) === "ENDED") {
+    throw { status: 400, code: "EVENT_ENDED", message: "رویداد پایان یافته و قابل ویرایش نیست" };
+  }
+
   // 3. Validate fields ONLY if provided
   if (maxParticipants !== undefined && maxParticipants <= 0) {
     throw { status: 400, code: "BAD_CAPACITY", message: "maxParticipants must be > 0." };
@@ -643,6 +676,11 @@ module.exports.updateEvent = async (eventId, userId, data) => {
     if (isNaN(start.getTime()) || start < new Date()) {
       throw { status: 400, code: "INVALID_START", message: "Start time must be in the future." };
     }
+  }
+
+  let durMin;
+  if (durationMinutes !== undefined) {
+    durMin = cleanDurationMinutes(durationMinutes);
   }
 
   // 4. Validate activity if changed
@@ -661,6 +699,16 @@ module.exports.updateEvent = async (eventId, userId, data) => {
   if (description !== undefined) updateData.description = description;
   if (start !== null) updateData.startTime = start;
   if (maxParticipants !== undefined) updateData.maxParticipants = maxParticipants;
+
+  // Recompute endTime when start or duration changes (parameterized — never via raw SQL).
+  if (start !== null || durMin !== undefined) {
+    const effStart = start ?? event.startTime;
+    const priorDurationMs =
+      (event.endTime ? event.endTime.getTime() : event.startTime.getTime() + DEFAULT_DURATION_MS) -
+      event.startTime.getTime();
+    const effDurationMs = durMin !== undefined ? durMin * 60000 : priorDurationMs;
+    updateData.endTime = new Date(effStart.getTime() + effDurationMs);
+  }
 
   // 6. Update event (excluding location)
   await prisma.event.update({
@@ -687,7 +735,7 @@ module.exports.leaveEvent = async (eventId, userId) => {
   // 1) Ensure event exists
   const event = await prisma.event.findUnique({
     where: { id: eventId },
-    select: { id: true, hostId: true },
+    select: { id: true, hostId: true, startTime: true, endTime: true, hasEnded: true },
   });
 
   if (!event) {
@@ -697,6 +745,11 @@ module.exports.leaveEvent = async (eventId, userId) => {
   // 2) Host cannot leave their own event (you can change this rule later if you implement host transfer)
   if (event.hostId === userId) {
     throw { status: 403, code: 'HOST_CANNOT_LEAVE', message: 'میزبان نمی‌تواند از رویداد خودش خارج شود' };
+  }
+
+  // 2b) Once ended, the roster is locked — no leaving.
+  if (computeEventState(event) === 'ENDED') {
+    throw { status: 400, code: 'EVENT_ENDED', message: 'رویداد پایان یافته و امکان خروج وجود ندارد' };
   }
 
   // 3) Find membership row (it should exist even if LEFT/REMOVED from earlier)
@@ -750,7 +803,7 @@ module.exports.endEvent = async (eventId, userId) => {
     data: { hasEnded: true},
   });
 
-  return { message: "رویداد با موفقیت پایان یافت", hasEnded: true};
+  return { message: "رویداد با موفقیت پایان یافت", hasEnded: true, state: "ENDED" };
 };
 
 // in event.service.js

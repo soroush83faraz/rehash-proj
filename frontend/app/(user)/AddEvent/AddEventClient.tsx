@@ -106,6 +106,7 @@ export default function AddEventClient() {
         longitude: form.lng!,
         startTime: jalaliToGregorian(form.startTime),
         maxParticipants: Number(form.capacity),
+        durationMinutes: form.durationMinutes ?? undefined,
       };
 
       const res = await apiFetch(`/events`, {

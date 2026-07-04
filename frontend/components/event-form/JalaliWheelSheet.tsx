@@ -100,8 +100,8 @@ export default function JalaliWheelSheet({
           <WheelColumn items={yearItems} value={jy} onChange={setJy} ariaLabel="سال" />
         </WheelGroup>
 
-        {/* time wheels: hour : minute — infinite */}
-        <WheelGroup labels={["ساعت", "دقیقه"]}>
+        {/* time wheels: hour (left) : minute (right) — infinite */}
+        <WheelGroup labels={["ساعت", "دقیقه"]} ltr>
           <WheelColumn items={HOURS} value={hh} onChange={setHh} ariaLabel="ساعت" loop />
           <WheelColumn items={MINUTES} value={mi} onChange={setMi} ariaLabel="دقیقه" loop />
         </WheelGroup>
@@ -124,12 +124,18 @@ export default function JalaliWheelSheet({
 function WheelGroup({
   labels,
   children,
+  ltr = false,
 }: {
   labels: string[];
   children: React.ReactNode;
+  /** force left-to-right column order (e.g. time: hour on the left, minute on the right) */
+  ltr?: boolean;
 }) {
   return (
-    <div className="rounded-[var(--radius-lg)] border border-line bg-surface p-2">
+    <div
+      dir={ltr ? "ltr" : undefined}
+      className="rounded-[var(--radius-lg)] border border-line bg-surface p-2"
+    >
       <div className="grid" style={{ gridTemplateColumns: `repeat(${labels.length}, 1fr)` }}>
         {labels.map((l) => (
           <span key={l} className="text-center text-micro text-content-muted">

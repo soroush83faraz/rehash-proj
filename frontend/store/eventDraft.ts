@@ -9,6 +9,7 @@ export type EventFormState = {
   name: string;
   description: string;
   startTime: string; // Jalali display string "۱۴۰۳/۰۵/۲۶ - ۱۸:۳۰"
+  durationMinutes: number | null; // mandatory; 1..1440 (24h). null = unset
   capacity: string; // ASCII integer string ("" until chosen)
   lat: number | null;
   lng: number | null;
@@ -22,6 +23,7 @@ export const EMPTY_EVENT_FORM: EventFormState = {
   name: "",
   description: "",
   startTime: "",
+  durationMinutes: 120,
   capacity: "",
   lat: null,
   lng: null,

@@ -14,7 +14,8 @@ module.exports.addEvent = async (req, res, next) => {
             latitude,
             longitude,
             startTime,
-            maxParticipants
+            maxParticipants,
+            durationMinutes
         } = req.body;
 
         const event = await eventService.addEvent({
@@ -25,7 +26,8 @@ module.exports.addEvent = async (req, res, next) => {
             latitude,
             longitude,
             startTime,
-            maxParticipants
+            maxParticipants,
+            durationMinutes
         });
 
         res.status(201).json(event);
@@ -175,6 +177,18 @@ module.exports.getReview = async (req, res, next) => {
       userId,
     );
 
+    return res.status(200).json(data);
+  } catch (err) {
+    return next(err);
+  }
+};
+
+module.exports.listReviews = async (req, res, next) => {
+  try {
+    const userId = req.user.id;
+    const eventId = req.params.id;
+
+    const data = await reviewService.listReviews(eventId, userId);
     return res.status(200).json(data);
   } catch (err) {
     return next(err);

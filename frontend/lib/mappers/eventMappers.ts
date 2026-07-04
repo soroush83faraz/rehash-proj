@@ -104,8 +104,13 @@ export function mapEventApiToDetailsProps(
     // UI formatted string
     startDateTime: formatStartFa(event.startTime),
 
-    // ✅ IMPORTANT: raw ISO string for delete gating
+    // ✅ IMPORTANT: raw ISO strings for lifecycle + delete gating
     startTimeIso: event.startTime ?? undefined,
+    endTimeIso: event.endTime ?? undefined,
+
+    // ✅ server-computed lifecycle — the single source of truth
+    state: event.state ?? "NOT_STARTED",
+    hasEnded: Boolean(event.hasEnded),
 
     capacity: Number(event.maxParticipants ?? 0),
     membersCount: Number(

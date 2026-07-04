@@ -11,6 +11,7 @@ import type { EventFormErrors, EventFormState } from "@/store/eventDraft";
 
 import ActivityGallery from "./ActivityGallery";
 import CapacityStepper from "./CapacityStepper";
+import DurationWheel from "./DurationWheel";
 import JalaliWheelSheet from "./JalaliWheelSheet";
 
 // Leaflet (in the map preview) touches `window` at import → client-only.
@@ -26,6 +27,7 @@ const ERROR_ORDER: (keyof EventFormErrors)[] = [
   "activityId",
   "name",
   "startTime",
+  "durationMinutes",
   "capacity",
   "location",
 ];
@@ -145,6 +147,13 @@ export default function EventForm({
             </span>
             <ChevronLeft className="h-5 w-5 shrink-0 text-content-muted" />
           </button>
+        </Field>
+
+        <Field id="durationMinutes" label="مدت رویداد" required hint="حداکثر ۲۴ ساعت" error={errors.durationMinutes}>
+          <DurationWheel
+            value={form.durationMinutes}
+            onChange={(durationMinutes) => onChange({ durationMinutes })}
+          />
         </Field>
 
         <Field id="capacity" label="ظرفیت" required hint="حداکثر شرکت‌کننده‌ها" error={errors.capacity}>

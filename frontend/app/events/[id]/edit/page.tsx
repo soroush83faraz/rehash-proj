@@ -133,11 +133,19 @@ export default function EditEventPage() {
         }
         const data = (await res.json()) as EventDetailsApi;
 
+        const startD = parseBackendDate(data.startTime);
+        const endD = data.endTime ? parseBackendDate(data.endTime) : null;
+        const durationMinutes =
+          startD && endD
+            ? Math.max(1, Math.round((endD.getTime() - startD.getTime()) / 60000))
+            : 120;
+
         const patch: Partial<EventFormState> = {
           activityId: data.activity?.id ?? "",
           name: data.name ?? "",
           description: data.description ?? "",
           startTime: backendToJalaliUiString(data.startTime),
+          durationMinutes,
           capacity: String(data.maxParticipants ?? ""),
         };
         // only seed location from backend if the user hasn't touched it / come from picker
@@ -203,6 +211,7 @@ export default function EditEventPage() {
         longitude: form.lng!,
         startTime: gregorianStart,
         maxParticipants: Number(form.capacity),
+        durationMinutes: form.durationMinutes ?? undefined,
       };
 
       const res = await apiFetch(`/events/${eventId}`, {
@@ -222,7 +231,11 @@ export default function EditEventPage() {
               ? "زمان شروع باید در آینده باشد."
               : code === "BAD_CAPACITY"
                 ? "ظرفیت باید بزرگ‌تر از صفر باشد."
-                : code === "NO_COORDS"
+                : code === "BAD_DURATION"
+                  ? "مدت رویداد باید بین ۱ دقیقه تا ۲۴ ساعت باشد."
+                  : code === "EVENT_ENDED"
+                    ? "رویداد پایان یافته و قابل ویرایش نیست."
+                    : code === "NO_COORDS"
                   ? "برای تغییر مکان، طول و عرض جغرافیایی هر دو لازم است."
                   : code === "ACTIVITY_NOT_FOUND"
                     ? "نوع فعالیت معتبر نیست."

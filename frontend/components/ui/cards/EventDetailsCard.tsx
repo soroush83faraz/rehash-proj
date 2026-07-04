@@ -1,11 +1,11 @@
-// src/components/ui/cards/EventDetailsCard.tsx — redesigned: immersive hero + continuous editorial flow
+// src/components/ui/cards/EventDetailsCard.tsx — lifecycle-driven: Upcoming → Happening → Ended
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "@heroui/react";
+import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import {
-  Clock,
   Users,
   MapPin,
   Crown,
@@ -14,7 +14,7 @@ import {
   MessageCircle,
   CalendarOff,
   X,
-  UserMinus,
+  Star,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 
@@ -24,11 +24,12 @@ import RehashText from "@/components/ui/typography/RehashText";
 import { apiFetch } from "@/lib/api";
 import { ActivityIcon } from "../icons/Icons";
 import { ActivityId } from "@/data/activities";
-import { EventActivityApi } from "@/lib/api/events";
-import RehashAppBar from "@/components/ui/navigation/RehashAppBar";
+import { EventActivityApi, EventStateApi, fetchEventReviews } from "@/lib/api/events";
+import RehashBackLink from "@/components/ui/navigation/RehashBackLink";
+import { countdownFa } from "@/lib/date";
 
 import LivingPin from "@/components/ui/brand/LivingPin";
-import AvatarStack from "@/components/ui/media/AvatarStack";
+import AttendeeRoster from "@/components/ui/media/AttendeeRoster";
 import StarRating from "@/components/ui/feedback/StarRating";
 import RatingInput from "@/components/ui/forms/RatingInput";
 import ReviewCard from "@/components/ui/cards/ReviewCard";
@@ -52,6 +53,9 @@ export type EventDetailsCardProps = {
   activity: EventActivityApi;
   startDateTime: string;
   startTimeIso?: string;
+  endTimeIso?: string;
+  state: EventStateApi;
+  hasEnded: boolean;
   capacity: number;
   membersCount: number;
   locationName: string;
@@ -71,9 +75,11 @@ type ReviewItem = {
   rating: number;
   comment?: string;
   dateLabel?: string;
+  isMine: boolean;
 };
 
 const fa = (n: number) => n.toLocaleString("fa-IR");
+const DEFAULT_DURATION_MS = 3 * 60 * 60 * 1000; // mirrors backend fallback for legacy rows
 
 function formatJalali(iso?: string | null) {
   if (!iso) return "";
@@ -86,22 +92,9 @@ function formatJalali(iso?: string | null) {
   }).format(d);
 }
 
-// defensively normalize an unknown review payload into our shape
-function normalizeReview(r: any, i: number): ReviewItem {
-  const profile = r?.user?.profile ?? r?.profile ?? r?.author ?? {};
-  const name =
-    [profile?.firstName, profile?.lastName].filter(Boolean).join(" ").trim() ||
-    r?.name ||
-    r?.nickname ||
-    "کاربر";
-  return {
-    id: String(r?.id ?? i),
-    name,
-    avatarUrl: profile?.avatarUrl ?? r?.avatarUrl,
-    rating: Number(r?.rating ?? 0),
-    comment: r?.description ?? r?.comment ?? "",
-    dateLabel: formatJalali(r?.createdAt),
-  };
+function reviewerName(profile?: { firstName: string | null; lastName: string | null } | null) {
+  const n = [profile?.firstName, profile?.lastName].filter(Boolean).join(" ").trim();
+  return n || "کاربر";
 }
 
 export default function EventDetailsCard({
@@ -111,6 +104,9 @@ export default function EventDetailsCard({
   activity,
   startDateTime,
   startTimeIso,
+  endTimeIso,
+  state: serverState,
+  hasEnded,
   capacity,
   membersCount,
   locationName,
@@ -123,6 +119,7 @@ export default function EventDetailsCard({
   isHost = false,
 }: EventDetailsCardProps) {
   const router = useRouter();
+  const reduce = useReducedMotion();
 
   const [isMember, setIsMember] = useState(initialIsMember);
   const [isJoining, setIsJoining] = useState(false);
@@ -139,10 +136,25 @@ export default function EventDetailsCard({
 
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [endOpen, setEndOpen] = useState(false);
-  const [ended, setEnded] = useState(false);
+  // server-persisted end flag — reload-safe (was a throwaway local boolean before)
+  const [hostEnded, setHostEnded] = useState(Boolean(hasEnded));
+  const [now, setNow] = useState<number>(() => Date.now());
+
+  // scroll-linked hero collapse: the big hero eases into a compact rectangle as the
+  // body scrolls. Per the animation brief we drive only opacity + transform (GPU),
+  // mapped continuously off scroll position — no height/padding animation.
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const { scrollY } = useScroll({ container: bodyRef });
+  const COLLAPSE = 132; // px of scroll over which the hero folds away
+  const heroOpacity = useTransform(scrollY, [0, COLLAPSE], [1, 0]);
+  const heroScale = useTransform(scrollY, [0, COLLAPSE], [1, 0.96]);
+  const heroY = useTransform(scrollY, [0, COLLAPSE], [0, -18]);
+  const barContentOpacity = useTransform(scrollY, [COLLAPSE * 0.45, COLLAPSE], [0, 1]);
+  const barBgOpacity = useTransform(scrollY, [COLLAPSE * 0.3, COLLAPSE * 0.85], [0, 1]);
 
   // reviews
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
+  const [avgRating, setAvgRating] = useState(0);
   const [writeMode, setWriteMode] = useState(false);
   const [draftRating, setDraftRating] = useState(0);
   const [draftComment, setDraftComment] = useState("");
@@ -153,21 +165,64 @@ export default function EventDetailsCard({
     setLocalRemovedMembers(removedMembers);
     setLocalMembersCount(membersCount);
     setIsMember(initialIsMember);
+    setHostEnded(Boolean(hasEnded));
+    setNow(Date.now());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
-  // fetch reviews (fail-safe: hidden if endpoint/shape unavailable)
+  const startMs = useMemo(() => {
+    const raw = startTimeIso ?? startDateTime;
+    const d = raw ? new Date(raw) : null;
+    return d && !Number.isNaN(d.getTime()) ? d.getTime() : null;
+  }, [startTimeIso, startDateTime]);
+
+  const endMs = useMemo(() => {
+    if (endTimeIso) {
+      const d = new Date(endTimeIso);
+      if (!Number.isNaN(d.getTime())) return d.getTime();
+    }
+    return startMs != null ? startMs + DEFAULT_DURATION_MS : null;
+  }, [endTimeIso, startMs]);
+
+  // advance `now` across the start/end boundaries so the lifecycle transitions live
+  useEffect(() => {
+    const bounds = [startMs, endMs].filter((t): t is number => typeof t === "number");
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const nowT = Date.now();
+    for (const t of bounds) {
+      const delay = t - nowT + 500;
+      if (delay > 0 && delay < 2_147_000_000) {
+        timers.push(setTimeout(() => setNow(Date.now()), delay));
+      }
+    }
+    return () => timers.forEach(clearTimeout);
+  }, [startMs, endMs]);
+
+  // ---- lifecycle (single source of truth) ----
+  const isEnded =
+    hostEnded || serverState === "ENDED" || (endMs != null && now >= endMs);
+  const isHappening = !isEnded && startMs != null && now >= startMs;
+  const isUpcoming = !isEnded && !isHappening;
+
+  // fetch reviews (public list; opens once ended)
   useEffect(() => {
     let alive = true;
     (async () => {
       try {
-        const res = await apiFetch(`/events/${id}/reviews`);
-        if (!res.ok) return;
-        const json = await res.json();
-        const arr = Array.isArray(json)
-          ? json
-          : json?.reviews ?? json?.data ?? [];
-        if (alive && Array.isArray(arr)) setReviews(arr.map(normalizeReview));
+        const data = await fetchEventReviews(id);
+        if (!alive) return;
+        setReviews(
+          (data.reviews ?? []).map((r) => ({
+            id: r.id,
+            name: reviewerName(r.profile),
+            avatarUrl: r.profile?.avatarUrl ?? undefined,
+            rating: Number(r.rating ?? 0),
+            comment: r.description ?? "",
+            dateLabel: formatJalali(r.createdAt),
+            isMine: Boolean(r.isMine),
+          }))
+        );
+        setAvgRating(Number(data.average ?? 0));
       } catch {
         /* reviews are optional; ignore */
       }
@@ -189,21 +244,16 @@ export default function EventDetailsCard({
     [localMembers]
   );
 
-  const startMs = useMemo(() => {
-    const raw = startTimeIso ?? startDateTime;
-    const d = raw ? new Date(raw) : null;
-    return d && !Number.isNaN(d.getTime()) ? d.getTime() : null;
-  }, [startTimeIso, startDateTime]);
+  // roster + manage list EXCLUDE the host (host is featured in the credibility card)
+  const rosterMembers = useMemo(
+    () => localMembers.filter((m) => m.role !== "HOST"),
+    [localMembers]
+  );
 
-  const hasStarted = startMs != null && Date.now() >= startMs;
-  const canHostDeleteBeforeStart = isHost && startMs != null && Date.now() < startMs;
-  const canEnd = isHost && hasStarted && !ended;
-  const canReview = isMember && hasStarted;
-
-  const avgRating =
-    reviews.length > 0
-      ? reviews.reduce((s, r) => s + (r.rating || 0), 0) / reviews.length
-      : 0;
+  const canHostDeleteBeforeStart = isHost && isUpcoming;
+  const canEnd = isHost && isHappening;
+  const canReview = isMember && isEnded;
+  const myReview = useMemo(() => reviews.find((r) => r.isMine), [reviews]);
 
   const mapsUrl = useMemo(() => {
     if (latitude != null && longitude != null) {
@@ -219,9 +269,9 @@ export default function EventDetailsCard({
   }
 
   async function handleJoinClick() {
-    if (isMember || isJoining) return;
+    if (isMember || isJoining || !isUpcoming) return;
     if (isFull) {
-      showRehashToast({ message: "ظرفیت این فعالیت تکمیل شده است.", type: "warning" });
+      showRehashToast({ message: "ظرفیت این رویداد تکمیل شده است.", type: "warning" });
       return;
     }
     try {
@@ -233,14 +283,14 @@ export default function EventDetailsCard({
       if (res.ok) {
         setIsMember(true);
         setLocalMembersCount((p) => p + 1);
-        showRehashToast({ message: "با موفقیت به فعالیت پیوستید.", type: "success" });
+        showRehashToast({ message: "با موفقیت به رویداد پیوستید.", type: "success" });
         return;
       }
-      if (res.status === 409) {
-        showRehashToast({ message: "ظرفیت این فعالیت تکمیل شده است.", type: "warning" });
+      if (res.status === 409 || res.status === 400) {
+        showRehashToast({ message: "امکان پیوستن به این رویداد نیست.", type: "warning" });
         return;
       }
-      showRehashToast({ message: "خطایی در پیوستن به فعالیت رخ داد.", type: "error" });
+      showRehashToast({ message: "خطایی در پیوستن به رویداد رخ داد.", type: "error" });
     } catch {
       showRehashToast({ message: "ارتباط با سرور برقرار نشد.", type: "error" });
     } finally {
@@ -249,7 +299,7 @@ export default function EventDetailsCard({
   }
 
   async function handleLeaveEvent() {
-    if (!isMember || isHost || isJoining) return;
+    if (!isMember || isHost || isJoining || isEnded) return;
     try {
       setIsJoining(true);
       const res = await apiFetch(`/events/${id}/leave`, {
@@ -305,7 +355,8 @@ export default function EventDetailsCard({
         showRehashToast({ message: "پایان دادن رویداد با خطا مواجه شد.", type: "error" });
         return;
       }
-      setEnded(true);
+      // drive off the server's persisted state — survives reload
+      setHostEnded(true);
       setEndOpen(false);
       showRehashToast({ message: "رویداد پایان یافت.", type: "success" });
     } catch {
@@ -365,6 +416,17 @@ export default function EventDetailsCard({
     }
   }
 
+  function openWrite() {
+    if (myReview) {
+      setDraftRating(myReview.rating || 0);
+      setDraftComment(myReview.comment || "");
+    } else {
+      setDraftRating(0);
+      setDraftComment("");
+    }
+    setWriteMode(true);
+  }
+
   async function submitReview() {
     if (draftRating < 1) {
       showRehashToast({ message: "لطفاً امتیاز را انتخاب کنید.", type: "warning" });
@@ -372,26 +434,38 @@ export default function EventDetailsCard({
     }
     try {
       setSubmittingReview(true);
+      const editing = Boolean(myReview);
       const res = await apiFetch(`/events/${id}/reviews`, {
-        method: "POST",
+        method: editing ? "PATCH" : "POST",
         body: JSON.stringify({ rating: draftRating, description: draftComment.trim() }),
       });
       if (!res.ok) {
-        showRehashToast({ message: "ثبت نظر انجام نشد.", type: "error" });
+        const msg =
+          res.status === 409
+            ? "شما قبلاً برای این رویداد نظر ثبت کرده‌اید."
+            : "ثبت نظر انجام نشد.";
+        showRehashToast({ message: msg, type: "error" });
         return;
       }
       showRehashToast({ message: "نظر شما ثبت شد. ممنون!", type: "success" });
       setWriteMode(false);
       setDraftRating(0);
       setDraftComment("");
-      // refetch
+      // refetch the public list so the new/edited review appears
       try {
-        const r = await apiFetch(`/events/${id}/reviews`);
-        if (r.ok) {
-          const json = await r.json();
-          const arr = Array.isArray(json) ? json : json?.reviews ?? json?.data ?? [];
-          if (Array.isArray(arr)) setReviews(arr.map(normalizeReview));
-        }
+        const data = await fetchEventReviews(id);
+        setReviews(
+          (data.reviews ?? []).map((r) => ({
+            id: r.id,
+            name: reviewerName(r.profile),
+            avatarUrl: r.profile?.avatarUrl ?? undefined,
+            rating: Number(r.rating ?? 0),
+            comment: r.description ?? "",
+            dateLabel: formatJalali(r.createdAt),
+            isMine: Boolean(r.isMine),
+          }))
+        );
+        setAvgRating(Number(data.average ?? 0));
       } catch {
         /* ignore */
       }
@@ -414,69 +488,100 @@ export default function EventDetailsCard({
     );
   }
 
+  // ---- time label (per lifecycle) — neutral white, gold stays reserved for CTAs ----
+  const timeRemainingLabel = isEnded
+    ? "پایان‌یافته"
+    : isHappening
+      ? "در حال برگزاری"
+      : countdownFa(startTimeIso) || "به‌زودی";
+
   return (
     <div className="relative flex h-full w-full flex-col overflow-x-hidden bg-canvas" dir="rtl">
-      {/* ---------------- Immersive twilight hero ---------------- */}
-      <header
-        className="relative overflow-hidden rounded-b-[28px] pb-5 shadow-elev-2"
-        style={{ background: "var(--grad-twilight)" }}
-      >
-        <RehashAppBar
-          variant="glass"
-          backHref="/"
-          right={
-            ended ? (
-              <span className="rounded-full bg-white/15 px-3 py-1 text-micro font-semibold text-white">
-                پایان‌یافته
+      {/* ---------------- Scroll surface: collapsing hero + editorial body ---------------- */}
+      <div ref={bodyRef} className="flex-1 overflow-y-auto overflow-x-hidden">
+        <div className="relative z-10">
+          {/* compact sticky bar — the "rectangle" the hero eases into */}
+          <div className="sticky top-0 z-20 flex h-[72px] items-center px-2">
+            <motion.div
+              aria-hidden
+              style={{ opacity: barBgOpacity }}
+              className="absolute inset-0 -z-10 overflow-hidden rounded-b-[20px] shadow-elev-2"
+            >
+              <div className="absolute inset-0" style={{ background: "var(--grad-twilight)" }} />
+              {isEnded && <div className="absolute inset-0 bg-navy-950/40" />}
+            </motion.div>
+
+            <RehashBackLink href="/" variant="glass" />
+
+            <motion.div
+              style={{ opacity: barContentOpacity }}
+              className="pointer-events-none absolute inset-y-0 left-3 right-14 flex items-center gap-2.5"
+            >
+              <LivingPin size={34} fill={fillFraction}>
+                <ActivityIcon type={activity.id} className="h-4 w-4" />
+              </LivingPin>
+              <span className="min-w-0 flex-1 truncate text-right font-display text-subhead font-bold text-white">
+                {name}
               </span>
-            ) : undefined
-          }
-        />
-
-        <div className="mt-1 flex flex-col items-center px-5 text-center">
-          <LivingPin size={76} fill={fillFraction} live={hasStarted && !ended} groundRing>
-            <ActivityIcon type={activity.id} className="h-7 w-7" />
-          </LivingPin>
-
-          <h1 className="mt-3 font-display text-title font-extrabold leading-tight text-white">
-            {name}
-          </h1>
-
-          <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5">
-            <span className="rounded-full bg-white/12 px-3 py-1 text-micro font-medium text-white/90">
-              {activity.name}
-            </span>
-            {isMember && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-accent/20 px-3 py-1 text-micro font-semibold text-white ring-1 ring-accent/40">
-                {isHost && <Crown className="h-3 w-3 text-accent" />}
-                {isHost ? "میزبان" : "عضو"}
+              <span className="shrink-0 text-caption font-semibold text-white/85">
+                {timeRemainingLabel}
               </span>
+            </motion.div>
+          </div>
+
+          {/* big hero — pulled up under the bar; fades + lifts away on scroll */}
+          <motion.div
+            style={{
+              background: "var(--grad-twilight)",
+              opacity: heroOpacity,
+              ...(reduce ? {} : { scale: heroScale, y: heroY }),
+            }}
+            className="relative -mt-[72px] origin-top rounded-b-[28px] px-5 pb-6 pt-[72px] text-center shadow-elev-2 will-change-transform"
+          >
+            {isEnded && (
+              <span aria-hidden className="pointer-events-none absolute inset-0 rounded-b-[28px] bg-navy-950/40" />
             )}
-          </div>
 
-          {/* frosted glass info-rail (replaces boxed fact cards) */}
-          <div className="mt-4 flex w-full items-stretch overflow-hidden rounded-[var(--radius-lg)] bg-white/10 backdrop-blur">
-            <div className="flex flex-1 flex-col items-center gap-1 px-3 py-3">
-              <Clock className="h-[18px] w-[18px] text-accent" />
-              <span className="text-micro text-white/55">زمان شروع</span>
-              <span className="text-caption font-semibold text-white">{startDateTime}</span>
+            <div className="relative flex flex-col items-center">
+              <LivingPin size={72} fill={fillFraction} live={isHappening} groundRing>
+                <ActivityIcon type={activity.id} className="h-7 w-7" />
+              </LivingPin>
+
+              <h1 className="mt-3 line-clamp-2 font-display text-title font-extrabold leading-tight text-white">
+                {name}
+              </h1>
+
+              {/* compact meta line: remaining (prominent) · activity */}
+              <div className="mt-1.5 flex max-w-full items-center justify-center gap-2 text-subhead">
+                <span className="shrink-0 font-bold text-white">{timeRemainingLabel}</span>
+                <span className="text-white/35">·</span>
+                <span className="truncate text-body text-white/75">{activity.name}</span>
+              </div>
+
+              {/* secondary muted line: actual time · capacity */}
+              <div className="mt-1 flex items-center justify-center gap-2 text-caption text-white/55">
+                <span>{startDateTime}</span>
+                <span className="text-white/30">·</span>
+                <span className="inline-flex items-center gap-1">
+                  <Users className="h-3.5 w-3.5" />
+                  {fa(localMembersCount)}/{fa(capacity)}
+                  {isFull ? " · تکمیل" : ""}
+                </span>
+              </div>
+
+              {isMember && (
+                <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-white/12 px-3 py-1 text-micro font-semibold text-white/90">
+                  {isHost && <Crown className="h-3 w-3 text-accent" />}
+                  {isHost ? "میزبان" : "عضو"}
+                </span>
+              )}
             </div>
-            <span className="w-px self-stretch bg-white/15" />
-            <div className="flex flex-1 flex-col items-center gap-1 px-3 py-3">
-              <Users className="h-[18px] w-[18px] text-accent" />
-              <span className="text-micro text-white/55">ظرفیت</span>
-              <span className="text-caption font-semibold text-white">
-                {fa(localMembersCount)} / {fa(capacity)}
-                {isFull ? " · تکمیل" : ""}
-              </span>
-            </div>
-          </div>
+          </motion.div>
         </div>
-      </header>
 
-      {/* ---------------- Continuous editorial body ---------------- */}
-      <div className="flex-1 overflow-y-auto overflow-x-hidden px-5 pb-24 pt-5">
-        {/* host trust band */}
+        {/* ---------------- Continuous editorial body ---------------- */}
+        <div className="px-5 pb-24 pt-4">
+          {/* host trust band */}
         {hostMember && (
           <HostCredibilityCard
             memberId={hostMember.memberId}
@@ -524,7 +629,7 @@ export default function EventDetailsCard({
         <Divider />
         <div className="mb-3 flex items-center justify-between gap-2">
           <Eyebrow className="mb-0">چه کسانی می‌آیند</Eyebrow>
-          {isHost && (
+          {isHost && rosterMembers.length > 0 && (
             <Button
               size="sm"
               variant="bordered"
@@ -538,59 +643,42 @@ export default function EventDetailsCard({
           )}
         </div>
 
-        {localMembers.length === 0 ? (
+        {!removeMode ? (
+          <AttendeeRoster
+            members={rosterMembers.map((m) => ({
+              memberId: m.memberId,
+              name: m.name,
+              avatarUrl: m.avatarUrl,
+            }))}
+          />
+        ) : rosterMembers.length === 0 ? (
           <RehashText className="text-caption text-content-muted">
-            هنوز عضوی ثبت نشده است.
+            کسی برای مدیریت وجود ندارد.
           </RehashText>
-        ) : !removeMode ? (
-          <div className="flex items-center gap-3">
-            <AvatarStack
-              members={localMembers.map((m) => ({
-                id: m.memberId,
-                name: m.name,
-                src: m.avatarUrl,
-              }))}
-              max={6}
-            />
-            <span className="text-caption text-content-muted">
-              {fa(localMembersCount)} نفر پیوسته‌اند
-            </span>
-          </div>
         ) : (
           <div className="space-y-2">
-            {localMembers.map((member) => {
-              const isHostMember = member.role === "HOST";
-              return (
-                <div
-                  key={member.memberId}
-                  className="flex items-center justify-between gap-3 rounded-[var(--radius-md)] bg-haze px-3 py-2"
+            {rosterMembers.map((member) => (
+              <div
+                key={member.memberId}
+                className="flex items-center justify-between gap-3 rounded-[var(--radius-md)] bg-haze px-3 py-2"
+              >
+                <Link
+                  href={`/profile/${member.memberId}`}
+                  className="flex min-w-0 items-center gap-2 text-content"
                 >
-                  <Link
-                    href={`/profile/${member.memberId}`}
-                    className="flex min-w-0 items-center gap-2 text-content"
-                  >
-                    <span className="truncate text-body">{member.name}</span>
-                    {isHostMember && (
-                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-accent/15 px-2 py-0.5 text-micro font-semibold text-content ring-1 ring-accent/30">
-                        <Crown className="h-3 w-3 text-accent" />
-                        میزبان
-                      </span>
-                    )}
-                  </Link>
-                  {!isHostMember && (
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveMember(member.memberId)}
-                      disabled={removingMemberId === member.memberId}
-                      className="flex h-9 w-9 items-center justify-center rounded-full bg-danger/10 text-danger disabled:opacity-50"
-                      aria-label="حذف عضو"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                  )}
-                </div>
-              );
-            })}
+                  <span className="truncate text-body">{member.name}</span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => handleRemoveMember(member.memberId)}
+                  disabled={removingMemberId === member.memberId}
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-danger/10 text-danger disabled:opacity-50"
+                  aria-label="حذف عضو"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            ))}
           </div>
         )}
 
@@ -600,7 +688,7 @@ export default function EventDetailsCard({
               size="sm"
               variant="light"
               className="text-label text-content-muted"
-              startContent={<UserMinus className="h-4 w-4" />}
+              startContent={<Users className="h-4 w-4" />}
               onPress={() => setRemovedListOpen((v) => !v)}
             >
               اعضای حذف‌شده ({fa(localRemovedMembers.length)})
@@ -644,63 +732,73 @@ export default function EventDetailsCard({
           )}
         </div>
 
-        {canReview && !writeMode && (
-          <button
-            type="button"
-            onClick={() => setWriteMode(true)}
-            className="mb-3 w-full rounded-[var(--radius-md)] border border-dashed border-accent/50 bg-accent/5 py-2.5 text-label font-semibold text-content"
-          >
-            نوشتن نظر
-          </button>
-        )}
-
-        {writeMode && (
-          <div className="mb-3 rounded-[var(--radius-md)] bg-haze p-3">
-            <div className="flex justify-center py-1">
-              <RatingInput value={draftRating} onChange={setDraftRating} />
-            </div>
-            <textarea
-              value={draftComment}
-              onChange={(e) => setDraftComment(e.target.value)}
-              maxLength={1000}
-              rows={3}
-              placeholder="تجربه‌ات از این رویداد چطور بود؟"
-              className="mt-2 w-full resize-none rounded-[var(--radius-sm)] bg-surface px-3 py-2 text-body text-content outline-none ring-1 ring-line focus:ring-2 focus:ring-[var(--ring)]"
-            />
-            <div className="mt-2 flex gap-2">
-              <Button size="sm" variant="light" className="text-content" onPress={() => setWriteMode(false)}>
-                انصراف
-              </Button>
-              <Button
-                size="sm"
-                color="primary"
-                className="flex-1"
-                isLoading={submittingReview}
-                onPress={submitReview}
-              >
-                ثبت نظر
-              </Button>
-            </div>
+        {!isEnded ? (
+          <div className="flex items-center gap-2 rounded-[var(--radius-md)] bg-haze px-4 py-4 text-caption text-content-muted">
+            <Star className="h-4 w-4 shrink-0 text-content-muted" />
+            نظرها پس از پایان رویداد نمایش داده می‌شوند.
           </div>
-        )}
-
-        {reviews.length === 0 ? (
-          <RehashText className="text-caption text-content-muted">
-            {hasStarted ? "هنوز نظری ثبت نشده است." : "پس از برگزاری، نظرها اینجا نمایش داده می‌شوند."}
-          </RehashText>
         ) : (
-          <div className="space-y-2">
-            {reviews.map((r) => (
-              <ReviewCard
-                key={r.id}
-                name={r.name}
-                avatarUrl={r.avatarUrl}
-                rating={r.rating}
-                comment={r.comment}
-                dateLabel={r.dateLabel}
-              />
-            ))}
-          </div>
+          <>
+            {/* own-review action */}
+            {canReview && !writeMode && (
+              <button
+                type="button"
+                onClick={openWrite}
+                className="mb-3 w-full rounded-[var(--radius-md)] border border-dashed border-accent/50 bg-accent/5 py-2.5 text-label font-semibold text-content"
+              >
+                {myReview ? "ویرایش نظر شما" : "نوشتن نظر"}
+              </button>
+            )}
+
+            {writeMode && (
+              <div className="mb-3 rounded-[var(--radius-md)] bg-haze p-3">
+                <div className="flex justify-center py-1">
+                  <RatingInput value={draftRating} onChange={setDraftRating} />
+                </div>
+                <textarea
+                  value={draftComment}
+                  onChange={(e) => setDraftComment(e.target.value)}
+                  maxLength={1000}
+                  rows={3}
+                  placeholder="تجربه‌ات از این رویداد چطور بود؟"
+                  className="mt-2 w-full resize-none rounded-[var(--radius-sm)] bg-surface px-3 py-2 text-body text-content outline-none ring-1 ring-line focus:ring-2 focus:ring-[var(--ring)]"
+                />
+                <div className="mt-2 flex gap-2">
+                  <Button size="sm" variant="light" className="text-content" onPress={() => setWriteMode(false)}>
+                    انصراف
+                  </Button>
+                  <Button
+                    size="sm"
+                    color="primary"
+                    className="flex-1"
+                    isLoading={submittingReview}
+                    onPress={submitReview}
+                  >
+                    ثبت نظر
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {reviews.length === 0 ? (
+              <RehashText className="text-caption text-content-muted">
+                هنوز نظری ثبت نشده است.
+              </RehashText>
+            ) : (
+              <div className="space-y-2">
+                {reviews.map((r) => (
+                  <ReviewCard
+                    key={r.id}
+                    name={r.isMine ? `${r.name} (شما)` : r.name}
+                    avatarUrl={r.avatarUrl}
+                    rating={r.rating}
+                    comment={r.comment}
+                    dateLabel={r.dateLabel}
+                  />
+                ))}
+              </div>
+            )}
+          </>
         )}
 
         {/* host danger zone */}
@@ -728,12 +826,13 @@ export default function EventDetailsCard({
             )}
           </div>
         )}
+        </div>
       </div>
 
-      {/* ---------------- Floating action bar ---------------- */}
+      {/* ---------------- Floating action bar (state-driven) ---------------- */}
       <div className="pointer-events-none px-4 pb-[calc(env(safe-area-inset-bottom)+14px)] pt-2">
         <div className="pointer-events-auto flex items-center gap-2.5 rounded-[var(--radius-xl)] border border-line bg-elevated/95 px-3 py-2.5 shadow-elev-3 backdrop-blur">
-          {isHost && (
+          {isHost && !isEnded && (
             <Button
               isIconOnly
               variant="bordered"
@@ -745,7 +844,7 @@ export default function EventDetailsCard({
             </Button>
           )}
 
-          {isMember && !isHost && (
+          {isMember && !isHost && !isEnded && (
             <Button
               variant="bordered"
               className="h-12 shrink-0 rounded-[var(--radius-lg)] border-danger/40 px-5 text-danger"
@@ -766,7 +865,7 @@ export default function EventDetailsCard({
                 startContent={<MessageCircle className="h-5 w-5" />}
               />
             </Link>
-          ) : (
+          ) : isUpcoming ? (
             <div className="flex-1">
               <RehashButton
                 text={isFull ? "ظرفیت تکمیل شده" : "پیوستن به رویداد"}
@@ -777,6 +876,12 @@ export default function EventDetailsCard({
                 isLoading={isJoining}
                 onClick={handleJoinClick}
               />
+            </div>
+          ) : (
+            <div className="flex-1">
+              <div className="flex h-12 items-center justify-center rounded-[var(--radius-lg)] bg-content/10 text-label font-semibold text-content-muted">
+                {isEnded ? "رویداد پایان یافته" : "رویداد آغاز شده"}
+              </div>
             </div>
           )}
         </div>
@@ -799,7 +904,7 @@ export default function EventDetailsCard({
         isLoading={isJoining}
         tone="primary"
         title="پایان رویداد"
-        description="رویداد پایان‌یافته علامت می‌خورد و دیگر کسی نمی‌تواند به آن بپیوندد."
+        description="رویداد پایان‌یافته علامت می‌خورد؛ دیگر کسی نمی‌تواند بپیوندد یا خارج شود و نظرها باز می‌شوند."
         confirmLabel="پایان بده"
       />
     </div>

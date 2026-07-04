@@ -38,7 +38,7 @@ module.exports.createReview = async (eventId, userId, body) => {
 
   await requireActiveMember(eventId, userId);
 
-  const state = computeEventState({ startTime: event.startTime, hasEnded: event.hasEnded });
+  const state = computeEventState({ startTime: event.startTime, endTime: event.endTime, hasEnded: event.hasEnded });
   if (state !== "ENDED") {
     throw { status: 400, code: "EVENT_NOT_ENDED", message: "ثبت نظر فقط پس از پایان رویداد امکان‌پذیر است" };
   }
@@ -100,7 +100,7 @@ module.exports.updateReview = async (eventId, userId, body) => {
   // 1) Ensure event exists
   const event = await prisma.event.findUnique({
     where: { id: eventId },
-    select: { id: true, startTime: true, hasEnded: true },
+    select: { id: true, startTime: true, endTime: true, hasEnded: true },
   });
 
   if (!event) throw { status: 404, code: "EVENT_NOT_FOUND", message: "Event not found." };
@@ -109,7 +109,7 @@ module.exports.updateReview = async (eventId, userId, body) => {
   await requireActiveMember(eventId, userId);
 
   // 3) Must be ENDED
-  const state = computeEventState({ startTime: event.startTime, hasEnded: event.hasEnded });
+  const state = computeEventState({ startTime: event.startTime, endTime: event.endTime, hasEnded: event.hasEnded });
   if (state !== "ENDED") {
     throw { status: 400, code: "EVENT_NOT_ENDED", message: "You can update your review only after the event ends." };
   }
@@ -144,4 +144,48 @@ module.exports.updateReview = async (eventId, userId, body) => {
   });
 
   return { review: updated };
+};
+
+/**
+ * List ALL reviews for an event — public social proof.
+ * NOT membership-gated: anyone who can see the event can read its reviews.
+ * `isMine` flags the caller's own review so the UI can offer edit.
+ */
+module.exports.listReviews = async (eventId, userId) => {
+  const event = await prisma.event.findFirst({
+    where: { id: eventId, deletedAt: null },
+    select: { id: true },
+  });
+  if (!event) throw { status: 404, code: "EVENT_NOT_FOUND", message: "رویداد یافت نشد" };
+
+  const rows = await prisma.eventReview.findMany({
+    where: { eventId },
+    orderBy: { createdAt: "desc" },
+    select: {
+      id: true,
+      rating: true,
+      description: true,
+      createdAt: true,
+      userId: true,
+      user: {
+        select: {
+          profile: { select: { firstName: true, lastName: true, avatarUrl: true } },
+        },
+      },
+    },
+  });
+
+  const reviews = rows.map((r) => ({
+    id: r.id,
+    rating: r.rating,
+    description: r.description,
+    createdAt: r.createdAt,
+    profile: r.user?.profile ?? null,
+    isMine: userId ? r.userId === userId : false,
+  }));
+
+  const count = reviews.length;
+  const average = count > 0 ? reviews.reduce((s, r) => s + (r.rating || 0), 0) / count : 0;
+
+  return { reviews, count, average };
 };
