@@ -1,7 +1,8 @@
 // data/activities.ts
+// Mirrors the backend Activity seed / DB (source of truth). Icons live in
+// /public/activity-icons/<id>.svg and render via ActivityIcon.
 import { ActivityType } from "@/types/activity";
 
-// جایگزین آیکون‌ها
 const IMG = null;
 
 export const ACTIVITIES = {
@@ -13,7 +14,7 @@ export const ACTIVITIES = {
     { badminton: ["بدمینتون", IMG] },
     { tennis: ["تنیس", IMG] },
     { pingpong: ["پینگ پنگ", IMG] },
-    { running: ["دویدن / پیاده‌روی", IMG] },
+    { running: ["دویدن", IMG] },
     { hiking: ["کوهنوردی", IMG] },
     { cycling: ["دوچرخه‌سواری", IMG] },
     { swimming: ["شنا", IMG] },
@@ -22,25 +23,21 @@ export const ACTIVITIES = {
   ],
 
   [ActivityType.FUN]: [
-    { coffee: ["کافی", IMG] },
     { cafe_hangout: ["کافه گردی", IMG] },
-    { friendly_gathering: ["دورهمی دوستانه", IMG] },
-    { park_walk: ["پیاده‌روی پارک", IMG] },
-    { friendly_walk: ["پیاده‌روی دوستانه", IMG] },
+    { camping: ["کمپینگ", IMG] },
     { cinema: ["سینما", IMG] },
-    { restaurant: ["رستوران", IMG] },
-    { mafia: ["بازی گروهی (مافیا)", IMG] },
+    { gathering: ["دورهمی", IMG] },
+    { mafia: ["مافیا", IMG] },
     { picnic: ["پیک نیک", IMG] },
-    { group_meal: ["ناهار/شام گروهی", IMG] },
+    { stroll: ["پیاده‌روی", IMG] },
   ],
 
   [ActivityType.INTELLECTUAL]: [
-    { reading: ["کتابخوانی", IMG] },
-    { group_study: ["مطالعه گروهی", IMG] },
+    { board_game: ["بازی رومیزی", IMG] },
     { chess: ["شطرنج", IMG] },
-    { puzzles: ["پازل و بازی‌های فکری", IMG] },
-    { study_planning: ["مطالعه و برنامه‌ریزی", IMG] },
     { discussion: ["مکالمه", IMG] },
+    { group_study: ["مطالعه گروهی", IMG] },
+    { reading: ["کتابخوانی", IMG] },
   ],
 };
 
@@ -58,20 +55,16 @@ export type ActivityId =
   | "swimming"
   | "crossfit"
   | "gymnastics"
-  | "coffee"
   | "cafe_hangout"
-  | "friendly_gathering"
-  | "park_walk"
-  | "friendly_walk"
+  | "camping"
   | "cinema"
-  | "restaurant"
+  | "gathering"
   | "mafia"
   | "picnic"
-  | "group_meal"
-  | "reading"
-  | "group_study"
+  | "stroll"
+  | "board_game"
   | "chess"
-  | "puzzles"
-  | "study_planning"
   | "discussion"
-  | string
+  | "group_study"
+  | "reading"
+  | string;

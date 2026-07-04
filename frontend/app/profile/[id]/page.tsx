@@ -79,29 +79,29 @@ function getActivityTypeFromName(name: string): ActivityId {
   if (lowerName.includes("بسکتبال")) return "basketball";
   if (lowerName.includes("بدمینتون")) return "badminton";
   if (lowerName.includes("تنیس")) return "tennis";
-  if (lowerName.includes("پینگ پونگ") || lowerName.includes("پینگ‌پونگ")) return "pingpong";
+  if (lowerName.includes("پینگ")) return "pingpong";
   if (lowerName.includes("دویدن")) return "running";
   if (lowerName.includes("کوهنوردی") || lowerName.includes("هایکینگ")) return "hiking";
-  if (lowerName.includes("دوچرخه سواری") || lowerName.includes("دوچرخه‌سواری")) return "cycling";
+  if (lowerName.includes("دوچرخه")) return "cycling";
   if (lowerName.includes("شنا")) return "swimming";
-  if (lowerName.includes("کراس فیت") || lowerName.includes("کراسفیت")) return "crossfit";
+  if (lowerName.includes("کراس")) return "crossfit";
   if (lowerName.includes("ژیمناستیک")) return "gymnastics";
-  if (lowerName.includes("کافه")) return "coffee";
-  if (lowerName.includes("دوستانه")) return "friendly_gathering";
+
+  // FUN
+  if (lowerName.includes("کافه") || lowerName.includes("قهوه")) return "cafe_hangout";
+  if (lowerName.includes("کمپ")) return "camping";
   if (lowerName.includes("سینما")) return "cinema";
-  if (lowerName.includes("رستوران")) return "restaurant";
+  if (lowerName.includes("دورهمی")) return "gathering";
   if (lowerName.includes("مافیا")) return "mafia";
-  if (lowerName.includes("پیکنیک")) return "picnic";
-  if (lowerName.includes("غذا")) return "group_meal";
-  if (lowerName.includes("مطالعه")) return "reading";
-  if (lowerName.includes("مطالعه گروهی")) return "group_study";
+  if (lowerName.includes("پیک")) return "picnic";
+  if (lowerName.includes("پیاده")) return "stroll";
+
+  // INTELLECTUAL
+  if (lowerName.includes("رومیزی") || lowerName.includes("بازی فکری")) return "board_game";
   if (lowerName.includes("شطرنج")) return "chess";
-  if (lowerName.includes("پازل")) return "puzzles";
-  if (lowerName.includes("برنامه‌ریزی مطالعه") || lowerName.includes("برنامه ریزی مطالعه")) return "study_planning";
-  if (lowerName.includes("بحث")) return "discussion";
-  if (lowerName.includes("پیاده‌روی") || lowerName.includes("پیاده روی")) return "park_walk";
-  if (lowerName.includes("قهوه")) return "coffee";
-  if (lowerName.includes("گفتگو")) return "friendly_gathering";
+  if (lowerName.includes("مطالعه گروهی")) return "group_study";
+  if (lowerName.includes("کتاب")) return "reading";
+  if (lowerName.includes("مکالمه") || lowerName.includes("گفتگو") || lowerName.includes("بحث")) return "discussion";
 
   return "football"; // fallback
 }
