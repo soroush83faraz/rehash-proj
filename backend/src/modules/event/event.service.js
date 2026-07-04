@@ -308,8 +308,19 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
     dateTo = null,
     excludePast = true,
     is_host = undefined,
-    is_member = undefined   
+    is_member = undefined,
+    lifecycle = null, // "UPCOMING" | "ENDED" — server-side split for the My Events tabs
   } = filter || {};
+
+  // An event is ENDED when the host ended it or its (possibly-defaulted) end
+  // boundary has passed. Mirrors computeEventState in SQL for independent,
+  // correctly-ordered pagination per tab.
+  const ENDED_EXPR = `(e."hasEnded" = true OR COALESCE(e."endTime", e."startTime" + INTERVAL '3 hours') <= NOW())`;
+  const lifecycleNorm =
+    lifecycle == null ? null : String(lifecycle).toUpperCase().trim();
+  if (lifecycleNorm && !["UPCOMING", "ENDED"].includes(lifecycleNorm)) {
+    throw { status: 400, code: "BAD_LIFECYCLE", message: "filter.lifecycle must be UPCOMING or ENDED." };
+  }
 
   const { cursor = 0, limit = 20 } = pagination || {};
 
@@ -342,8 +353,13 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
     )
   `);
 
-  // Date filtering
-  if (excludePast) {
+  // Lifecycle split (My Events tabs). Takes precedence over excludePast.
+  if (lifecycleNorm === "UPCOMING") {
+    whereClauses.push(`NOT ${ENDED_EXPR}`);
+  } else if (lifecycleNorm === "ENDED") {
+    whereClauses.push(ENDED_EXPR);
+  } else if (excludePast) {
+    // Date filtering (only when not doing an explicit lifecycle split)
     whereClauses.push(`e."startTime" >= NOW()`);
   }
 
@@ -424,6 +440,8 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
       e.name,
       e.description,
       e."startTime",
+      e."endTime",
+      e."hasEnded",
       e."maxParticipants",
 
       ${hasLocation ? `
@@ -472,7 +490,13 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
 
     ${WHERE_SQL}
 
-    ${hasLocation ? `ORDER BY distance ASC` : `ORDER BY e."startTime" ASC`}
+    ${
+      hasLocation
+        ? `ORDER BY distance ASC`
+        : lifecycleNorm === "ENDED"
+          ? `ORDER BY e."startTime" DESC` // most-recently-ended first
+          : `ORDER BY e."startTime" ASC`  // soonest-upcoming first
+    }
 
     LIMIT ${limit}
     OFFSET ${cursor};
@@ -491,11 +515,28 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
    const iso = date.toISOString(); // 2027-01-01T12:00:00.000Z
    const formatted = iso.slice(0, 19).replace("T", " "); // 2027-01-01 12:00:00
 
+   const endDate = r.endTime
+     ? (r.endTime instanceof Date ? r.endTime : new Date(r.endTime))
+     : null;
+   const endFormatted = endDate
+     ? endDate.toISOString().slice(0, 19).replace("T", " ")
+     : null;
+
+   // Computed lifecycle — same source of truth as getEvent.
+   const state = computeEventState({
+     startTime: date,
+     endTime: endDate,
+     hasEnded: r.hasEnded,
+   });
+
    return {
      id: r.id,
      name: r.name,
      description: r.description,
      startTime: formatted,                // <-- use formatted string
+     endTime: endFormatted,
+     state,
+     hasEnded: Boolean(r.hasEnded),
      participantCount: r.participantCount,
      maxParticipants: r.maxParticipants,
 

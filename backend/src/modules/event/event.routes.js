@@ -25,5 +25,6 @@ router.post("/:id/reviews", requireAuth, controller.createReview);
 router.get("/:id/reviews/all", requireAuth, controller.listReviews);
 router.get("/:id/reviews", requireAuth, controller.getReview);
 router.patch("/:id/reviews", requireAuth, controller.updateReview);
+router.delete("/:id/reviews", requireAuth, controller.deleteReview);
 
 module.exports = router;

@@ -189,3 +189,30 @@ module.exports.listReviews = async (eventId, userId) => {
 
   return { reviews, count, average };
 };
+
+/**
+ * Delete the caller's OWN review for an event.
+ * A review only exists after an event has ended (and an ended event can't be
+ * un-ended), so no lifecycle gate is needed — the author can always remove it.
+ */
+module.exports.deleteReview = async (eventId, userId) => {
+  const event = await prisma.event.findFirst({
+    where: { id: eventId, deletedAt: null },
+    select: { id: true },
+  });
+  if (!event) throw { status: 404, code: "EVENT_NOT_FOUND", message: "رویداد یافت نشد" };
+
+  const existing = await prisma.eventReview.findUnique({
+    where: { eventId_userId: { eventId, userId } },
+    select: { id: true },
+  });
+  if (!existing) {
+    throw { status: 404, code: "REVIEW_NOT_FOUND", message: "نظری برای حذف یافت نشد" };
+  }
+
+  await prisma.eventReview.delete({
+    where: { eventId_userId: { eventId, userId } },
+  });
+
+  return { message: "نظر شما حذف شد" };
+};

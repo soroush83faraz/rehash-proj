@@ -207,6 +207,18 @@ module.exports.updateReview = async (req, res, next) => {
   }
 };
 
+module.exports.deleteReview = async (req, res, next) => {
+  try {
+    const userId = req.user.id;
+    const eventId = req.params.id;
+
+    const result = await reviewService.deleteReview(eventId, userId);
+    return res.status(200).json(result);
+  } catch (err) {
+    return next(err);
+  }
+};
+
 module.exports.deleteEvent = async (req, res, next) => {
   try {
     const userId = req.user.id;

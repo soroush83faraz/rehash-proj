@@ -12,6 +12,7 @@
 // - GET  /chat/:chatId/messages
 // - POST /chat/:chatId/messages  (or /chat/:chatId/sendMessage if you prefer)
 const prisma = require("../../config/prisma");
+const { computeEventState } = require("../event/event.utils.js");
 
 const MAX_MESSAGE_LEN = 2000;
 const DEFAULT_LIMIT = 30;
@@ -201,6 +202,16 @@ exports.getMessages = async ({ userId, chatId, query }) => {
 module.exports.sendMessage = async ({ userId, chatId, body }) => {
   const chat = await requireChat(chatId);
   const member = await requireActiveMember({ userId, eventId: chat.eventId });
+
+  // Once the event has ended, the chat is read-only — history stays visible via
+  // getMessages, but no new messages can be posted.
+  const event = await prisma.event.findUnique({
+    where: { id: chat.eventId },
+    select: { startTime: true, endTime: true, hasEnded: true },
+  });
+  if (event && computeEventState(event) === "ENDED") {
+    throw { status: 400, code: "EVENT_ENDED", message: "رویداد پایان یافته و امکان ارسال پیام نیست" };
+  }
 
   const content = cleanContent(body?.content);
   const replyToId = body?.replyToId ? String(body.replyToId) : null;

@@ -259,9 +259,14 @@
  *     tags: [Events]
  *     summary: Search events (geo + filters)
  *     description: |
- *       Returns a list of events. Each result contains `state`.\n
+ *       Returns a list of events. Each result contains `state`, `endTime` and `hasEnded`.\n
  *       You can filter by event states using `filter.states` (list).\n
- *       If `filter.states` is omitted or empty, all states are returned (subject to other filters).
+ *       `filter.lifecycle` is a convenience split used by the "My Events" tabs:\n
+ *         - `UPCOMING` → not-yet-ended events, ordered soonest-first\n
+ *         - `ENDED` → ended events, ordered most-recently-ended first\n
+ *       When `filter.lifecycle` is set it takes precedence over `excludePast`. An\n
+ *       invalid value returns `BAD_LIFECYCLE`.\n
+ *       If `filter.states`/`filter.lifecycle` are omitted, all states are returned (subject to other filters).
  *     security:
  *       - bearerAuth: []
  *     requestBody:
@@ -823,6 +828,56 @@
  *
  *       404:
  *         description: Event or review not found
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *
+ *       401:
+ *         description: Unauthorized
+ */
+
+/**
+ * @openapi
+ * /events/{id}/reviews:
+ *   delete:
+ *     tags: [Events, Reviews]
+ *     summary: Delete my review for an event
+ *     description: |
+ *       Deletes the authenticated user's own review for an event.
+ *
+ *       **Rules:**
+ *       - Only the review's author can delete it
+ *       - The review must exist (otherwise `REVIEW_NOT_FOUND`)
+ *       - No lifecycle gate: a review only exists after the event has ended
+ *         (and an ended event can't be un-ended), so the author may remove it
+ *         at any time and post a new one later.
+ *
+ *     security:
+ *       - bearerAuth: []
+ *
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Event ID
+ *
+ *     responses:
+ *       200:
+ *         description: Review deleted successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                   example: "نظر شما حذف شد"
+ *
+ *       404:
+ *         description: Event or review not found (REVIEW_NOT_FOUND)
  *         content:
  *           application/json:
  *             schema:

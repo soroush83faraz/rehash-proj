@@ -45,13 +45,19 @@ async function main() {
 
     const maxParticipants = 5 + Math.floor(Math.random() * 11);
 
+    // Events must carry an endTime (mirrors real create); pick a 1–4h duration.
+    const startTime = randomFutureDate();
+    const durationMinutes = 60 * (1 + Math.floor(Math.random() * 4));
+    const endTime = new Date(startTime.getTime() + durationMinutes * 60000);
+
     const event = await prisma.event.create({
       data: {
         hostId: host.id,
         activityId: activity.id,
         name: EVENT_TITLES[i],
         description: `توضیحات تستی برای رویداد شماره ${i + 1}`,
-        startTime: randomFutureDate(),
+        startTime,
+        endTime,
         maxParticipants,
       }
     });
