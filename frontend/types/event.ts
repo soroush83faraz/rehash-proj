@@ -19,6 +19,11 @@ export type Event = {
   };
 
   startTime?: string;
+  endTime?: string | null;
+
+  /** server-computed lifecycle, single source of truth */
+  state?: "NOT_STARTED" | "TAKING_PLACE" | "ENDED";
+  hasEnded?: boolean;
 
   // ✅ اینا باید حتماً باشن
   participantCount: number;

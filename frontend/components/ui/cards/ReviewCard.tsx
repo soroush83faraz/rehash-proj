@@ -1,11 +1,14 @@
 "use client";
 
 import { Avatar } from "@heroui/react";
+import { Trash2 } from "lucide-react";
 import StarRating from "@/components/ui/feedback/StarRating";
 
 /**
  * A single event review: avatar + name + stars + Jalali date + comment.
  * `dateLabel` is expected pre-formatted (Jalali) by the caller.
+ * When `onDelete` is provided (the caller's own review), a small delete
+ * affordance appears in the corner.
  */
 export default function ReviewCard({
   name,
@@ -13,12 +16,16 @@ export default function ReviewCard({
   rating,
   dateLabel,
   comment,
+  onDelete,
+  deleting = false,
 }: {
   name: string;
   avatarUrl?: string;
   rating: number;
   dateLabel?: string;
   comment?: string;
+  onDelete?: () => void;
+  deleting?: boolean;
 }) {
   return (
     <div className="rounded-[var(--radius-lg)] bg-surface p-4 shadow-elev-1">
@@ -29,11 +36,22 @@ export default function ReviewCard({
             <span className="truncate text-subhead font-semibold text-content">
               {name}
             </span>
-            {dateLabel && (
-              <span className="shrink-0 text-micro text-content-muted">
-                {dateLabel}
-              </span>
-            )}
+            <div className="flex shrink-0 items-center gap-2">
+              {dateLabel && (
+                <span className="text-micro text-content-muted">{dateLabel}</span>
+              )}
+              {onDelete && (
+                <button
+                  type="button"
+                  onClick={onDelete}
+                  disabled={deleting}
+                  aria-label="حذف نظر"
+                  className="flex h-7 w-7 items-center justify-center rounded-full text-content-muted transition hover:bg-danger/10 hover:text-danger disabled:opacity-50"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
           </div>
           <StarRating value={rating} size="sm" className="mt-1" />
           {comment && (

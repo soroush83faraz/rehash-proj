@@ -77,3 +77,9 @@ export async function fetchEventReviews(
   if (!res.ok) throw new Error(`Failed to fetch reviews for ${id} (${res.status})`);
   return (await res.json()) as EventReviewsResponseApi;
 }
+
+/** Delete the caller's own review for an event (DELETE /events/:id/reviews). */
+export async function deleteEventReview(id: string): Promise<void> {
+  const res = await apiFetch(`/events/${id}/reviews`, { method: "DELETE" });
+  if (!res.ok) throw new Error(`Failed to delete review for ${id} (${res.status})`);
+}

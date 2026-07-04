@@ -19,7 +19,7 @@ export type NavItem = {
 /** Primary destinations, RTL order is handled by layout direction. */
 export const NAV_ITEMS: NavItem[] = [
   { key: "map", label: "نقشه", href: "/", icon: Map, exact: true },
-  { key: "activities", label: "فعالیت‌های من", href: "/my-activities", icon: CalendarCheck },
+  { key: "activities", label: "رویدادهای من", href: "/my-events", icon: CalendarCheck },
   { key: "profile", label: "پروفایل", href: "/profile", icon: User },
 ];
 

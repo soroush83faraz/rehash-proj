@@ -135,10 +135,12 @@ export default function EditEventPage() {
 
         const startD = parseBackendDate(data.startTime);
         const endD = data.endTime ? parseBackendDate(data.endTime) : null;
+        // Derive the picker value from endTime − startTime. Fallback mirrors the
+        // backend's 3h default for legacy rows with no explicit endTime.
         const durationMinutes =
           startD && endD
             ? Math.max(1, Math.round((endD.getTime() - startD.getTime()) / 60000))
-            : 120;
+            : 180;
 
         const patch: Partial<EventFormState> = {
           activityId: data.activity?.id ?? "",

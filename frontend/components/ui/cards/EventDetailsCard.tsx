@@ -24,9 +24,15 @@ import RehashText from "@/components/ui/typography/RehashText";
 import { apiFetch } from "@/lib/api";
 import { ActivityIcon } from "../icons/Icons";
 import { ActivityId } from "@/data/activities";
-import { EventActivityApi, EventStateApi, fetchEventReviews } from "@/lib/api/events";
+import {
+  EventActivityApi,
+  EventStateApi,
+  EventReviewsResponseApi,
+  fetchEventReviews,
+  deleteEventReview,
+} from "@/lib/api/events";
 import RehashBackLink from "@/components/ui/navigation/RehashBackLink";
-import { countdownFa } from "@/lib/date";
+import { countdownFa, relativeFa } from "@/lib/date";
 
 import LivingPin from "@/components/ui/brand/LivingPin";
 import AttendeeRoster from "@/components/ui/media/AttendeeRoster";
@@ -97,6 +103,26 @@ function reviewerName(profile?: { firstName: string | null; lastName: string | n
   return n || "کاربر";
 }
 
+// HH:MM in Persian numerals; "—" when the moment is missing/invalid.
+function timeFa(iso?: string | null) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit" });
+}
+
+function toReviewItems(data: EventReviewsResponseApi): ReviewItem[] {
+  return (data.reviews ?? []).map((r) => ({
+    id: r.id,
+    name: reviewerName(r.profile),
+    avatarUrl: r.profile?.avatarUrl ?? undefined,
+    rating: Number(r.rating ?? 0),
+    comment: r.description ?? "",
+    dateLabel: formatJalali(r.createdAt),
+    isMine: Boolean(r.isMine),
+  }));
+}
+
 export default function EventDetailsCard({
   id,
   name,
@@ -159,6 +185,8 @@ export default function EventDetailsCard({
   const [draftRating, setDraftRating] = useState(0);
   const [draftComment, setDraftComment] = useState("");
   const [submittingReview, setSubmittingReview] = useState(false);
+  const [deleteReviewOpen, setDeleteReviewOpen] = useState(false);
+  const [deletingReview, setDeletingReview] = useState(false);
 
   useEffect(() => {
     setLocalMembers(members);
@@ -211,17 +239,7 @@ export default function EventDetailsCard({
       try {
         const data = await fetchEventReviews(id);
         if (!alive) return;
-        setReviews(
-          (data.reviews ?? []).map((r) => ({
-            id: r.id,
-            name: reviewerName(r.profile),
-            avatarUrl: r.profile?.avatarUrl ?? undefined,
-            rating: Number(r.rating ?? 0),
-            comment: r.description ?? "",
-            dateLabel: formatJalali(r.createdAt),
-            isMine: Boolean(r.isMine),
-          }))
-        );
+        setReviews(toReviewItems(data));
         setAvgRating(Number(data.average ?? 0));
       } catch {
         /* reviews are optional; ignore */
@@ -454,17 +472,7 @@ export default function EventDetailsCard({
       // refetch the public list so the new/edited review appears
       try {
         const data = await fetchEventReviews(id);
-        setReviews(
-          (data.reviews ?? []).map((r) => ({
-            id: r.id,
-            name: reviewerName(r.profile),
-            avatarUrl: r.profile?.avatarUrl ?? undefined,
-            rating: Number(r.rating ?? 0),
-            comment: r.description ?? "",
-            dateLabel: formatJalali(r.createdAt),
-            isMine: Boolean(r.isMine),
-          }))
-        );
+        setReviews(toReviewItems(data));
         setAvgRating(Number(data.average ?? 0));
       } catch {
         /* ignore */
@@ -473,6 +481,29 @@ export default function EventDetailsCard({
       showRehashToast({ message: "ارتباط با سرور برقرار نشد.", type: "error" });
     } finally {
       setSubmittingReview(false);
+    }
+  }
+
+  async function confirmDeleteReview() {
+    try {
+      setDeletingReview(true);
+      await deleteEventReview(id);
+      showRehashToast({ message: "نظر شما حذف شد.", type: "success" });
+      setDeleteReviewOpen(false);
+      setWriteMode(false);
+      setDraftRating(0);
+      setDraftComment("");
+      try {
+        const data = await fetchEventReviews(id);
+        setReviews(toReviewItems(data));
+        setAvgRating(Number(data.average ?? 0));
+      } catch {
+        /* ignore */
+      }
+    } catch {
+      showRehashToast({ message: "حذف نظر انجام نشد.", type: "error" });
+    } finally {
+      setDeletingReview(false);
     }
   }
 
@@ -538,39 +569,66 @@ export default function EventDetailsCard({
             }}
             className="relative -mt-[72px] origin-top rounded-b-[28px] px-5 pb-6 pt-[72px] text-center shadow-elev-2 will-change-transform"
           >
+            {/* ended → cool the twilight (drop the gold warmth) + dim */}
             {isEnded && (
-              <span aria-hidden className="pointer-events-none absolute inset-0 rounded-b-[28px] bg-navy-950/40" />
+              <span
+                aria-hidden
+                className="pointer-events-none absolute inset-0 rounded-b-[28px]"
+                style={{
+                  background:
+                    "linear-gradient(to bottom, rgba(0,29,61,0.58), rgba(0,29,61,0.80))",
+                }}
+              />
             )}
 
             <div className="relative flex flex-col items-center">
               <LivingPin size={72} fill={fillFraction} live={isHappening} groundRing>
-                <ActivityIcon type={activity.id} className="h-7 w-7" />
+                <ActivityIcon type={activity.id} className={`h-7 w-7 ${isEnded ? "opacity-80" : ""}`} />
               </LivingPin>
 
               <h1 className="mt-3 line-clamp-2 font-display text-title font-extrabold leading-tight text-white">
                 {name}
               </h1>
 
-              {/* compact meta line: remaining (prominent) · activity */}
-              <div className="mt-1.5 flex max-w-full items-center justify-center gap-2 text-subhead">
-                <span className="shrink-0 font-bold text-white">{timeRemainingLabel}</span>
-                <span className="text-white/35">·</span>
-                <span className="truncate text-body text-white/75">{activity.name}</span>
+              {/* focal line — the two primaries: name (above) + time-left / ended stamp */}
+              {isEnded ? (
+                <div className="mt-2.5 flex items-center justify-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3.5 py-1 text-label font-bold tracking-wide text-white/90">
+                    <CalendarOff className="h-3.5 w-3.5" />
+                    پایان‌یافته
+                  </span>
+                  {relativeFa(endTimeIso) && (
+                    <span className="text-caption text-white/55">{relativeFa(endTimeIso)}</span>
+                  )}
+                </div>
+              ) : (
+                <div className="mt-1.5 flex max-w-full items-center justify-center gap-2 text-subhead">
+                  <span className="shrink-0 font-bold text-white">{timeRemainingLabel}</span>
+                  <span className="text-white/35">·</span>
+                  <span className="truncate text-body text-white/75">{activity.name}</span>
+                </div>
+              )}
+
+              {/* three equal info blocks — capacity · start · end */}
+              <div className="mt-4 grid w-full max-w-[19rem] grid-cols-3 gap-2">
+                <HeroStat
+                  label="ظرفیت"
+                  value={`${fa(localMembersCount)}/${fa(capacity)}`}
+                  icon={<Users className="h-3.5 w-3.5" />}
+                  highlight={isFull && !isEnded}
+                  muted={isEnded}
+                />
+                <HeroStat label="شروع" value={timeFa(startTimeIso)} muted={isEnded} />
+                <HeroStat label="پایان" value={timeFa(endTimeIso)} muted={isEnded} />
               </div>
 
-              {/* secondary muted line: actual time · capacity */}
-              <div className="mt-1 flex items-center justify-center gap-2 text-caption text-white/55">
-                <span>{startDateTime}</span>
-                <span className="text-white/30">·</span>
-                <span className="inline-flex items-center gap-1">
-                  <Users className="h-3.5 w-3.5" />
-                  {fa(localMembersCount)}/{fa(capacity)}
-                  {isFull ? " · تکمیل" : ""}
-                </span>
-              </div>
+              {/* full date, subtle */}
+              {startDateTime && (
+                <div className="mt-2.5 text-micro text-white/45">{startDateTime}</div>
+              )}
 
               {isMember && (
-                <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-white/12 px-3 py-1 text-micro font-semibold text-white/90">
+                <span className="mt-3 inline-flex items-center gap-1 rounded-full bg-white/12 px-3 py-1 text-micro font-semibold text-white/90">
                   {isHost && <Crown className="h-3 w-3 text-accent" />}
                   {isHost ? "میزبان" : "عضو"}
                 </span>
@@ -794,6 +852,8 @@ export default function EventDetailsCard({
                     rating={r.rating}
                     comment={r.comment}
                     dateLabel={r.dateLabel}
+                    onDelete={r.isMine ? () => setDeleteReviewOpen(true) : undefined}
+                    deleting={r.isMine && deletingReview}
                   />
                 ))}
               </div>
@@ -907,11 +967,49 @@ export default function EventDetailsCard({
         description="رویداد پایان‌یافته علامت می‌خورد؛ دیگر کسی نمی‌تواند بپیوندد یا خارج شود و نظرها باز می‌شوند."
         confirmLabel="پایان بده"
       />
+      <ConfirmDialog
+        isOpen={deleteReviewOpen}
+        onClose={() => setDeleteReviewOpen(false)}
+        onConfirm={confirmDeleteReview}
+        isLoading={deletingReview}
+        title="حذف نظر"
+        description="نظر شما برای این رویداد حذف می‌شود. می‌توانید بعداً دوباره نظر ثبت کنید."
+        confirmLabel="حذف نظر"
+      />
     </div>
   );
 }
 
 /* ---------- small presentational helpers ---------- */
+
+// One glass info tile in the hero (capacity / start / end).
+function HeroStat({
+  label,
+  value,
+  icon,
+  highlight = false,
+  muted = false,
+}: {
+  label: string;
+  value: string;
+  icon?: ReactNode;
+  highlight?: boolean;
+  muted?: boolean;
+}) {
+  return (
+    <div
+      className={`flex flex-col items-center gap-1 rounded-[var(--radius-md)] border px-2 py-2.5 ${
+        highlight ? "border-white/25 bg-white/[0.16]" : "border-white/10 bg-white/[0.07]"
+      } ${muted ? "opacity-70" : ""}`}
+    >
+      <span className="inline-flex items-center gap-1 text-micro font-medium text-white/55">
+        {icon}
+        {label}
+      </span>
+      <span className="text-subhead font-bold tabular-nums text-white">{value}</span>
+    </div>
+  );
+}
 
 function Eyebrow({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (

@@ -14,6 +14,7 @@ import {
   Clock,
   CheckCheck,
   AlertCircle,
+  CalendarOff,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useChatRealtime } from "@/hooks/useChatRealtime";
@@ -40,6 +41,9 @@ type EventDetailsApiMinimal = {
   chatId: string;
   isHost?: boolean;
   name?: string;
+  /** computed lifecycle: NOT_STARTED | TAKING_PLACE | ENDED */
+  state?: "NOT_STARTED" | "TAKING_PLACE" | "ENDED";
+  hasEnded?: boolean;
 };
 
 type ApiSender = {
@@ -362,6 +366,8 @@ export default function EventChatPage() {
   const [chatId, setChatId] = useState<string>("");
   const [isHost, setIsHost] = useState<boolean>(false);
   const [eventName, setEventName] = useState<string>("");
+  // once the event has ended, sending is locked but history stays readable
+  const [isEnded, setIsEnded] = useState<boolean>(false);
   const [eventLoading, setEventLoading] = useState(true);
   const [eventError, setEventError] = useState<string | null>(null);
 
@@ -565,6 +571,7 @@ export default function EventChatPage() {
         setChatId(ev.chatId);
         setIsHost(Boolean(ev.isHost));
         setEventName(ev.name ?? "");
+        setIsEnded(ev.state === "ENDED" || Boolean(ev.hasEnded));
       } catch (e) {
         console.error(e);
         if (!cancelled) setEventError("چت این رویداد پیدا نشد.");
@@ -701,7 +708,7 @@ export default function EventChatPage() {
 
   async function sendMessage() {
     const content = draft.trim();
-    if (!content || isSending || !chatId) return;
+    if (!content || isSending || !chatId || isEnded) return;
 
     setIsSending(true);
     setDraft("");
@@ -1194,6 +1201,12 @@ export default function EventChatPage() {
 
         {/* Fixed composer */}
         <footer className="shrink-0 px-3 pb-[calc(env(safe-area-inset-bottom)+10px)] pt-1">
+          {isEnded ? (
+            <div className="flex items-center justify-center gap-2 rounded-[var(--radius-xl)] border border-line bg-elevated/95 px-4 py-3.5 text-caption font-medium text-content-muted shadow-elev-3 backdrop-blur">
+              <CalendarOff className="h-4 w-4 shrink-0" />
+              این رویداد پایان یافته و امکان ارسال پیام نیست. گفتگو فقط قابل مشاهده است.
+            </div>
+          ) : (
           <form
             className="rounded-[var(--radius-xl)] border border-line bg-elevated/95 p-2.5 shadow-elev-3 backdrop-blur"
             onSubmit={(e) => {
@@ -1257,7 +1270,7 @@ export default function EventChatPage() {
                 {isSending ? (
                   <Spinner size="sm" classNames={{ circle1: "border-b-on-accent", circle2: "border-b-on-accent" }} />
                 ) : (
-                  <Send className="h-5 w-5 rotate-180" />
+                  <Send className="h-5 w-5 -scale-x-100" />
                 )}
               </button>
             </div>
@@ -1266,6 +1279,7 @@ export default function EventChatPage() {
               <span>{draft.length.toLocaleString("fa-IR")}/۲۰۰۰</span>
             </div>
           </form>
+          )}
         </footer>
       </div>
 
