@@ -14,7 +14,19 @@ const redis = require('./config/redis');
 const logger = require('./config/logger');
 const pinoHttp = require('pino-http');
 const crypto = require('crypto');
+const helmet = require('helmet');
 const app = express();
+
+// Behind a TLS-terminating reverse proxy in production: trust the first proxy so
+// req.ip (rate limiting) and secure cookies behave correctly. In dev there is no
+// proxy, so we do NOT trust X-Forwarded-For (prevents client IP spoofing of limits).
+if (process.env.NODE_ENV === "production") {
+  app.set("trust proxy", 1);
+}
+
+// Security headers (HSTS, nosniff, frameguard, Referrer-Policy, etc.). CSP is
+// disabled because this is a JSON API (plus Swagger UI in non-prod), not an HTML app.
+app.use(helmet({ contentSecurityPolicy: false }));
 
 // -------------------------------------------------------
 // REQUEST LOGGING (structured, per-request correlation id)
@@ -113,11 +125,14 @@ app.use(errorMiddleware);
 const swaggerUi = require("swagger-ui-express");
 const swaggerSpec = require("./config/swagger");
 
-app.get("/openapi.json", (req, res) => res.json(swaggerSpec));
-app.use("/docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec, {
-  swaggerOptions: {
-    persistAuthorization: true, // keeps token between refreshes
-  },
-}));
+// API docs are disabled in production to avoid exposing the full attack surface.
+if (process.env.NODE_ENV !== "production") {
+  app.get("/openapi.json", (req, res) => res.json(swaggerSpec));
+  app.use("/docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec, {
+    swaggerOptions: {
+      persistAuthorization: true, // keeps token between refreshes
+    },
+  }));
+}
 
 module.exports = app;

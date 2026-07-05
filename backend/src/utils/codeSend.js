@@ -12,6 +12,11 @@ const transporter = nodemailer.createTransport({
     user: process.env.SMTP_USER,
     pass: process.env.SMTP_PASS,
   },
+  // Bound the SMTP handshake/transfer so a hung mail server can't stall the
+  // HTTP request that triggered the send.
+  connectionTimeout: 10000, // ms to establish the TCP connection
+  greetingTimeout: 10000,   // ms to wait for the SMTP greeting
+  socketTimeout: 20000,     // ms of socket inactivity
 });
 
 function sendEmail({ to, subject, text, html }) {
@@ -78,10 +83,26 @@ function normalizeKavenegarResponse(response, statusArg) {
   return { apiStatus, apiMessage, entries, raw: response };
 }
 
+const SMS_TIMEOUT_MS = 10000;
+
 function sendOtpSms(phoneNumber, code) {
   const api = getKavenegarClient();
 
   return new Promise((resolve, reject) => {
+    // The Kavenegar SDK has no built-in timeout; guard the callback so a hung
+    // provider can't leave the HTTP request pending forever.
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      reject({
+        status: 504,
+        code: "SMS_TIMEOUT",
+        message: "ارسال پیامک با تأخیر مواجه شد؛ لطفاً بعداً تلاش کنید.",
+        details: { provider: "kavenegar" },
+      });
+    }, SMS_TIMEOUT_MS);
+
     api.Send(
       {
         receptor: phoneNumber,
@@ -90,6 +111,9 @@ function sendOtpSms(phoneNumber, code) {
         // sender: process.env.KAVENEGAR_SENDER,
       },
       (response, status) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
         const apiStatus = status;
 
         const apiMessage =

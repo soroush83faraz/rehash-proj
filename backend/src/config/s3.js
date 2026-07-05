@@ -22,7 +22,14 @@ function getS3Client() {
     credentials: {
       accessKeyId,
       secretAccessKey
-    }
+    },
+    // Bound connect/request time and cap retries so a slow/hung object store
+    // can't stall the HTTP request indefinitely.
+    maxAttempts: 3,
+    requestHandler: {
+      connectionTimeout: 5000, // ms to establish the TCP connection
+      requestTimeout: 15000,   // ms for the full request/response
+    },
   });
 }
 

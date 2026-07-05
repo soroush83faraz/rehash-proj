@@ -7,7 +7,7 @@ const otpService = require("./otp.service.js");
 function saveRefreshToken(res, refreshToken) {
   res.cookie("refreshToken", refreshToken, {
     httpOnly: true,
-    secure: false,
+    secure: process.env.NODE_ENV === "production",
     sameSite: "strict",
     maxAge: 30 * 24 * 60 * 60 * 1000 // 30 days
   });
@@ -70,7 +70,7 @@ module.exports.verifyCode = async (req, res, next) => {
     const { pendingUserId, code } = req.body;
 
     const {accessToken, refreshToken } =
-      await authService.verifyCode(pendingUserId, code);
+      await authService.verifyCode(pendingUserId, code, req.ip);
 
     saveRefreshToken(res, refreshToken);
 
@@ -86,7 +86,7 @@ module.exports.verifyCode = async (req, res, next) => {
 
 module.exports.login = async (req, res, next) => {
   try {
-    const {accessToken, refreshToken } = await authService.login(req.body);
+    const {accessToken, refreshToken } = await authService.login({ ...req.body, ip: req.ip });
     saveRefreshToken(res, refreshToken);
 
     return res.status(200).json({
@@ -124,15 +124,13 @@ module.exports.logout = async (req, res, next) => {
     const refreshToken = req.cookies.refreshToken;
 
     if (refreshToken) {
-      await prisma.refreshToken.updateMany({
-        where: { token: refreshToken },
-        data: { revokedAt: new Date() }
-      });
+      // Tokens are stored hashed; revoke by hashing the presented value.
+      await tokenService.revokeRefreshToken(refreshToken);
     }
 
     res.clearCookie("refreshToken", {
       httpOnly: true,
-      secure: false,
+      secure: process.env.NODE_ENV === "production",
       sameSite: "strict"
     });
 
@@ -181,7 +179,7 @@ module.exports.verifyOtp = async (req, res, next) => {
     const { verificationId, code } = req.body;
 
     const {accessToken, refreshToken } =
-      await otpService.verifyOtp(verificationId, code);
+      await otpService.verifyOtp(verificationId, code, req.ip);
 
     saveRefreshToken(res, refreshToken);
 

@@ -24,9 +24,9 @@ module.exports.softDeleteUser = async (req, res, next) => {
 
 module.exports.changePassword = async (req, res, next) => {
   try {
-    const { newPassword } = req.body;
+    const { currentPassword, newPassword } = req.body;
 
-    await updateUserPasswordService(req.user.id, newPassword);
+    await updateUserPasswordService(req.user.id, currentPassword, newPassword);
 
     return res.json({ message: "پسورد آپدیت شد" });
   } catch (err) {

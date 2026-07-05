@@ -315,126 +315,177 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
   // An event is ENDED when the host ended it or its (possibly-defaulted) end
   // boundary has passed. Mirrors computeEventState in SQL for independent,
   // correctly-ordered pagination per tab.
-  const ENDED_EXPR = `(e."hasEnded" = true OR COALESCE(e."endTime", e."startTime" + INTERVAL '3 hours') <= NOW())`;
+  // Static SQL fragment (no user input) reused in WHERE and lifecycle checks.
+  const ENDED_EXPR = Prisma.sql`(e."hasEnded" = true OR COALESCE(e."endTime", e."startTime" + INTERVAL '3 hours') <= NOW())`;
   const lifecycleNorm =
     lifecycle == null ? null : String(lifecycle).toUpperCase().trim();
   if (lifecycleNorm && !["UPCOMING", "ENDED"].includes(lifecycleNorm)) {
     throw { status: 400, code: "BAD_LIFECYCLE", message: "filter.lifecycle must be UPCOMING or ENDED." };
   }
 
-  const { cursor = 0, limit = 20 } = pagination || {};
+  // ---- Validate & normalize user-controlled filters (never interpolated raw) ----
+  // dateFrom / dateTo must be valid dates.
+  let fromDate = null;
+  if (dateFrom != null) {
+    fromDate = new Date(dateFrom);
+    if (Number.isNaN(fromDate.getTime())) {
+      throw { status: 400, code: "BAD_DATE_FROM", message: "filter.dateFrom must be a valid date." };
+    }
+  }
+  let toDate = null;
+  if (dateTo != null) {
+    toDate = new Date(dateTo);
+    if (Number.isNaN(toDate.getTime())) {
+      throw { status: 400, code: "BAD_DATE_TO", message: "filter.dateTo must be a valid date." };
+    }
+  }
+
+  // type must be a valid ActivityType enum value.
+  let typeNorm = null;
+  if (type != null && type !== "") {
+    typeNorm = String(type).toUpperCase().trim();
+    if (!["SPORTS", "FUN", "INTELLECTUAL"].includes(typeNorm)) {
+      throw { status: 400, code: "BAD_TYPE", message: "filter.type must be one of SPORTS, FUN, INTELLECTUAL." };
+    }
+  }
+
+  // activity[] must reference existing activity IDs.
+  const activityIds = normalizeActivityIds(activity);
+  if (activityIds.length > 0) {
+    const known = await prisma.activity.findMany({
+      where: { id: { in: activityIds } },
+      select: { id: true },
+    });
+    if (known.length !== activityIds.length) {
+      throw { status: 400, code: "BAD_ACTIVITY_IDS", message: "برخی فعالیت‌ها یافت نشد" };
+    }
+  }
+
+  // Clamp pagination (limit 1..50; cursor is a non-negative offset).
+  const limit = clampInt(pagination?.limit, { min: 1, max: 50, fallback: 20 });
+  const cursor = clampInt(pagination?.cursor, { min: 0, max: Number.MAX_SAFE_INTEGER, fallback: 0 });
 
   // --------------------------------------------
-  // Build WHERE clauses
+  // Build WHERE clauses (parameterized Prisma.sql fragments — no raw interpolation)
   // --------------------------------------------
-  let whereClauses = [];
+  const conditions = [];
 
-  // GEO FILTER
+  // GEO FILTER (lat/long/dist validated as numbers above)
   if (hasLocation) {
-    whereClauses.push(`
+    conditions.push(Prisma.sql`
       ST_DWithin(
         e.location,
-        ST_SetSRID(
-          ST_MakePoint(${long}::float, ${lat}::float),
-          4326
-        ),
+        ST_SetSRID(ST_MakePoint(${long}::float, ${lat}::float), 4326),
         ${dist}::float
       )
     `);
   }
 
-  whereClauses.push(`
+  // Exclude events the user was removed from.
+  conditions.push(Prisma.sql`
     NOT EXISTS (
       SELECT 1
       FROM "EventMember" m_removed
       WHERE m_removed."eventId" = e.id
-        AND m_removed."userId" = '${userId}'
+        AND m_removed."userId" = ${userId}
         AND m_removed."state" = 'REMOVED'
     )
   `);
 
   // Lifecycle split (My Events tabs). Takes precedence over excludePast.
   if (lifecycleNorm === "UPCOMING") {
-    whereClauses.push(`NOT ${ENDED_EXPR}`);
+    conditions.push(Prisma.sql`NOT ${ENDED_EXPR}`);
   } else if (lifecycleNorm === "ENDED") {
-    whereClauses.push(ENDED_EXPR);
+    conditions.push(ENDED_EXPR);
   } else if (excludePast) {
     // Date filtering (only when not doing an explicit lifecycle split)
-    whereClauses.push(`e."startTime" >= NOW()`);
+    conditions.push(Prisma.sql`e."startTime" >= NOW()`);
   }
 
-  if (dateFrom) {
-    whereClauses.push(`e."startTime" >= '${dateFrom}'`);
+  if (fromDate) {
+    conditions.push(Prisma.sql`e."startTime" >= ${fromDate}`);
   }
 
-  if (dateTo) {
-    whereClauses.push(`e."startTime" <= '${dateTo}'`);
+  if (toDate) {
+    conditions.push(Prisma.sql`e."startTime" <= ${toDate}`);
   }
 
   // no deleted event
-  whereClauses.push(`e."deletedAt" IS NULL`);
+  conditions.push(Prisma.sql`e."deletedAt" IS NULL`);
 
   // Activity + Type OR logic
-  let activityOrType = [];
+  const activityOrType = [];
 
-  if (Array.isArray(activity) && activity.length > 0) {
-    const list = activity.map(a => `'${a}'`).join(",");
-    activityOrType.push(`e."activityId" IN (${list})`);
+  if (activityIds.length > 0) {
+    activityOrType.push(Prisma.sql`e."activityId" IN (${Prisma.join(activityIds)})`);
   }
 
-  if (type) {
-    activityOrType.push(`a."type" = '${type}'`);
+  if (typeNorm) {
+    activityOrType.push(Prisma.sql`a."type"::text = ${typeNorm}`);
   }
 
   if (activityOrType.length > 0) {
-    whereClauses.push(`(${activityOrType.join(" OR ")})`);
+    conditions.push(Prisma.sql`(${Prisma.join(activityOrType, " OR ")})`);
   }
 
   // --------------------------------------------
-  // NEW: Membership filter (true / false / undefined)
+  // Membership filter (true / false / undefined)
   // --------------------------------------------
-
   if (is_host === true) {
-    // Only events where user is host
-    whereClauses.push(`e."hostId" = '${userId}'`);
-    
-    // Do NOT add is_member filters when is_host=true
-  } else {
-    // For is_host=false or is_host=undefined => only look at is_member rules
-  
-    if (is_member === true) {
-      whereClauses.push(`
-        EXISTS (
-          SELECT 1 
-          FROM "EventMember" m
-          WHERE m."eventId" = e.id
-            AND m."userId" = '${userId}'
-            AND m."state" = 'ACTIVE'
-        )
-      `);
-    } else if (is_member === false) {
-      whereClauses.push(`
-        NOT EXISTS (
-          SELECT 1 
-          FROM "EventMember" m
-          WHERE m."eventId" = e.id
-            AND m."userId" = '${userId}'
-            AND m."state" = 'ACTIVE'
-        )
-      `);
-    }
+    // Only events where user is host (do NOT add is_member filters).
+    conditions.push(Prisma.sql`e."hostId" = ${userId}`);
+  } else if (is_member === true) {
+    conditions.push(Prisma.sql`
+      EXISTS (
+        SELECT 1
+        FROM "EventMember" m
+        WHERE m."eventId" = e.id
+          AND m."userId" = ${userId}
+          AND m."state" = 'ACTIVE'
+      )
+    `);
+  } else if (is_member === false) {
+    conditions.push(Prisma.sql`
+      NOT EXISTS (
+        SELECT 1
+        FROM "EventMember" m
+        WHERE m."eventId" = e.id
+          AND m."userId" = ${userId}
+          AND m."state" = 'ACTIVE'
+      )
+    `);
   }
-  
-  const WHERE_SQL =
-    whereClauses.length > 0
-      ? "WHERE " + whereClauses.join(" AND ")
-      : "";
 
+  const whereSql =
+    conditions.length > 0
+      ? Prisma.sql`WHERE ${Prisma.join(conditions, " AND ")}`
+      : Prisma.empty;
+
+  // Location SELECT columns (only when a geo anchor is provided).
+  const locationSelect = hasLocation
+    ? Prisma.sql`
+        ST_Y(e.location) AS latitude,
+        ST_X(e.location) AS longitude,
+        ST_Distance(
+          e.location,
+          ST_SetSRID(ST_MakePoint(${long}::float, ${lat}::float), 4326)
+        ) AS distance`
+    : Prisma.sql`
+        NULL AS latitude,
+        NULL AS longitude,
+        NULL AS distance`;
+
+  // ORDER BY is chosen from a fixed set of static strings (no user input).
+  const orderBySql = hasLocation
+    ? Prisma.raw(`ORDER BY distance ASC`)
+    : lifecycleNorm === "ENDED"
+      ? Prisma.raw(`ORDER BY e."startTime" DESC`) // most-recently-ended first
+      : Prisma.raw(`ORDER BY e."startTime" ASC`); // soonest-upcoming first
 
   // --------------------------------------------
-  // SQL QUERY
+  // SQL QUERY (fully parameterized)
   // --------------------------------------------
-  let rows = await prisma.$queryRawUnsafe(`
+  let rows = await prisma.$queryRaw(Prisma.sql`
     SELECT
       e.id,
       e.name,
@@ -444,31 +495,14 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
       e."hasEnded",
       e."maxParticipants",
 
-      ${hasLocation ? `
-        ST_Y(e.location) AS latitude,
-        ST_X(e.location) AS longitude,
-        ST_Distance(
-          e.location,
-          ST_SetSRID(
-            ST_MakePoint(${long}::float, ${lat}::float),
-            4326
-          )
-        ) AS distance
-      ` : `
-        NULL AS latitude,
-        NULL AS longitude,
-        NULL AS distance
-      `},
+      ${locationSelect},
 
-      -- Activity
       a.id AS "activityId",
       a.name AS "activityName",
       a.type AS "activityType",
 
-      -- Is this user the host?
-      (e."hostId" = '${userId}') AS "isHost",
+      (e."hostId" = ${userId}) AS "isHost",
 
-      -- Count participants
       (
         SELECT COUNT(*)::int
         FROM "EventMember" em
@@ -476,30 +510,22 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
           AND em."state" = 'ACTIVE'
       ) AS "participantCount",
 
-      -- Is user a member?
       EXISTS(
-        SELECT 1 
+        SELECT 1
         FROM "EventMember" em2
         WHERE em2."eventId" = e.id
-          AND em2."userId" = '${userId}'
+          AND em2."userId" = ${userId}
           AND em2."state" = 'ACTIVE'
       ) AS "isMember"
 
     FROM "Event" e
     LEFT JOIN "Activity" a ON a.id = e."activityId"
 
-    ${WHERE_SQL}
+    ${whereSql}
 
-    ${
-      hasLocation
-        ? `ORDER BY distance ASC`
-        : lifecycleNorm === "ENDED"
-          ? `ORDER BY e."startTime" DESC` // most-recently-ended first
-          : `ORDER BY e."startTime" ASC`  // soonest-upcoming first
-    }
+    ${orderBySql}
 
-    LIMIT ${limit}
-    OFFSET ${cursor};
+    LIMIT ${limit} OFFSET ${cursor}
   `);
 
 
@@ -578,101 +604,86 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
 
 
 module.exports.joinEvent = async (eventId, userId) => {
-  // 1. Ensure event exists
-  const event = await prisma.event.findFirst({
-    where: { id: eventId, deletedAt: null },
-  });
+  try {
+    return await prisma.$transaction(async (tx) => {
+      // 1. Lock the event row so concurrent joins serialize — this is what
+      //    prevents two callers from both passing the capacity check and
+      //    exceeding maxParticipants (the previous count-then-insert race).
+      const locked = await tx.$queryRaw`
+        SELECT id, "hostId", "startTime", "maxParticipants"
+        FROM "Event"
+        WHERE id = ${eventId} AND "deletedAt" IS NULL
+        FOR UPDATE
+      `;
+      const event = locked?.[0];
 
-
-  if (!event) {
-    throw {
-      status: 404,
-      code: "EVENT_NOT_FOUND",
-      message: "رویداد موردنظر پیدا نشد"
-    };
-  }
-
-  // 2. Prevent joining after start
-  if (event.startTime <= new Date()) {
-    throw {
-      status: 400,
-      code: "EVENT_STARTED",
-      message: "زمان شروع رویداد گذشته"
-    };
-  }
-
-  // 3. Check capacity
-  const participantCount = await prisma.eventMember.count({
-    where: { eventId, state: "ACTIVE" }
-  });
-
-  if (participantCount >= event.maxParticipants) {
-    throw {
-      status: 400,
-      code: "EVENT_FULL",
-      message: "ظرفیت رویداد تکمیل شده"
-    };
-  }
-
-  // 4. Ensure user not already joined
-  const existing = await prisma.eventMember.findUnique({
-    where: {
-      eventId_userId: { eventId, userId }
-    }
-  });
-
-  if (existing) {
-
-    if (existing.state === "REMOVED") {
-      throw {
-        status: 403,
-        code: "REMOVED_FROM_EVENT",
-        message: "شما از این رویداد حذف شده‌اید و نمی‌توانید دوباره عضو شوید"
-      };
-    }
-
-    if (existing.state === "ACTIVE") {
-      throw {
-        status: 400,
-        code: "ALREADY_JOINED",
-        message: "شما در این رویداد حضور دارید"
-      };
-    }
-
-    const member = await prisma.eventMember.update({
-      where: { eventId_userId: { eventId, userId } },
-      data: {
-        state: "ACTIVE",
-        role: "PARTICIPANT",
-        joinedAt: new Date(),
-        leftAt: null,
-        removedAt: null
+      if (!event) {
+        throw { status: 404, code: "EVENT_NOT_FOUND", message: "رویداد موردنظر پیدا نشد" };
       }
+
+      // 2. Prevent joining after start
+      if (new Date(event.startTime) <= new Date()) {
+        throw { status: 400, code: "EVENT_STARTED", message: "زمان شروع رویداد گذشته" };
+      }
+
+      // 3. Existing membership? (decide before counting so we don't reject a re-join)
+      const existing = await tx.eventMember.findUnique({
+        where: { eventId_userId: { eventId, userId } },
+      });
+
+      if (existing) {
+        if (existing.state === "REMOVED") {
+          throw {
+            status: 403,
+            code: "REMOVED_FROM_EVENT",
+            message: "شما از این رویداد حذف شده‌اید و نمی‌توانید دوباره عضو شوید",
+          };
+        }
+        if (existing.state === "ACTIVE") {
+          throw { status: 400, code: "ALREADY_JOINED", message: "شما در این رویداد حضور دارید" };
+        }
+      }
+
+      // 4. Capacity check under the row lock (counts ACTIVE members).
+      const participantCount = await tx.eventMember.count({
+        where: { eventId, state: "ACTIVE" },
+      });
+
+      if (participantCount >= Number(event.maxParticipants)) {
+        throw { status: 400, code: "EVENT_FULL", message: "ظرفیت رویداد تکمیل شده" };
+      }
+
+      // 5. Reactivate a LEFT membership, or create a new one.
+      const member = existing
+        ? await tx.eventMember.update({
+            where: { eventId_userId: { eventId, userId } },
+            data: {
+              state: "ACTIVE",
+              role: "PARTICIPANT",
+              joinedAt: new Date(),
+              leftAt: null,
+              removedAt: null,
+            },
+          })
+        : await tx.eventMember.create({
+            data: {
+              eventId,
+              userId,
+              state: "ACTIVE",
+              role: "PARTICIPANT",
+              joinedAt: new Date(),
+            },
+          });
+
+      return { joined: true, id: member.id, participantCount: participantCount + 1 };
     });
-
-    return {
-      joined: true,
-      id: member.id,
-      participantCount: participantCount + 1
-    };
-  }
-
-  // 5. Add user to event
-  const member = await prisma.eventMember.create({
-    data: {
-      eventId,
-      userId,
-      state: "ACTIVE",
-      role: "PARTICIPANT",
-      joinedAt: new Date()
+  } catch (e) {
+    // Concurrent duplicate join → unique (eventId,userId) violation → 409 (not 500).
+    if (e && e.code === "P2002") {
+      throw { status: 409, code: "ALREADY_JOINED", message: "شما در این رویداد حضور دارید" };
     }
-  });
-
-  return {
-    joined: true,
-    id: member.id,
-    participantCount: participantCount + 1
-  };
+    throw e;
+  }
 };
 
 module.exports.updateEvent = async (eventId, userId, data) => {
@@ -757,16 +768,17 @@ module.exports.updateEvent = async (eventId, userId, data) => {
     data: updateData
   });
 
-  // 7. Update location if provided
+  // 7. Update location if provided (parameterized via setEventLocation — never raw SQL)
   if (latitude !== undefined && longitude !== undefined) {
-    await prisma.$executeRawUnsafe(`
-      UPDATE "Event"
-      SET location = ST_SetSRID(
-        ST_MakePoint(${longitude}::float, ${latitude}::float),
-        4326
-      )
-      WHERE id = '${eventId}'
-    `);
+    const lat = Number(latitude);
+    const lng = Number(longitude);
+    if (
+      !Number.isFinite(lat) || !Number.isFinite(lng) ||
+      lat < -90 || lat > 90 || lng < -180 || lng > 180
+    ) {
+      throw { status: 400, code: "BAD_COORDS", message: "Invalid latitude/longitude range." };
+    }
+    await setEventLocation(prisma, eventId, lat, lng);
   }
 
   return { message: "رویداد با موفقیت ویرایش شد" };

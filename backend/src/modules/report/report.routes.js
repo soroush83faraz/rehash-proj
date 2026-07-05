@@ -156,6 +156,9 @@ router.get("/export", requireExportSession, controller.exportMessageReports);
  *             schema:
  *               $ref: '#/components/schemas/ErrorResponse'
  */
-router.get("/export/dev", requireInternalKey, controller.exportMessageReports);
+// DEV-only: bypasses the export_session cookie. NEVER registered in production.
+if (process.env.NODE_ENV !== "production") {
+  router.get("/export/dev", requireInternalKey, controller.exportMessageReports);
+}
 
 module.exports = router;

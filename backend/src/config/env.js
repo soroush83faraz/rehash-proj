@@ -47,6 +47,26 @@ function validateEnv() {
     );
   }
 
+  // Production must not run with default/weak infrastructure credentials.
+  if (process.env.NODE_ENV === "production") {
+    const weak = [];
+    if (/:postgres@/.test(process.env.DATABASE_URL || "")) {
+      weak.push("DATABASE_URL uses the default 'postgres' password");
+    }
+    if (["minioadmin", "minioadmin123"].includes(process.env.S3_SECRET_ACCESS_KEY)) {
+      weak.push("S3_SECRET_ACCESS_KEY is a known default value");
+    }
+    for (const k of SECRET_KEYS) {
+      const v = String(process.env[k] || "");
+      if (v && v.length < 24) weak.push(`${k} is too short (need >= 24 chars)`);
+    }
+    if (weak.length) {
+      problems.push(
+        `Weak/default credentials are not allowed in production: ${weak.join("; ")}`
+      );
+    }
+  }
+
   if (problems.length) {
     logger.fatal(
       { problems },

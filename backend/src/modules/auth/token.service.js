@@ -1,68 +1,116 @@
+const crypto = require("crypto");
 const prisma = require("../../config/prisma.js");
 const { generateAccessToken } = require("../../utils/AccessToken.js");
 const { generateRefreshToken } = require("../../utils/refreshToken.js");
 
+const REFRESH_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
+
+// Refresh tokens are persisted ONLY as a SHA-256 hash; the raw value exists
+// solely in the client's httpOnly cookie. A DB read no longer yields usable
+// tokens. (No schema change: the existing `token` column now holds the hash.)
+function hashToken(token) {
+  return crypto.createHash("sha256").update(String(token)).digest("hex");
+}
+
 // -----------------------------------------------------
-// Issue new tokens
+// Issue new tokens. Accepts an optional Prisma client so it can run inside a
+// transaction (atomic rotation).
 // -----------------------------------------------------
-module.exports.issueTokens = async (userId) => {
+async function issueTokens(userId, client = prisma) {
   const accessToken = generateAccessToken({ userId });
   const refreshToken = generateRefreshToken();
 
-  const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000); // 30 days
+  const expiresAt = new Date(Date.now() + REFRESH_TTL_MS);
 
-  await prisma.refreshToken.create({
+  await client.refreshToken.create({
     data: {
       userId,
-      token: refreshToken,
-      expiresAt
+      token: hashToken(refreshToken), // store hash, never the raw token
+      expiresAt,
+    },
+  });
+
+  return { accessToken, refreshToken };
+}
+
+// -----------------------------------------------------
+// Rotate an existing refresh token — atomically, with reuse detection.
+// -----------------------------------------------------
+async function rotateRefreshToken(oldToken) {
+  if (!oldToken || typeof oldToken !== "string") {
+    throw { status: 401, code: "INVALID_REFRESH_TOKEN", message: "توکن رفرش نامعتبر است" };
+  }
+
+  const tokenHash = hashToken(oldToken);
+
+  return prisma.$transaction(async (tx) => {
+    const existing = await tx.refreshToken.findUnique({ where: { token: tokenHash } });
+
+    if (!existing) {
+      throw { status: 401, code: "INVALID_REFRESH_TOKEN", message: "توکن رفرش نامعتبر است" };
     }
-  });
 
-  return { accessToken, refreshToken };
-};
+    // Reuse detection: an already-revoked token is being replayed. Treat as a
+    // possible theft and revoke the user's entire active refresh-token set.
+    if (existing.revokedAt) {
+      await tx.refreshToken.updateMany({
+        where: { userId: existing.userId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      throw { status: 401, code: "REFRESH_TOKEN_REVOKED", message: "توکن رفرش از قبل استفاده یا باطل شده است" };
+    }
+
+    if (existing.expiresAt < new Date()) {
+      throw { status: 401, code: "REFRESH_TOKEN_EXPIRED", message: "توکن رفرش منقضی شده است" };
+    }
+
+    // Soft-deleted (or missing) users cannot refresh; also clean up their tokens.
+    const user = await tx.user.findUnique({
+      where: { id: existing.userId },
+      select: { deletedAt: true },
+    });
+    if (!user || user.deletedAt) {
+      await tx.refreshToken.updateMany({
+        where: { userId: existing.userId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      throw { status: 401, code: "INVALID_REFRESH_TOKEN", message: "توکن رفرش نامعتبر است" };
+    }
+
+    // Rotate: revoke the old token and mint a new pair in the same transaction.
+    await tx.refreshToken.update({
+      where: { token: tokenHash },
+      data: { revokedAt: new Date() },
+    });
+
+    return issueTokens(existing.userId, tx);
+  });
+}
 
 // -----------------------------------------------------
-// Rotate existing refresh token
+// Revoke all active refresh tokens for a user (password change / soft delete /
+// logout-all). Accepts an optional client for transactional use.
 // -----------------------------------------------------
-module.exports.rotateRefreshToken = async (oldToken) => {
-  const existing = await prisma.refreshToken.findUnique({
-    where: { token: oldToken }
+async function revokeAllForUser(userId, client = prisma) {
+  await client.refreshToken.updateMany({
+    where: { userId, revokedAt: null },
+    data: { revokedAt: new Date() },
   });
+}
 
-  if (!existing) {
-    throw {
-      status: 401,
-      code: "INVALID_REFRESH_TOKEN",
-      message: "توکن رفرش نامعتبر است"
-    };
-  }
-
-  if (existing.expiresAt < new Date()) {
-    throw {
-      status: 401,
-      code: "REFRESH_TOKEN_EXPIRED",
-      message: "توکن رفرش منقضی شده است"
-    };
-  }
-
-  if (existing.revokedAt) {
-    throw {
-      status: 401,
-      code: "REFRESH_TOKEN_REVOKED",
-      message: "توکن رفرش از قبل استفاده یا باطل شده است"
-    };
-  }
-
-  // revoke old token
-  await prisma.refreshToken.update({
-    where: { token: oldToken },
-    data: { revokedAt: new Date() }
+// Revoke a single refresh token by its raw value (used by logout).
+async function revokeRefreshToken(rawToken, client = prisma) {
+  if (!rawToken) return;
+  await client.refreshToken.updateMany({
+    where: { token: hashToken(rawToken) },
+    data: { revokedAt: new Date() },
   });
+}
 
-  // issue new tokens
-  const { accessToken, refreshToken } =
-    await module.exports.issueTokens(existing.userId);
-
-  return { accessToken, refreshToken };
+module.exports = {
+  hashToken,
+  issueTokens,
+  rotateRefreshToken,
+  revokeAllForUser,
+  revokeRefreshToken,
 };

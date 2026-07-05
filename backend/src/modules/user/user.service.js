@@ -1,5 +1,7 @@
 const prisma = require("../../config/prisma");
 const { hashInput, compareInput } = require("../../utils/hashing.js");
+const { assertStrongPassword } = require("../../utils/password.js");
+const tokenService = require("../auth/token.service.js");
 
 // -------------------------------
 // Get User
@@ -33,6 +35,8 @@ module.exports.softDeleteUserService = async (userId) => {
       where: { id: userId },
       data: { deletedAt: new Date() }
     });
+    // Kill all sessions so the account can't keep refreshing after deletion.
+    await tokenService.revokeAllForUser(userId);
   } catch (err) {
     if (err.code === "P2025") {
       throw {
@@ -48,21 +52,25 @@ module.exports.softDeleteUserService = async (userId) => {
 // -------------------------------
 // Update Password
 // -------------------------------
-module.exports.updateUserPasswordService = async (userId, newPassword) => {
-  if (!newPassword || typeof newPassword !== "string") {
+module.exports.updateUserPasswordService = async (userId, currentPassword, newPassword) => {
+  // Require the current password to authorize the change.
+  if (!currentPassword || typeof currentPassword !== "string") {
     throw {
       status: 400,
-      code: "INVALID_PASSWORD",
-      message: "رمز عبور معتبر نیست"
+      code: "MISSING_CURRENT_PASSWORD",
+      message: "رمز عبور فعلی الزامی است"
     };
   }
 
+  // Enforce the password strength policy on the new password.
+  assertStrongPassword(newPassword);
+
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { passwordHash: true }
+    select: { passwordHash: true, deletedAt: true }
   });
 
-  if (!user) {
+  if (!user || user.deletedAt) {
     throw {
       status: 404,
       code: "USER_NOT_FOUND",
@@ -70,7 +78,17 @@ module.exports.updateUserPasswordService = async (userId, newPassword) => {
     };
   }
 
-  // Optional: block same password
+  // Verify the current password before allowing any change.
+  const currentValid = await compareInput(currentPassword, user.passwordHash);
+  if (!currentValid) {
+    throw {
+      status: 400,
+      code: "INVALID_CURRENT_PASSWORD",
+      message: "رمز عبور فعلی اشتباه است"
+    };
+  }
+
+  // Block reusing the same password.
   const sameAsOld = await compareInput(newPassword, user.passwordHash);
   if (sameAsOld) {
     throw {
@@ -86,6 +104,9 @@ module.exports.updateUserPasswordService = async (userId, newPassword) => {
     where: { id: userId },
     data: { passwordHash: hashed }
   });
+
+  // Invalidate all existing sessions after a successful password change.
+  await tokenService.revokeAllForUser(userId);
 
   return true;
 };

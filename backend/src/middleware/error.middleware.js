@@ -1,10 +1,10 @@
 const logger = require("../config/logger");
 
 function middlewareErrorHandler(err, req, res, next) {
-  // Prefer the per-request child logger (carries the correlation id).
+  // Always log the full error server-side (carries the request correlation id).
   (req.log || logger).error({ err }, "request error");
 
-  // Multer (file upload) errors
+  // Multer (file upload) errors — safe, user-facing 400s.
   if (err && err.name === "MulterError") {
     if (err.code === "LIMIT_FILE_SIZE") {
       return res.status(400).json({
@@ -19,22 +19,33 @@ function middlewareErrorHandler(err, req, res, next) {
     });
   }
 
-  const status = err?.status || 500;
-  const code = err?.code || "INTERNAL_ERROR";
-  const message = err?.message || "Internal Server Error";
+  // Only errors our own code raised intentionally carry a numeric `status`.
+  // Unexpected errors (Prisma, TypeErrors, DB/connection failures, …) do NOT,
+  // and must never have their raw message/stack leaked to the client — return a
+  // generic 500 (full details are already logged above).
+  const hasExplicitStatus = err && typeof err.status === "number";
 
-  const payload = {
-    code,
-    message,
-  };
-
-  // If upstream code provided structured details (e.g., Kavenegar)
-  if (err?.details) {
-    payload.details = err.details;
+  if (!hasExplicitStatus) {
+    return res.status(500).json({
+      code: "INTERNAL_ERROR",
+      message: "Internal Server Error",
+    });
   }
 
-  // Keep a simple "error" field for backward compatibility (if frontend expects it)
-  payload.error = payload.details ? payload.details : message;
+  const status = err.status;
+  const payload = {
+    code: err.code || "ERROR",
+    message: err.message || "Error",
+  };
+
+  // Preserve structured details for intentional errors (e.g., provider hints).
+  if (err.details) {
+    payload.details = err.details;
+    payload.error = err.details;
+  } else {
+    // Keep the legacy "error" field for backward compatibility.
+    payload.error = payload.message;
+  }
 
   return res.status(status).json(payload);
 }

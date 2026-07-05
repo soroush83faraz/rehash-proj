@@ -104,7 +104,7 @@ exports.setExportSessionCookie = (res) => {
   res.cookie(COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: "lax",
-    secure: false,        // اگر HTTPS داشتی true کن
+    secure: process.env.NODE_ENV === "production",
     maxAge: DEFAULT_TTL_SECONDS * 1000,
     path: "/report",
   });

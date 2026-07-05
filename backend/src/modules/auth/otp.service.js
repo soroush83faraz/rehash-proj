@@ -2,8 +2,15 @@ const prisma = require("../../config/prisma");
 const { parseIdentifier } = require("../../utils/identifier");
 const { hashInput, compareInput } = require("../../utils/hashing");
 const { sendOtpByIdentifier } = require("../../utils/codeSend");
+const crypto = require("crypto");
 const tokenService = require("./token.service");
-const {cooldown, slidingWindowLimit} = require("../../utils/rateLimiter.js")
+const {cooldown, slidingWindowLimit, registerFailedAttempt, getAttemptCount, resetAttempts} = require("../../utils/rateLimiter.js")
+
+// Brute-force protection for the verify step.
+const MAX_VERIFY_ATTEMPTS = 5;
+const VERIFY_ATTEMPT_WINDOW = 15 * 60; // seconds the failed-attempt counter lives
+const VERIFY_IP_MAX = 30;              // max verify attempts per IP per window
+const VERIFY_IP_WINDOW = 15 * 60;      // seconds
 
 module.exports.sendOtp = async (identifier) => {
   const parsed = parseIdentifier(identifier);
@@ -22,7 +29,7 @@ module.exports.sendOtp = async (identifier) => {
 
   const user = await prisma.user.findUnique({ where });
 
-  if (!user) {
+  if (!user || user.deletedAt) {
     throw {
       status: 404,
       code: "USER_NOT_FOUND",
@@ -45,7 +52,7 @@ module.exports.sendOtp = async (identifier) => {
   await slidingWindowLimit(hourlyKey, 5, 3600);
 
   // generate new OTP
-  const rawCode = Math.floor(100000 + Math.random() * 900000).toString();
+  const rawCode = crypto.randomInt(100000, 1000000).toString();
   const codeHash = await hashInput(rawCode);
 
   const expiryMinutes = Number(process.env.VERIFICATION_CODE_EXPIRY_MINUTES || 5);
@@ -96,7 +103,7 @@ module.exports.resendOtp = async (verificationId) => {
   // 4. Apply hourly rate limit (max 5 per hour)
   await slidingWindowLimit(hourlyKey, 5, 3600);
 
-  const rawCode = Math.floor(100000 + Math.random() * 900000).toString();
+  const rawCode = crypto.randomInt(100000, 1000000).toString();
   const codeHash = await hashInput(rawCode);
 
   const expiryMinutes = Number(process.env.VERIFICATION_CODE_EXPIRY_MINUTES || 5);
@@ -117,7 +124,12 @@ module.exports.resendOtp = async (verificationId) => {
 
 
 
-module.exports.verifyOtp = async (verificationId, submittedCode) => {
+module.exports.verifyOtp = async (verificationId, submittedCode, ip) => {
+  // Per-IP throttle on verification attempts.
+  if (ip) {
+    await slidingWindowLimit(`verifyotp:ip:${ip}`, VERIFY_IP_MAX, VERIFY_IP_WINDOW);
+  }
+
   const otp = await prisma.otpVerification.findUnique({
     where: { id: verificationId }
   });
@@ -127,6 +139,19 @@ module.exports.verifyOtp = async (verificationId, submittedCode) => {
       status: 400,
       code: "OTP_NOT_FOUND",
       message: "کد یافت نشد یا منقضی شده است"
+    };
+  }
+
+  const attemptsKey = `otp:attempts:${verificationId}`;
+
+  // Block (and invalidate the code) once too many wrong guesses have been made.
+  if ((await getAttemptCount(attemptsKey)) >= MAX_VERIFY_ATTEMPTS) {
+    await prisma.otpVerification.delete({ where: { id: verificationId } }).catch(() => {});
+    await resetAttempts(attemptsKey);
+    throw {
+      status: 429,
+      code: "TOO_MANY_ATTEMPTS",
+      message: "تعداد تلاش‌های ناموفق بیش از حد مجاز است. لطفا کد جدید درخواست کنید."
     };
   }
 
@@ -141,12 +166,20 @@ module.exports.verifyOtp = async (verificationId, submittedCode) => {
   const match = await compareInput(submittedCode, otp.codeHash);
 
   if (!match) {
+    const attempts = await registerFailedAttempt(attemptsKey, VERIFY_ATTEMPT_WINDOW);
+    if (attempts >= MAX_VERIFY_ATTEMPTS) {
+      // Burn the code after the final failed attempt.
+      await prisma.otpVerification.delete({ where: { id: verificationId } }).catch(() => {});
+    }
     throw {
       status: 400,
       code: "OTP_INVALID",
       message: "کد صحیح نیست"
     };
   }
+
+  // Successful verification — clear the failed-attempt counter.
+  await resetAttempts(attemptsKey);
 
   // find user
   const parsed = parseIdentifier(otp.identifier);
@@ -157,7 +190,7 @@ module.exports.verifyOtp = async (verificationId, submittedCode) => {
 
   const user = await prisma.user.findUnique({ where });
 
-  if (!user) {
+  if (!user || user.deletedAt) {
     throw {
       status: 404,
       code: "USER_NOT_FOUND",
