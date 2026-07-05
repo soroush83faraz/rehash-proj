@@ -1,4 +1,7 @@
 {
+  "scripts": {
+    "scan:secrets": "gitleaks detect --no-git --config .gitleaks.toml --redact --verbose"
+  },
   "dependencies": {
     "jalaali-js": "^1.2.8"
   }

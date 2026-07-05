@@ -80,3 +80,19 @@ jobs:
           curl -fs http://localhost:3004/health
           curl -fs http://localhost:3004/ready
           kill $SERVER_PID
+
+  secret-scan:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Run gitleaks
+        run: |
+          VERSION=8.18.4
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz" | tar -xz gitleaks
+          # --no-git scans the checked-out tree (prevents committing secrets in
+          # tracked files). A one-time full-history scan + scrub is a manual step
+          # (the pre-existing .env leak lives in history — see the report).
+          ./gitleaks detect --source . --no-git --config .gitleaks.toml --redact --no-banner --verbose --exit-code 1

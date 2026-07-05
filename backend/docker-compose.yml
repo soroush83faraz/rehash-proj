@@ -106,7 +106,9 @@ services:
       - ./.env
     ports:
       - "127.0.0.1:5555:5555"
-    command: npx prisma studio
+    # Bind to 0.0.0.0 so the 127.0.0.1:5555:5555 host mapping can reach it;
+    # Studio defaults to the container's internal loopback otherwise.
+    command: npx prisma studio --hostname 0.0.0.0 --port 5555 --browser none
     depends_on:
       postgres:
         condition: service_healthy

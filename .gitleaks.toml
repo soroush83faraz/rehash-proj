@@ -1,0 +1,14 @@
+# gitleaks configuration for the rehash project.
+# Run locally with:  gitleaks detect --config .gitleaks.toml --redact --verbose
+title = "rehash gitleaks config"
+
+# Start from gitleaks' maintained built-in rule set.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Ignore placeholder/example files and generated lockfiles."
+paths = [
+  '''(^|/)\.env\.example$''',
+  '''(^|/)package-lock\.json$''',
+]

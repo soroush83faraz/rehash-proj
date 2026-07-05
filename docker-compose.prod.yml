@@ -1,0 +1,39 @@
+# Production overrides — apply ON TOP of the base stack:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d
+#
+# This sets NODE_ENV=production for the backend so the app's production-only
+# hardening activates:
+#   - refresh + export-session cookies are marked Secure (HTTPS-only)
+#   - trust proxy is enabled (correct req.ip for rate limiting behind a proxy)
+#   - Swagger /docs + /openapi.json are disabled
+#   - the /report/export/dev bypass route is not registered
+#   - startup rejects default/weak DB/S3 credentials and short secrets
+#
+# Kept in a separate file (NOT the shared docker-compose.yml) so a plain
+# `docker compose up` for local dev keeps NODE_ENV unset — otherwise Secure
+# cookies would refuse to set over local HTTP and break dev login.
+#
+# NOTE: prisma-studio is gated behind the `dev` profile, so it is NOT started by
+# this file (no --profile dev here) — dev-only tooling stays out of production.
+services:
+  backend:
+    environment:
+      NODE_ENV: production
+    # Do NOT publish the API on 0.0.0.0 in production. Bind to loopback and put a
+    # TLS-terminating reverse proxy (nginx/caddy/traefik) in front of it. This
+    # overrides the base "3004:3004" (all interfaces) mapping.
+    ports:
+      - "127.0.0.1:3004:3004"
+    # Resource ceilings (honored by `docker compose up`, Compose v2).
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+    # Cap container log growth (rotation).
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
