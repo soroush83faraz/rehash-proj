@@ -13,6 +13,7 @@ import { SlidersHorizontal, Search, X, LocateFixed, ListFilter } from "lucide-re
 import { apiFetch } from "@/lib/api";
 import { useAuthStore } from "@/store/auth";
 import { useActivitiesStore, ensureActivities } from "@/store/activities";
+import { useMapFilters } from "@/store/mapFilters";
 import type { ActivityCategory, MemberFilter, Event } from "@/types/event";
 export type { ActivityCategory, MemberFilter, Event };
 
@@ -34,8 +35,6 @@ import {
   faDistance,
   distanceKm,
 } from "./mapShared";
-
-const INITIAL = { lat: 35.7195, lng: 51.4078, zoom: 12 };
 
 const getDistForZoom = (zoom: number): number => {
   if (zoom >= 16) return 0.09;
@@ -110,26 +109,22 @@ export default function MapClient() {
   // activities catalog comes from the persisted store (cached in localStorage)
   const activitiesByCategory = useActivitiesStore((s) => s.byCategory);
 
-  const [currentCenter, setCurrentCenter] = useState({ ...INITIAL });
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(
     null
   );
 
-  // applied filters — local to the map (the map and /my-events are independent).
-  // Category (`selectedType`) and specific activities (`selectedActivities`) are
-  // kept mutually exclusive so they can't AND into a contradictory empty result.
-  const [selectedActivities, setSelectedActivities] = useState<string[]>([]);
-  const [selectedType, setSelectedType] = useState<ActivityCategory | "">("");
-  const [excludePast, setExcludePast] = useState(true);
-  const [memberFilter, setMemberFilter] = useState<MemberFilter>("ALL");
-  const [isHostOnly, setIsHostOnly] = useState(false);
-  const [activeDateFilter, setActiveDateFilter] = useState<DateFilter>(null);
-
-  // choosing a category clears any specific activity picks (and vice-versa)
-  const handleCategoryChange = (c: ActivityCategory | "") => {
-    setSelectedType(c);
-    setSelectedActivities([]);
-  };
+  // applied filters + camera live in a module-level store so the map returns
+  // EXACTLY as it was left after navigating away (independent from /my-events).
+  // Category and specific activities stay mutually exclusive (handled in the store).
+  const currentCenter = useMapFilters((s) => s.camera);
+  const selectedActivities = useMapFilters((s) => s.activities);
+  const selectedType = useMapFilters((s) => s.type);
+  const excludePast = useMapFilters((s) => s.excludePast);
+  const memberFilter = useMapFilters((s) => s.memberFilter);
+  const isHostOnly = useMapFilters((s) => s.isHostOnly);
+  const activeDateFilter = useMapFilters((s) => s.dateFilter);
+  const setCategory = useMapFilters((s) => s.setCategory);
+  const applySheet = useMapFilters((s) => s.applySheet);
 
   const [isNearbyOpen, setIsNearbyOpen] = useState(false);
   const [isFilterSheetOpen, setIsFilterSheetOpen] = useState(false);
@@ -155,9 +150,12 @@ export default function MapClient() {
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
     try {
+      // restore the last camera (persists across navigation) — read imperatively
+      // so this init effect stays a one-time mount effect.
+      const start = useMapFilters.getState().camera;
       const map = L.map(containerRef.current, {
-        center: [INITIAL.lat, INITIAL.lng],
-        zoom: INITIAL.zoom,
+        center: [start.lat, start.lng],
+        zoom: start.zoom,
         zoomControl: false,
         attributionControl: true,
         preferCanvas: false,
@@ -173,7 +171,8 @@ export default function MapClient() {
       }).addTo(map);
       map.on("moveend", () => {
         const c = map.getCenter();
-        setCurrentCenter({ lat: c.lat, lng: c.lng, zoom: map.getZoom() });
+        // write via getState so this one-time effect never closes over a stale setter
+        useMapFilters.getState().setCamera({ lat: c.lat, lng: c.lng, zoom: map.getZoom() });
       });
       mapRef.current = map;
       setMapReady(true);
@@ -513,14 +512,7 @@ export default function MapClient() {
   };
 
   const applyFilters = () => {
-    setSelectedActivities(draftActivities);
-    // picking specific activities clears the category (mutual exclusion)
-    if (draftActivities.length > 0) setSelectedType("");
-    setExcludePast(draftExcludePast);
-    setIsHostOnly(draftIsHostOnly);
-    setMemberFilter(
-      draftIsHostOnly && draftMemberFilter === "NOT_MEMBER" ? "MEMBER" : draftMemberFilter
-    );
+    let dateFilter: DateFilter = null;
     if (draftDateRange?.start && draftDateRange?.end) {
       const from = new Date(
         draftDateRange.start.year,
@@ -535,10 +527,17 @@ export default function MapClient() {
         59,
         59
       );
-      setActiveDateFilter({ from: from.toISOString(), to: to.toISOString() });
-    } else {
-      setActiveDateFilter(null);
+      dateFilter = { from: from.toISOString(), to: to.toISOString() };
     }
+    // applySheet normalizes: specific activities clear the category
+    applySheet({
+      activities: draftActivities,
+      excludePast: draftExcludePast,
+      isHostOnly: draftIsHostOnly,
+      memberFilter:
+        draftIsHostOnly && draftMemberFilter === "NOT_MEMBER" ? "MEMBER" : draftMemberFilter,
+      dateFilter,
+    });
     setIsFilterSheetOpen(false);
   };
 
@@ -595,7 +594,7 @@ export default function MapClient() {
       {/* ---- Category picker (animated drawer button) ---- */}
       <MapCategoryPicker
         value={selectedType}
-        onChange={handleCategoryChange}
+        onChange={setCategory}
         className="fixed right-4 top-[84px] z-30"
       />
 

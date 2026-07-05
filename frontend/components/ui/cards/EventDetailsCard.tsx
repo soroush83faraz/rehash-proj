@@ -173,7 +173,6 @@ export default function EventDetailsCard({
   const { scrollY } = useScroll({ container: bodyRef });
   const COLLAPSE = 132; // px of scroll over which the hero folds away
   const heroOpacity = useTransform(scrollY, [0, COLLAPSE], [1, 0]);
-  const heroScale = useTransform(scrollY, [0, COLLAPSE], [1, 0.96]);
   const heroY = useTransform(scrollY, [0, COLLAPSE], [0, -18]);
   const barContentOpacity = useTransform(scrollY, [COLLAPSE * 0.45, COLLAPSE], [0, 1]);
   const barBgOpacity = useTransform(scrollY, [COLLAPSE * 0.3, COLLAPSE * 0.85], [0, 1]);
@@ -565,9 +564,9 @@ export default function EventDetailsCard({
             style={{
               background: "var(--grad-twilight)",
               opacity: heroOpacity,
-              ...(reduce ? {} : { scale: heroScale, y: heroY }),
+              ...(reduce ? {} : { y: heroY }),
             }}
-            className="relative -mt-[72px] origin-top rounded-b-[28px] px-5 pb-6 pt-[72px] text-center shadow-elev-2 will-change-transform"
+            className="relative -mt-[72px] origin-top rounded-b-[28px] px-5 pb-6 pt-[72px] text-center shadow-elev-2"
           >
             {/* ended → cool the twilight (drop the gold warmth) + dim */}
             {isEnded && (

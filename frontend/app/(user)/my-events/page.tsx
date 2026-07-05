@@ -22,6 +22,7 @@ import EmptyState from "@/components/ui/feedback/EmptyState";
 import FilterChip from "@/components/ui/forms/FilterChip";
 import CategoryTabs from "@/components/ui/forms/CategoryTabs";
 import FilterToggleRow from "@/components/ui/forms/FilterToggleRow";
+import { useMyEventsFilters } from "@/store/myEventsFilters";
 import { gregorianToJalali } from "@/app/utils/date";
 
 import { Button, Divider, RangeCalendar, Spinner } from "@heroui/react";
@@ -356,14 +357,17 @@ function EventsTab({
 
 // -------------------- Page --------------------
 export default function MyEventsPage() {
-  const [tab, setTab] = useState<Lifecycle>("UPCOMING");
+  // applied filters + tab live in a module-level store so they PERSIST across
+  // navigation (leaving /my-events and coming back keeps everything). Still fully
+  // independent from the home map.
+  const tab = useMyEventsFilters((s) => s.tab);
+  const setTab = useMyEventsFilters((s) => s.setTab);
+  const selectedActivities = useMyEventsFilters((s) => s.activities);
+  const isHostOnly = useMyEventsFilters((s) => s.isHostOnly);
+  const activeDateFilter = useMyEventsFilters((s) => s.dateFilter);
+  const applyMyEvents = useMyEventsFilters((s) => s.apply);
 
-  // applied filters — LOCAL to My Events (independent from the home map).
-  const [selectedActivities, setSelectedActivities] = useState<string[]>([]);
-  const [isHostOnly, setIsHostOnly] = useState(false);
-  const [activeDateFilter, setActiveDateFilter] = useState<DateFilter>(null);
-
-  // filter sheet + draft
+  // filter sheet + draft (transient — no need to persist)
   const [sheetOpen, setSheetOpen] = useState(false);
   const [draftActivities, setDraftActivities] = useState<string[]>([]);
   const [draftIsHostOnly, setDraftIsHostOnly] = useState(false);
@@ -435,8 +439,7 @@ export default function MyEventsPage() {
     setSheetOpen(true);
   };
   const applyFilters = () => {
-    setSelectedActivities(draftActivities);
-    setIsHostOnly(draftIsHostOnly);
+    let dateFilter: DateFilter = null;
     if (draftDateRange?.start && draftDateRange?.end) {
       const from = new Date(
         draftDateRange.start.year,
@@ -451,10 +454,9 @@ export default function MyEventsPage() {
         59,
         59
       );
-      setActiveDateFilter({ from: from.toISOString(), to: to.toISOString() });
-    } else {
-      setActiveDateFilter(null);
+      dateFilter = { from: from.toISOString(), to: to.toISOString() };
     }
+    applyMyEvents({ activities: draftActivities, isHostOnly: draftIsHostOnly, dateFilter });
     setSheetOpen(false);
   };
   const clearFilters = () => {
