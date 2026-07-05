@@ -15,6 +15,7 @@ const logger = require('./config/logger');
 const pinoHttp = require('pino-http');
 const crypto = require('crypto');
 const helmet = require('helmet');
+const { slidingWindowLimit } = require('./utils/rateLimiter');
 const app = express();
 
 // Behind a TLS-terminating reverse proxy in production: trust the first proxy so
@@ -63,10 +64,14 @@ const allowedOrigins = (process.env.CORS_ORIGINS || "http://localhost:3000")
 // Exposed so the Socket.IO layer (server.js) can reuse the same allowlist.
 app.locals.allowedOrigins = allowedOrigins;
 
+// In production, reject requests with no Origin header (curl/native/unknown)
+// unless CORS_ALLOW_NO_ORIGIN=true. Dev stays convenient (no-origin allowed).
+const allowNoOrigin =
+  process.env.NODE_ENV !== "production" || process.env.CORS_ALLOW_NO_ORIGIN === "true";
+
 const corsOptions = {
   origin: function (origin, cb) {
-    // allow non-browser tools (curl/postman) with no Origin header
-    if (!origin) return cb(null, true);
+    if (!origin) return cb(null, allowNoOrigin);
     return cb(null, allowedOrigins.includes(origin));
   },
   credentials: true,                    // allow cookies
@@ -82,8 +87,25 @@ app.use(cors(corsOptions));
 // app.options("/*", cors(corsOptions));    // optional, but safe
 
 // -------------------------------------------------------
-app.use(express.json());
+app.use(express.json({ limit: process.env.JSON_BODY_LIMIT || "32kb" }));
 app.use(cookieParser());
+
+// -------------------------------------------------------
+// GLOBAL RATE LIMIT (baseline per-IP; stricter per-route limits still apply)
+// -------------------------------------------------------
+const GLOBAL_RATE_MAX = Number(process.env.GLOBAL_RATE_LIMIT_MAX || 200);
+const GLOBAL_RATE_WINDOW = Number(process.env.GLOBAL_RATE_LIMIT_WINDOW_SEC || 60);
+app.use(async (req, res, next) => {
+  // Orchestrator hits these constantly — exclude from the global limit.
+  if (req.path === "/health" || req.path === "/ready") return next();
+  try {
+    await slidingWindowLimit(`global:ip:${req.ip}`, GLOBAL_RATE_MAX, GLOBAL_RATE_WINDOW);
+    return next();
+  } catch (e) {
+    if (e && e.status === 429) return next(e); // consistent 429 via error middleware
+    return next(); // Redis error → fail open (don't take the whole API down)
+  }
+});
 
 // -------------------------------------------------------
 // ROUTES

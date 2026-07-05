@@ -4,6 +4,7 @@ const { hashInput, compareInput } = require("../../utils/hashing");
 const tokenService = require("./token.service");
 const { sendOtpByIdentifier } = require("./../../utils/codeSend.js");
 const { parseIdentifier } = require("../../utils/identifier");
+const { assertStrongPassword } = require("../../utils/password.js");
 const {cooldown, slidingWindowLimit, registerFailedAttempt, getAttemptCount, resetAttempts} = require("../../utils/rateLimiter.js")
 
 // Brute-force protection for verification + login.
@@ -97,12 +98,15 @@ module.exports.createPendingUser = async (identifier, password) => {
   const parsed = parseIdentifier(identifier);
 
   if (parsed.type === "invalid") {
-    throw { 
-      status: 400, 
+    throw {
+      status: 400,
       code: "INVALID_IDENTIFIER_FORMAT",
-      message: "فرمت شماره یا ایمیل معتبر نیست" 
+      message: "فرمت شماره یا ایمیل معتبر نیست"
     };
   }
+
+  // Enforce the password strength policy at registration (same as change).
+  assertStrongPassword(password);
 
   const { email, phoneNumber } = parsed;
 

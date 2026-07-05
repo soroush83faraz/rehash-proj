@@ -10,6 +10,19 @@ function toDateOnly(date) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
+// Coarse age (whole years) derived from a birthdate — used for PUBLIC profiles
+// so other users never see an exact date of birth.
+function computeAge(birthdate) {
+  if (!birthdate) return null;
+  const b = birthdate instanceof Date ? birthdate : new Date(birthdate);
+  if (isNaN(b.getTime())) return null;
+  const now = new Date();
+  let age = now.getFullYear() - b.getFullYear();
+  const m = now.getMonth() - b.getMonth();
+  if (m < 0 || (m === 0 && now.getDate() < b.getDate())) age--;
+  return age >= 0 && age <= 120 ? age : null;
+}
+
 function parseBirthdate(value) {
   if (!value) return undefined;
 
@@ -112,7 +125,11 @@ module.exports.getOtherUserProfile = async (memberId)=>{
     throw{status:404, code:"MEMBER_NOT_FOUND", message:"عضو یافت نشد"};
   }
 
-  return await getUserProfile(member.userId)
+  const full = await getUserProfile(member.userId);
+  // Public projection: strip exact PII (birthdate, gender). Expose only a coarse
+  // age so viewers can't see someone's exact date of birth or gender.
+  const { birthdate, gender, ...pub } = full;
+  return { ...pub, age: computeAge(birthdate) };
 };
 
 module.exports.updateUserProfile = async (userId, data) => {

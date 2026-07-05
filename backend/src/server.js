@@ -32,7 +32,12 @@ const PORT = process.env.PORT || 3004;
     const io = new Server(server, {
       cors: {
         origin(origin, cb) {
-          if (!origin) return cb(null, true);
+          // Mirror the HTTP CORS policy: reject no-origin in production unless
+          // explicitly allowed via CORS_ALLOW_NO_ORIGIN.
+          const allowNoOrigin =
+            process.env.NODE_ENV !== "production" ||
+            process.env.CORS_ALLOW_NO_ORIGIN === "true";
+          if (!origin) return cb(null, allowNoOrigin);
           return cb(null, allowedOrigins.includes(origin));
         },
         credentials: true,

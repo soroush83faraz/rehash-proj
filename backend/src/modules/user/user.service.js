@@ -2,6 +2,7 @@ const prisma = require("../../config/prisma");
 const { hashInput, compareInput } = require("../../utils/hashing.js");
 const { assertStrongPassword } = require("../../utils/password.js");
 const tokenService = require("../auth/token.service.js");
+const revocation = require("../../utils/revocation.js");
 
 // -------------------------------
 // Get User
@@ -35,8 +36,10 @@ module.exports.softDeleteUserService = async (userId) => {
       where: { id: userId },
       data: { deletedAt: new Date() }
     });
-    // Kill all sessions so the account can't keep refreshing after deletion.
+    // Kill all sessions so the account can't keep refreshing after deletion,
+    // and immediately invalidate any outstanding access tokens (Redis).
     await tokenService.revokeAllForUser(userId);
+    await revocation.revokeUser(userId);
   } catch (err) {
     if (err.code === "P2025") {
       throw {
@@ -105,8 +108,10 @@ module.exports.updateUserPasswordService = async (userId, currentPassword, newPa
     data: { passwordHash: hashed }
   });
 
-  // Invalidate all existing sessions after a successful password change.
+  // Invalidate all existing sessions after a successful password change:
+  // revoke refresh tokens and mark outstanding access tokens revoked (Redis).
   await tokenService.revokeAllForUser(userId);
+  await revocation.revokeUser(userId);
 
   return true;
 };
