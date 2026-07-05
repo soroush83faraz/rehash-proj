@@ -9,6 +9,7 @@ import { apiFetch } from "@/lib/api";
 import { showRehashToast } from "@/components/ui/feedback/rehashToast";
 import RehashButton from "@/components/ui/buttons/RehashButton";
 import RehashAppBar from "@/components/ui/navigation/RehashAppBar";
+import { ActivityIcon } from "@/components/ui/icons/Icons";
 import EndlessActivityRail, {
   type RailActivity,
 } from "@/components/profile/EndlessActivityRail";
@@ -263,8 +264,9 @@ export default function ActivitiesPage() {
                   key={a.id}
                   type="button"
                   onClick={() => toggleActivity(a.id)}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-content/[0.06] px-3 py-1.5 text-label font-medium text-content ring-1 ring-line transition-transform active:scale-95"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-content/[0.06] py-1.5 pe-2.5 ps-3 text-label font-medium text-content ring-1 ring-line transition-transform active:scale-95"
                 >
+                  <ActivityIcon type={a.id as never} className="h-4 w-4 text-accent" />
                   {a.name}
                   <X className="h-3.5 w-3.5 text-content-muted" strokeWidth={2.5} />
                 </button>

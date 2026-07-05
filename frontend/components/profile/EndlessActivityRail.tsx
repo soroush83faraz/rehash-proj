@@ -146,11 +146,11 @@ export default function EndlessActivityRail({
                       </div>
                     )}
 
-                    {/* solid check badge — a filled shape, not a frame, so it never
-                        blends into the card's own gold border. The card art already
-                        carries the activity name, so no text overlay is needed. */}
+                    {/* solid NAVY check badge with a white ring — dark-on-gold so it
+                        pops off the bright card art instead of blending like gold did.
+                        The card art already carries the activity name (no text overlay). */}
                     {on && (
-                      <div className="absolute left-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-accent text-on-accent shadow-elev-2 ring-2 ring-white">
+                      <div className="absolute left-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-navy-900 text-white shadow-elev-2 ring-2 ring-white">
                         <Check className="h-5 w-5" strokeWidth={3} />
                       </div>
                     )}

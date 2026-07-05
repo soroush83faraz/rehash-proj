@@ -24,7 +24,9 @@ import CategoryTabs from "@/components/ui/forms/CategoryTabs";
 import FilterToggleRow from "@/components/ui/forms/FilterToggleRow";
 import { gregorianToJalali } from "@/app/utils/date";
 
-import { Button, Divider, Spinner } from "@heroui/react";
+import { Button, Divider, RangeCalendar, Spinner } from "@heroui/react";
+import { CalendarDate } from "@internationalized/date";
+import { I18nProvider } from "@react-aria/i18n";
 import { SlidersHorizontal, Users, Crown, CalendarCheck } from "lucide-react";
 
 // -------------------- Types --------------------
@@ -134,10 +136,13 @@ function MyEventCard({ ev }: { ev: Event }) {
 }
 
 // -------------------- Data hook (per tab) --------------------
+type DateFilter = { from?: string; to?: string } | null;
+
 type TabFilters = {
   lifecycle: Lifecycle;
   activities: string[];
   isHostOnly: boolean;
+  dateFilter: DateFilter;
 };
 
 function useMyJoinedEvents(filters: TabFilters, active: boolean) {
@@ -158,8 +163,9 @@ function useMyJoinedEvents(filters: TabFilters, active: boolean) {
         lifecycle: filters.lifecycle,
         activities: filters.activities,
         isHostOnly: filters.isHostOnly,
+        dateFilter: filters.dateFilter,
       }),
-    [filters.lifecycle, filters.activities, filters.isHostOnly]
+    [filters.lifecycle, filters.activities, filters.isHostOnly, filters.dateFilter]
   );
 
   const mapToEvent = (e: any): Event => ({
@@ -201,6 +207,8 @@ function useMyJoinedEvents(filters: TabFilters, active: boolean) {
         };
         if (filters.isHostOnly) filter.is_host = true;
         if (filters.activities.length > 0) filter.activity = filters.activities;
+        if (filters.dateFilter?.from) filter.dateFrom = filters.dateFilter.from;
+        if (filters.dateFilter?.to) filter.dateTo = filters.dateFilter.to;
 
         const body = {
           filter,
@@ -250,7 +258,14 @@ function useMyJoinedEvents(filters: TabFilters, active: boolean) {
         inFlightRef.current = false;
       }
     },
-    [filters.lifecycle, filters.isHostOnly, filters.activities, hasMore, loadingMore]
+    [
+      filters.lifecycle,
+      filters.isHostOnly,
+      filters.activities,
+      filters.dateFilter,
+      hasMore,
+      loadingMore,
+    ]
   );
 
   // Fetch on filter change — but only once the tab has been shown (lazy).
@@ -346,11 +361,13 @@ export default function MyEventsPage() {
   // applied filters — LOCAL to My Events (independent from the home map).
   const [selectedActivities, setSelectedActivities] = useState<string[]>([]);
   const [isHostOnly, setIsHostOnly] = useState(false);
+  const [activeDateFilter, setActiveDateFilter] = useState<DateFilter>(null);
 
   // filter sheet + draft
   const [sheetOpen, setSheetOpen] = useState(false);
   const [draftActivities, setDraftActivities] = useState<string[]>([]);
   const [draftIsHostOnly, setDraftIsHostOnly] = useState(false);
+  const [draftDateRange, setDraftDateRange] = useState<any | null>(null);
   // category tab is a browse scope for the activity chips (not an applied filter)
   const [filterTab, setFilterTab] = useState<ActivityCategory | "">("");
 
@@ -395,25 +412,56 @@ export default function MyEventsPage() {
     lifecycle,
     activities: selectedActivities,
     isHostOnly,
+    dateFilter: activeDateFilter,
   });
 
-  const activeFilterCount = selectedActivities.length + (isHostOnly ? 1 : 0);
+  const activeFilterCount =
+    selectedActivities.length + (isHostOnly ? 1 : 0) + (activeDateFilter ? 1 : 0);
 
   const openSheet = () => {
     setDraftActivities(selectedActivities);
     setDraftIsHostOnly(isHostOnly);
     setFilterTab("");
+    if (activeDateFilter?.from && activeDateFilter?.to) {
+      const f = new Date(activeDateFilter.from);
+      const t = new Date(activeDateFilter.to);
+      setDraftDateRange({
+        start: new CalendarDate(f.getFullYear(), f.getMonth() + 1, f.getDate()),
+        end: new CalendarDate(t.getFullYear(), t.getMonth() + 1, t.getDate()),
+      });
+    } else {
+      setDraftDateRange(null);
+    }
     setSheetOpen(true);
   };
   const applyFilters = () => {
     setSelectedActivities(draftActivities);
     setIsHostOnly(draftIsHostOnly);
+    if (draftDateRange?.start && draftDateRange?.end) {
+      const from = new Date(
+        draftDateRange.start.year,
+        draftDateRange.start.month - 1,
+        draftDateRange.start.day
+      );
+      const to = new Date(
+        draftDateRange.end.year,
+        draftDateRange.end.month - 1,
+        draftDateRange.end.day,
+        23,
+        59,
+        59
+      );
+      setActiveDateFilter({ from: from.toISOString(), to: to.toISOString() });
+    } else {
+      setActiveDateFilter(null);
+    }
     setSheetOpen(false);
   };
   const clearFilters = () => {
     setDraftActivities([]);
     setDraftIsHostOnly(false);
     setFilterTab("");
+    setDraftDateRange(null);
   };
   const toggleDraftActivity = (id: string) =>
     setDraftActivities((prev) =>
@@ -495,9 +543,13 @@ export default function MyEventsPage() {
       </div>
 
       {/* filter sheet */}
-      <RehashBottomSheet isOpen={sheetOpen} onClose={() => setSheetOpen(false)}>
-        <div className="flex h-[82vh] flex-col text-right" dir="rtl">
-          <div className="flex-1 space-y-4 overflow-y-auto px-4 pb-24 pt-2">
+      <RehashBottomSheet
+        isOpen={sheetOpen}
+        onClose={() => setSheetOpen(false)}
+        contentClassName="!p-0 !overflow-hidden"
+      >
+        <div className="flex h-[75vh] flex-col text-right" dir="rtl">
+          <div className="flex-1 space-y-4 overflow-y-auto px-4 pb-4 pt-4">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-heading text-content">فیلتر رویدادها</h2>
               <Button size="sm" variant="light" className="text-label" onPress={clearFilters}>
@@ -540,9 +592,36 @@ export default function MyEventsPage() {
                 onToggle={() => setDraftIsHostOnly((p) => !p)}
               />
             </section>
+
+            <Divider className="bg-line" />
+
+            {/* date range — same control as the home filter */}
+            <section className="space-y-2">
+              <h3 className="text-label font-semibold text-content">بازه زمانی</h3>
+              <div className="flex justify-center">
+                <I18nProvider locale="fa-IR-u-ca-persian">
+                  <RangeCalendar
+                    color="primary"
+                    aria-label="بازه تاریخی"
+                    value={draftDateRange}
+                    onChange={setDraftDateRange}
+                  />
+                </I18nProvider>
+              </div>
+              {draftDateRange && (
+                <Button
+                  size="sm"
+                  variant="light"
+                  className="text-label"
+                  onPress={() => setDraftDateRange(null)}
+                >
+                  حذف بازه زمانی
+                </Button>
+              )}
+            </section>
           </div>
 
-          <div className="fixed bottom-0 left-0 right-0 border-t border-line bg-elevated p-4">
+          <div className="shrink-0 border-t border-line bg-elevated px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
             <div className="flex gap-3">
               <Button fullWidth variant="flat" onPress={() => setSheetOpen(false)}>
                 بستن

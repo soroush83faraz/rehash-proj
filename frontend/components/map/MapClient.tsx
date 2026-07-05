@@ -635,9 +635,13 @@ export default function MapClient() {
       </BottomSheet>
 
       {/* ---- Filter sheet (tabs + chip grid) ---- */}
-      <RehashBottomSheet isOpen={isFilterSheetOpen} onClose={() => setIsFilterSheetOpen(false)}>
-        <div className="flex h-[82vh] flex-col text-right" dir="rtl">
-          <div className="flex-1 space-y-4 overflow-y-auto px-4 pb-24 pt-2">
+      <RehashBottomSheet
+        isOpen={isFilterSheetOpen}
+        onClose={() => setIsFilterSheetOpen(false)}
+        contentClassName="!p-0 !overflow-hidden"
+      >
+        <div className="flex h-[75vh] flex-col text-right" dir="rtl">
+          <div className="flex-1 space-y-4 overflow-y-auto px-4 pb-4 pt-4">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-heading text-content">فیلتر رویدادها</h2>
               <Button size="sm" variant="light" className="text-label" onPress={clearFilters}>
@@ -746,7 +750,7 @@ export default function MapClient() {
             </section>
           </div>
 
-          <div className="absolute inset-x-0 bottom-0 border-t border-line bg-elevated p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
+          <div className="shrink-0 border-t border-line bg-elevated px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
             <div className="flex gap-3">
               <Button fullWidth variant="flat" onPress={() => setIsFilterSheetOpen(false)}>
                 بستن
