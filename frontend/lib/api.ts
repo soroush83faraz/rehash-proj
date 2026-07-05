@@ -55,6 +55,21 @@ async function refreshToken(requestId: string) {
   return true;
 }
 
+// Single-flight refresh: if many requests get 401 at once, only ONE
+// /auth/refresh is sent; the rest await the same promise. On failure, refreshToken
+// clears auth exactly once. No recursion: retries below use a raw fetch, and each
+// apiFetch attempts a refresh at most once, so there is no retry loop.
+let refreshInFlight: Promise<boolean> | null = null;
+
+function refreshTokenOnce(requestId: string): Promise<boolean> {
+  if (!refreshInFlight) {
+    refreshInFlight = refreshToken(requestId).finally(() => {
+      refreshInFlight = null;
+    });
+  }
+  return refreshInFlight;
+}
+
 function buildHeaders(options: RequestInit, token?: string | null) {
   const headers = new Headers();
 
@@ -111,7 +126,7 @@ export async function apiFetch(
   }
 
   if (res.status === 401) {
-    const ok = await refreshToken(requestId);
+    const ok = await refreshTokenOnce(requestId);
     if (!ok) return res;
 
     const newToken = useAuthStore.getState().accessToken;
