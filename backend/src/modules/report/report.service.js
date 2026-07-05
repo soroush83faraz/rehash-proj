@@ -1,6 +1,10 @@
 const prisma = require("../../config/prisma");
 const ExcelJS = require("exceljs");
 
+// Hard cap on rows loaded into memory for a single export. Beyond this the
+// caller must narrow the filters (prevents unbounded memory / OOM).
+const MAX_EXPORT_ROWS = Number(process.env.MAX_EXPORT_ROWS || 5000);
+
 function isoToString(d) {
   const dt = d instanceof Date ? d : new Date(d);
   return dt.toISOString().slice(0, 19).replace("T", " ");
@@ -21,6 +25,7 @@ exports.buildMessageReportsXlsx = async ({ filters }) => {
   const reports = await prisma.messageReport.findMany({
     where,
     orderBy: { createdAt: "desc" },
+    take: MAX_EXPORT_ROWS + 1, // +1 to detect "too large"
     include: {
       message: {
         select: {
@@ -47,6 +52,14 @@ exports.buildMessageReportsXlsx = async ({ filters }) => {
       },
     },
   });
+
+  if (reports.length > MAX_EXPORT_ROWS) {
+    throw {
+      status: 400,
+      code: "EXPORT_TOO_LARGE",
+      message: `Export exceeds ${MAX_EXPORT_ROWS} rows; narrow the filters (status/reason/date range).`,
+    };
+  }
 
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("message_reports");

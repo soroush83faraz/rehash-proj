@@ -298,6 +298,12 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
     };
   }
 
+  // Clamp the search radius so a huge value can't force an expensive scan.
+  const MAX_SEARCH_DIST_M = Number(process.env.MAX_SEARCH_DIST_METERS || 200000);
+  const distClamped = hasLocation
+    ? Math.min(Math.max(Number(dist), 0), MAX_SEARCH_DIST_M)
+    : null;
+
   // --------------------------------------------
   // Extract filters
   // --------------------------------------------
@@ -311,6 +317,15 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
     is_member = undefined,
     lifecycle = null, // "UPCOMING" | "ENDED" — server-side split for the My Events tabs
   } = filter || {};
+
+  // Cap array inputs so a caller can't submit an unbounded IN list / projection.
+  const MAX_ARRAY_INPUT = Number(process.env.MAX_ARRAY_INPUT || 50);
+  if (Array.isArray(activity) && activity.length > MAX_ARRAY_INPUT) {
+    throw { status: 400, code: "TOO_MANY_ACTIVITIES", message: `filter.activity is limited to ${MAX_ARRAY_INPUT} items.` };
+  }
+  if (Array.isArray(fields) && fields.length > MAX_ARRAY_INPUT) {
+    throw { status: 400, code: "TOO_MANY_FIELDS", message: `fields is limited to ${MAX_ARRAY_INPUT} items.` };
+  }
 
   // An event is ENDED when the host ended it or its (possibly-defaulted) end
   // boundary has passed. Mirrors computeEventState in SQL for independent,
@@ -376,7 +391,7 @@ module.exports.searchEvents = async ({ userId, location, filter, pagination, fie
       ST_DWithin(
         e.location,
         ST_SetSRID(ST_MakePoint(${long}::float, ${lat}::float), 4326),
-        ${dist}::float
+        ${distClamped}::float
       )
     `);
   }

@@ -241,6 +241,10 @@ module.exports.setFavoriteActivities = async (userId, activityIds) => {
   }
 
   const uniqueIds = Array.from(new Set(activityIds || []));
+  const MAX_FAVORITE_ACTIVITIES = Number(process.env.MAX_FAVORITE_ACTIVITIES || 100);
+  if (uniqueIds.length > MAX_FAVORITE_ACTIVITIES) {
+    throw { status: 400, code: "TOO_MANY_FAVORITES", message: `حداکثر ${MAX_FAVORITE_ACTIVITIES} فعالیت مجاز است` };
+  }
   if (uniqueIds.length === 0) {
     // Just clear all favorites
     await prisma.favoriteActivity.deleteMany({

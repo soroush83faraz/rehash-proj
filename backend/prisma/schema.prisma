@@ -279,4 +279,5 @@ model MessageReport {
 
   @@unique([messageId, reporterMemberId])
   @@index([messageId])
+  @@index([status, createdAt])
 }
