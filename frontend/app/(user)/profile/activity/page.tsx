@@ -1,12 +1,17 @@
-// app/profile/activity/page.tsx   (or wherever this ActivitiesPage lives)
+// app/(user)/profile/activity/page.tsx — "my interests" picker. Cheap endless
+// rails (no WebGL) with tap-to-select, a twilight header, and clean glass chips
+// summarising the picks. Selection reads via a white ring + solid check badge.
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { X } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { showRehashToast } from "@/components/ui/feedback/rehashToast";
-import ActivityCard from "./components/activitycard";
 import RehashButton from "@/components/ui/buttons/RehashButton";
 import RehashAppBar from "@/components/ui/navigation/RehashAppBar";
+import EndlessActivityRail, {
+  type RailActivity,
+} from "@/components/profile/EndlessActivityRail";
 
 type ActivityCategory = "SPORTS" | "FUN" | "INTELLECTUAL";
 
@@ -21,16 +26,13 @@ type ActivitiesApiResponse = {
   data: Partial<Record<ActivityCategory, BackendActivityItem[]>>;
 };
 
-// ✅ what ActivityCard needs
-type ActivityForCard = BackendActivityItem & {
-  category: ActivityCategory;
-};
-
 const CATEGORY_LABEL: Record<ActivityCategory, string> = {
   SPORTS: "ورزشی",
   FUN: "تفریحی",
   INTELLECTUAL: "فکری / آموزشی",
 };
+
+const CATEGORY_ORDER: ActivityCategory[] = ["SPORTS", "FUN", "INTELLECTUAL"];
 
 async function safeText(res: Response) {
   try {
@@ -40,68 +42,100 @@ async function safeText(res: Response) {
   }
 }
 
+/** GET /profile.favoriteActivities may arrive as an array or a grouped object. */
+function extractFavoriteIds(raw: unknown): string[] {
+  if (Array.isArray(raw)) {
+    return raw.map((a) => (a as { id?: string })?.id).filter(Boolean) as string[];
+  }
+  if (raw && typeof raw === "object") {
+    const out: string[] = [];
+    Object.values(raw as Record<string, unknown>).forEach((v) => {
+      if (Array.isArray(v)) {
+        v.forEach((a) => {
+          const id = (a as { id?: string })?.id;
+          if (id) out.push(id);
+        });
+      }
+    });
+    return out;
+  }
+  return [];
+}
+
 export default function ActivitiesPage() {
-  const [selectedActivities, setSelectedActivities] = useState<Set<string>>(
-    new Set()
-  );
+  const [selectedActivities, setSelectedActivities] = useState<Set<string>>(new Set());
   const [isLoading, setIsLoading] = useState(false);
 
   const [activitiesByCategory, setActivitiesByCategory] = useState<
     Partial<Record<ActivityCategory, BackendActivityItem[]>>
   >({});
-
   const [isLoadingActivities, setIsLoadingActivities] = useState(true);
   const [activitiesError, setActivitiesError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
 
-    const fetchActivities = async () => {
+    (async () => {
       try {
         setIsLoadingActivities(true);
         setActivitiesError(null);
 
-        const res = await apiFetch("/activities", { method: "GET" });
-        const text = await safeText(res);
+        const [catRes, profRes] = await Promise.all([
+          apiFetch("/activities", { method: "GET" }),
+          apiFetch("/profile", { method: "GET" }).catch(() => null),
+        ]);
 
-        if (!res.ok) {
-          console.error("GET /activities failed:", res.status, text);
+        const catText = await safeText(catRes);
+        if (!catRes.ok) {
           if (!cancelled) setActivitiesError("خطا در دریافت لیست فعالیت‌ها");
           return;
         }
+        const catJson: ActivitiesApiResponse = JSON.parse(catText);
+        if (!cancelled) setActivitiesByCategory(catJson.data ?? {});
 
-        const json: ActivitiesApiResponse = JSON.parse(text);
-        if (!cancelled) setActivitiesByCategory(json.data ?? {});
-      } catch (e) {
-        console.error("GET /activities threw:", e);
+        if (profRes && profRes.ok) {
+          try {
+            const prof = JSON.parse(await safeText(profRes));
+            const ids = extractFavoriteIds(prof?.favoriteActivities);
+            if (!cancelled && ids.length) setSelectedActivities(new Set(ids));
+          } catch {
+            /* prefill is best-effort */
+          }
+        }
+      } catch {
         if (!cancelled) setActivitiesError("خطا در ارتباط با سرور");
       } finally {
         if (!cancelled) setIsLoadingActivities(false);
       }
-    };
+    })();
 
-    fetchActivities();
     return () => {
       cancelled = true;
     };
   }, []);
 
-  const categories = useMemo(() => {
-    const all: ActivityCategory[] = ["SPORTS", "FUN", "INTELLECTUAL"];
-    return all.filter((c) => (activitiesByCategory[c]?.length ?? 0) > 0);
+  const categories = useMemo(
+    () => CATEGORY_ORDER.filter((c) => (activitiesByCategory[c]?.length ?? 0) > 0),
+    [activitiesByCategory]
+  );
+
+  const byId = useMemo(() => {
+    const m = new Map<string, RailActivity>();
+    CATEGORY_ORDER.forEach((c) =>
+      (activitiesByCategory[c] ?? []).forEach((a) =>
+        m.set(a.id, { id: a.id, name: a.name, showcaseImageUrl: a.showcaseImageUrl })
+      )
+    );
+    return m;
   }, [activitiesByCategory]);
 
-  const getActivitiesByCategory = (
-    category: ActivityCategory
-  ): ActivityForCard[] => {
-    const list = activitiesByCategory[category] ?? [];
-    return list.map((a) => ({
-      id: a.id,
-      name: a.name,
-      showcaseImageUrl: a.showcaseImageUrl,
-      category,
-    }));
-  };
+  const selectedList = useMemo(
+    () =>
+      Array.from(selectedActivities)
+        .map((id) => byId.get(id))
+        .filter(Boolean) as RailActivity[],
+    [selectedActivities, byId]
+  );
 
   const toggleActivity = (activityId: string) => {
     setSelectedActivities((prev) => {
@@ -116,38 +150,26 @@ export default function ActivitiesPage() {
     setIsLoading(true);
     try {
       const activityIds = Array.from(selectedActivities);
-
-      // ✅ Use the SAME endpoint as profile edit: PATCH /profile
-      // Backend example expects: { activityIds: [...] }
       const res = await apiFetch("/profile", {
         method: "PATCH",
         body: JSON.stringify({ activityIds }),
       });
-
       const text = await safeText(res);
-
       if (!res.ok) {
-        console.error("PATCH /profile (activities) failed:", res.status, text);
-
-        // try to surface backend message if it is JSON
         try {
           const parsed = JSON.parse(text);
-          const backendMsg =
-            parsed?.message || parsed?.error || "خطا در ذخیره فعالیت‌ها";
-          throw new Error(backendMsg);
+          throw new Error(parsed?.message || parsed?.error || "خطا در ذخیره فعالیت‌ها");
         } catch {
           throw new Error("خطا در ذخیره فعالیت‌ها. لطفاً دوباره تلاش کن");
         }
       }
-
       showRehashToast({ message: "فعالیت‌ها ذخیره شد", type: "success" });
-
       setTimeout(() => {
         window.location.href = "/profile";
-      }, 800);
-    } catch (error: any) {
+      }, 700);
+    } catch (error: unknown) {
       showRehashToast({
-        message: error?.message || "خطا در ارسال",
+        message: error instanceof Error ? error.message : "خطا در ارسال",
         type: "error",
       });
     } finally {
@@ -156,93 +178,107 @@ export default function ActivitiesPage() {
   };
 
   return (
-    <div className="relative flex min-h-screen flex-col bg-canvas" dir="rtl">
-      <div className="absolute inset-0 z-0 overflow-hidden">
-        <div
-          className="absolute -top-32 -right-32 rounded-full bg-gold-400/10 blur-3xl"
-          style={{ width: "400px", height: "400px" }}
-        />
-        <div
-          className="absolute -bottom-40 -left-40 rounded-full bg-navy-900/5 blur-3xl"
-          style={{ width: "500px", height: "500px" }}
-        />
-      </div>
+    <div className="relative min-h-screen bg-canvas" dir="rtl">
+      {/* faint dot-grid so the canvas has quiet structure instead of dead white.
+          Theme-adaptive (dots follow the content color at low alpha). */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 z-0"
+        style={{
+          backgroundImage:
+            "radial-gradient(circle, color-mix(in srgb, var(--content) 8%, transparent) 1px, transparent 1.5px)",
+          backgroundSize: "20px 20px",
+          maskImage: "linear-gradient(to bottom, transparent 0, black 180px)",
+          WebkitMaskImage: "linear-gradient(to bottom, transparent 0, black 180px)",
+        }}
+      />
 
-      <div className="relative z-10 flex w-full max-w-[390px] flex-col mx-auto pb-32">
-        <RehashAppBar variant="surface" sticky backHref="/profile" title="علاقه‌مندی‌ها" />
+      {/* ---- twilight header: colour + depth so the top doesn't read as dead ---- */}
+      <header
+        className="relative z-10 overflow-hidden rounded-b-[var(--radius-xl)] shadow-elev-2"
+        style={{ background: "var(--grad-twilight)" }}
+      >
+        <RehashAppBar variant="glass" backHref="/profile" title="علاقه‌مندی‌ها" />
 
-        <div className="px-6 pt-4">
-          <h1 className="m-0 mb-2 text-right text-title font-bold text-content">
-            فعالیت‌های مورد علاقه‌ات را انتخاب کن
-          </h1>
-          <p className="m-0 text-right text-content-muted text-body">
-            می‌توانی از هر دسته چند تا انتخاب کنی
+        <div className="px-6 pb-6 pt-0.5">
+          <p className="text-body text-white/75">
+            از هر دسته چند مورد انتخاب کن؛ کافیه روی کارت بزنی.
           </p>
         </div>
+      </header>
 
-        <div className="px-6 pt-4">
-          {isLoadingActivities && (
-            <p className="text-sm text-content-muted">در حال دریافت فعالیت‌ها…</p>
-          )}
+      {/* ---- endless rails, one per category ---- */}
+      <main
+        style={{ paddingBottom: "calc(var(--nav-h) + 168px)" }}
+        className="relative z-10 pt-6"
+      >
+        {isLoadingActivities && (
+          <p className="px-6 text-sm text-content-muted">در حال دریافت فعالیت‌ها…</p>
+        )}
+        {activitiesError && <p className="px-6 text-sm text-danger">{activitiesError}</p>}
+        {!isLoadingActivities && !activitiesError && categories.length === 0 && (
+          <p className="px-6 text-sm text-content-muted">فعلاً فعالیتی برای نمایش وجود ندارد.</p>
+        )}
 
-          {activitiesError && (
-            <p className="text-sm text-danger">{activitiesError}</p>
-          )}
+        {categories.map((cat, i) => {
+          const items = (activitiesByCategory[cat] ?? []).map((a) => ({
+            id: a.id,
+            name: a.name,
+            showcaseImageUrl: a.showcaseImageUrl,
+          }));
+          const countInCat = items.filter((it) => selectedActivities.has(it.id)).length;
 
-          {!isLoadingActivities &&
-            !activitiesError &&
-            categories.length === 0 && (
-              <p className="text-sm text-content-muted">
-                فعلاً فعالیتی برای نمایش وجود ندارد.
-              </p>
-            )}
-
-          {categories.map((cat) => {
-            const title = CATEGORY_LABEL[cat];
-            const items = getActivitiesByCategory(cat);
-
-            return (
-              <div key={cat} className="mb-8">
-                <h2
-                  className="m-0 mb-4 text-right text-content text-[1.125rem] font-bold"
-                  style={{ fontFamily: "'Vazirmatn', sans-serif" }}
-                >
-                  {title}
-                </h2>
-
-                <div className="grid grid-cols-2 gap-3">
-                  {items.map((activity) => (
-                    <ActivityCard
-                      key={activity.id}
-                      activity={activity}
-                      isSelected={selectedActivities.has(activity.id)}
-                      isLoading={isLoading}
-                      onToggle={() => toggleActivity(activity.id)}
-                    />
-                  ))}
-                </div>
+          return (
+            <section key={cat} className="mb-6">
+              <div className="mb-1.5 flex items-center gap-2 px-6">
+                <h2 className="m-0 text-subhead font-bold text-content">{CATEGORY_LABEL[cat]}</h2>
+                {countInCat > 0 && (
+                  <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-content/8 px-1.5 text-micro font-bold text-content ring-1 ring-line">
+                    {countInCat}
+                  </span>
+                )}
               </div>
-            );
-          })}
-        </div>
-      </div>
+              <EndlessActivityRail
+                items={items}
+                selected={selectedActivities}
+                onToggle={toggleActivity}
+                reverse={i % 2 === 1}
+              />
+            </section>
+          );
+        })}
+      </main>
 
+      {/* ---- confirm bar: your picks + تایید, sitting ABOVE the tab bar ---- */}
       {selectedActivities.size > 0 && (
-        <div className="fixed bottom-0 left-0 right-0 z-20 flex justify-center">
-          <div className="w-full max-w-[390px] px-6 py-6">
+        <div
+          className="fixed inset-x-0 z-30 flex justify-center md:pr-60"
+          style={{ bottom: "var(--nav-h)" }}
+        >
+          <div className="w-full max-w-[430px] border-t border-line bg-surface/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur">
+            {/* your picks — neutral chips, tap to remove */}
+            <div className="no-scrollbar mb-3 flex gap-2 overflow-x-auto pb-0.5">
+              {selectedList.map((a) => (
+                <button
+                  key={a.id}
+                  type="button"
+                  onClick={() => toggleActivity(a.id)}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-content/[0.06] px-3 py-1.5 text-label font-medium text-content ring-1 ring-line transition-transform active:scale-95"
+                >
+                  {a.name}
+                  <X className="h-3.5 w-3.5 text-content-muted" strokeWidth={2.5} />
+                </button>
+              ))}
+            </div>
             <RehashButton
               onPress={handleSubmit}
               isLoading={isLoading}
               isDisabled={false}
-              text={
-                isLoading
-                  ? "در حال ذخیره..."
-                  : ` تایید    ${selectedActivities.size}`
-              }
+              text={isLoading ? "در حال ذخیره..." : `تایید (${selectedActivities.size})`}
               customColor="green"
               customSize="medium"
               isFullWidth
-              className="rounded-2xl font-semibold text-[1.125rem]"
+              className="rounded-2xl text-[1.125rem] font-semibold"
             />
           </div>
         </div>

@@ -19,9 +19,12 @@ import RehashBottomSheet from "@/components/ui/drawer/RehashBottomSheet";
 import RehashAppBar from "@/components/ui/navigation/RehashAppBar";
 import { ActivityIcon } from "@/components/ui/icons/Icons";
 import EmptyState from "@/components/ui/feedback/EmptyState";
+import FilterChip from "@/components/ui/forms/FilterChip";
+import CategoryTabs from "@/components/ui/forms/CategoryTabs";
+import FilterToggleRow from "@/components/ui/forms/FilterToggleRow";
 import { gregorianToJalali } from "@/app/utils/date";
 
-import { Button, Chip, Divider, Spinner } from "@heroui/react";
+import { Button, Divider, Spinner } from "@heroui/react";
 import { SlidersHorizontal, Users, Crown, CalendarCheck } from "lucide-react";
 
 // -------------------- Types --------------------
@@ -134,7 +137,6 @@ function MyEventCard({ ev }: { ev: Event }) {
 type TabFilters = {
   lifecycle: Lifecycle;
   activities: string[];
-  type: ActivityCategory | "";
   isHostOnly: boolean;
 };
 
@@ -155,10 +157,9 @@ function useMyJoinedEvents(filters: TabFilters, active: boolean) {
       JSON.stringify({
         lifecycle: filters.lifecycle,
         activities: filters.activities,
-        type: filters.type,
         isHostOnly: filters.isHostOnly,
       }),
-    [filters.lifecycle, filters.activities, filters.type, filters.isHostOnly]
+    [filters.lifecycle, filters.activities, filters.isHostOnly]
   );
 
   const mapToEvent = (e: any): Event => ({
@@ -200,7 +201,6 @@ function useMyJoinedEvents(filters: TabFilters, active: boolean) {
         };
         if (filters.isHostOnly) filter.is_host = true;
         if (filters.activities.length > 0) filter.activity = filters.activities;
-        if (filters.type) filter.type = filters.type;
 
         const body = {
           filter,
@@ -250,7 +250,7 @@ function useMyJoinedEvents(filters: TabFilters, active: boolean) {
         inFlightRef.current = false;
       }
     },
-    [filters.lifecycle, filters.isHostOnly, filters.activities, filters.type, hasMore, loadingMore]
+    [filters.lifecycle, filters.isHostOnly, filters.activities, hasMore, loadingMore]
   );
 
   // Fetch on filter change — but only once the tab has been shown (lazy).
@@ -343,16 +343,16 @@ function EventsTab({
 export default function MyEventsPage() {
   const [tab, setTab] = useState<Lifecycle>("UPCOMING");
 
-  // applied filters
+  // applied filters — LOCAL to My Events (independent from the home map).
   const [selectedActivities, setSelectedActivities] = useState<string[]>([]);
-  const [selectedType, setSelectedType] = useState<ActivityCategory | "">("");
   const [isHostOnly, setIsHostOnly] = useState(false);
 
   // filter sheet + draft
   const [sheetOpen, setSheetOpen] = useState(false);
   const [draftActivities, setDraftActivities] = useState<string[]>([]);
-  const [draftType, setDraftType] = useState<ActivityCategory | "">("");
   const [draftIsHostOnly, setDraftIsHostOnly] = useState(false);
+  // category tab is a browse scope for the activity chips (not an applied filter)
+  const [filterTab, setFilterTab] = useState<ActivityCategory | "">("");
 
   const [activitiesByCategory, setActivitiesByCategory] =
     useState<Record<ActivityCategory, BackendActivityItem[]> | null>(null);
@@ -385,32 +385,35 @@ export default function MyEventsPage() {
     return groups;
   }, [activitiesByCategory]);
 
+  // activity chips shown for the current browse tab (همه = all categories)
+  const tabActivities = useMemo(() => {
+    if (!filterTab) return [...grouped.SPORTS, ...grouped.FUN, ...grouped.INTELLECTUAL];
+    return grouped[filterTab];
+  }, [filterTab, grouped]);
+
   const filtersFor = (lifecycle: Lifecycle): TabFilters => ({
     lifecycle,
     activities: selectedActivities,
-    type: selectedType,
     isHostOnly,
   });
 
-  const activeFilterCount =
-    selectedActivities.length + (selectedType ? 1 : 0) + (isHostOnly ? 1 : 0);
+  const activeFilterCount = selectedActivities.length + (isHostOnly ? 1 : 0);
 
   const openSheet = () => {
     setDraftActivities(selectedActivities);
-    setDraftType(selectedType);
     setDraftIsHostOnly(isHostOnly);
+    setFilterTab("");
     setSheetOpen(true);
   };
   const applyFilters = () => {
     setSelectedActivities(draftActivities);
-    setSelectedType(draftType);
     setIsHostOnly(draftIsHostOnly);
     setSheetOpen(false);
   };
   const clearFilters = () => {
     setDraftActivities([]);
-    setDraftType("");
     setDraftIsHostOnly(false);
+    setFilterTab("");
   };
   const toggleDraftActivity = (id: string) =>
     setDraftActivities((prev) =>
@@ -493,73 +496,49 @@ export default function MyEventsPage() {
 
       {/* filter sheet */}
       <RehashBottomSheet isOpen={sheetOpen} onClose={() => setSheetOpen(false)}>
-        <div className="rtl flex h-[75vh] flex-col text-right">
-          <div className="flex-1 overflow-y-auto px-4 pb-24 pt-4">
-            <div className="mb-1 flex items-center justify-between">
-              <h2 className="text-base font-semibold text-content">فیلتر رویدادها</h2>
-              <Button
-                size="sm"
-                variant="light"
-                className="text-xs font-semibold text-navy-700 hover:opacity-80 dark:text-gold-400"
-                onPress={clearFilters}
-              >
-                حذف همه فیلترها
+        <div className="flex h-[82vh] flex-col text-right" dir="rtl">
+          <div className="flex-1 space-y-4 overflow-y-auto px-4 pb-24 pt-2">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-heading text-content">فیلتر رویدادها</h2>
+              <Button size="sm" variant="light" className="text-label" onPress={clearFilters}>
+                حذف فیلترها
               </Button>
             </div>
 
-            <Divider className="my-3 bg-line" />
-
-            <section className="flex items-center justify-between gap-3">
-              <div className="flex flex-col text-right">
-                <span className="text-sm font-semibold text-content">فقط میزبانی‌های من</span>
-                <span className="text-[11px] text-content-muted">
-                  فقط رویدادهایی که میزبان‌شان هستم.
-                </span>
+            {/* activity type — tabs + chip grid (same control as the home filter) */}
+            <section className="space-y-3">
+              <h3 className="text-label font-semibold text-content">نوع فعالیت</h3>
+              <CategoryTabs value={filterTab} onChange={setFilterTab} />
+              <div className="flex flex-wrap gap-2">
+                {!activitiesByCategory ? (
+                  <span className="text-caption text-content-muted">
+                    فهرست فعالیت‌ها بارگذاری نشد — اتصال را بررسی کنید.
+                  </span>
+                ) : tabActivities.length === 0 ? (
+                  <span className="text-caption text-content-muted">موردی در این دسته نیست.</span>
+                ) : (
+                  tabActivities.map((opt) => (
+                    <FilterChip
+                      key={opt.id}
+                      label={opt.label}
+                      selected={draftActivities.includes(opt.id)}
+                      onToggle={() => toggleDraftActivity(opt.id)}
+                    />
+                  ))
+                )}
               </div>
-              <Button
-                size="sm"
-                variant={draftIsHostOnly ? "solid" : "flat"}
-                color={draftIsHostOnly ? "warning" : "default"}
-                onPress={() => setDraftIsHostOnly((p) => !p)}
-              >
-                {draftIsHostOnly ? "فعال" : "غیرفعال"}
-              </Button>
             </section>
 
-            <Divider className="my-3 bg-line" />
+            <Divider className="bg-line" />
 
-            <section className="space-y-3">
-              <h3 className="text-sm font-semibold text-content">نوع فعالیت‌ها</h3>
-              {(
-                [
-                  ["SPORTS", "ورزشی", "success"],
-                  ["FUN", "تفریحی", "warning"],
-                  ["INTELLECTUAL", "فکری / آموزشی", "primary"],
-                ] as [ActivityCategory, string, any][]
-              ).map(([cat, title, color]) =>
-                grouped[cat].length > 0 ? (
-                  <div key={cat} className="space-y-1">
-                    <h4 className="text-xs font-semibold text-content-muted">{title}</h4>
-                    <div className="flex flex-wrap gap-2">
-                      {grouped[cat].map((opt) => {
-                        const selected = draftActivities.includes(opt.id);
-                        return (
-                          <Chip
-                            key={opt.id}
-                            variant={selected ? "solid" : "faded"}
-                            color={selected ? color : "default"}
-                            size="md"
-                            className="cursor-pointer"
-                            onClick={() => toggleDraftActivity(opt.id)}
-                          >
-                            {opt.label}
-                          </Chip>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ) : null
-              )}
+            {/* host-only */}
+            <section className="space-y-2">
+              <FilterToggleRow
+                label="فقط میزبانی‌های من"
+                desc="فقط رویدادهایی که میزبان‌شان هستم"
+                on={draftIsHostOnly}
+                onToggle={() => setDraftIsHostOnly((p) => !p)}
+              />
             </section>
           </div>
 

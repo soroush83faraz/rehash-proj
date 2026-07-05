@@ -22,6 +22,8 @@ import BottomSheet from "../ui/drawer/RehashBottomSheetScrollable";
 import { ActivityIcon } from "@/components/ui/icons/Icons";
 import NearbyActivitiesDynamic from "../NearbyActivitiesDynamic";
 import FilterChip from "@/components/ui/forms/FilterChip";
+import CategoryTabs from "@/components/ui/forms/CategoryTabs";
+import FilterToggleRow from "@/components/ui/forms/FilterToggleRow";
 import MapCategoryPicker from "./MapCategoryPicker";
 import {
   OFFLINE_TILES,
@@ -53,13 +55,6 @@ type GeocodeResult = {
   raw?: any;
   distanceKm?: number;
 };
-
-const CATEGORY_TABS: { id: ActivityCategory | ""; label: string }[] = [
-  { id: "", label: "همه" },
-  { id: "SPORTS", label: "ورزشی" },
-  { id: "FUN", label: "تفریحی" },
-  { id: "INTELLECTUAL", label: "فکری" },
-];
 
 function useDebouncedValue<T>(value: T, delayMs: number) {
   const [debounced, setDebounced] = useState(value);
@@ -120,7 +115,9 @@ export default function MapClient() {
     null
   );
 
-  // applied filters
+  // applied filters — local to the map (the map and /my-events are independent).
+  // Category (`selectedType`) and specific activities (`selectedActivities`) are
+  // kept mutually exclusive so they can't AND into a contradictory empty result.
   const [selectedActivities, setSelectedActivities] = useState<string[]>([]);
   const [selectedType, setSelectedType] = useState<ActivityCategory | "">("");
   const [excludePast, setExcludePast] = useState(true);
@@ -128,12 +125,17 @@ export default function MapClient() {
   const [isHostOnly, setIsHostOnly] = useState(false);
   const [activeDateFilter, setActiveDateFilter] = useState<DateFilter>(null);
 
+  // choosing a category clears any specific activity picks (and vice-versa)
+  const handleCategoryChange = (c: ActivityCategory | "") => {
+    setSelectedType(c);
+    setSelectedActivities([]);
+  };
+
   const [isNearbyOpen, setIsNearbyOpen] = useState(false);
   const [isFilterSheetOpen, setIsFilterSheetOpen] = useState(false);
 
   // draft filters (in sheet)
   const [draftActivities, setDraftActivities] = useState<string[]>([]);
-  const [draftType, setDraftType] = useState<ActivityCategory | "">("");
   const [draftExcludePast, setDraftExcludePast] = useState(true);
   const [draftMemberFilter, setDraftMemberFilter] = useState<MemberFilter>("ALL");
   const [draftIsHostOnly, setDraftIsHostOnly] = useState(false);
@@ -257,8 +259,10 @@ export default function MapClient() {
         pagination: { cursor: 0, limit: 100 },
         fields: ["id", "name", "description", "activity", "location", "startTime", "isMember", "isHost"],
       };
+      // category and specific activities are mutually exclusive (specifics win),
+      // so we never AND them into a contradictory, empty query.
       if (selectedActivities.length > 0) body.filter.activity = selectedActivities;
-      if (selectedType) body.filter.type = selectedType;
+      else if (selectedType) body.filter.type = selectedType;
       if (isHostOnly) {
         body.filter.is_host = true;
         body.filter.is_member = true;
@@ -491,7 +495,6 @@ export default function MapClient() {
   // ---- filter sheet open/apply ----
   const openFilterSheet = () => {
     setDraftActivities(selectedActivities);
-    setDraftType(selectedType);
     setDraftExcludePast(excludePast);
     setDraftMemberFilter(memberFilter);
     setDraftIsHostOnly(isHostOnly);
@@ -511,7 +514,8 @@ export default function MapClient() {
 
   const applyFilters = () => {
     setSelectedActivities(draftActivities);
-    setSelectedType(draftType);
+    // picking specific activities clears the category (mutual exclusion)
+    if (draftActivities.length > 0) setSelectedType("");
     setExcludePast(draftExcludePast);
     setIsHostOnly(draftIsHostOnly);
     setMemberFilter(
@@ -540,7 +544,6 @@ export default function MapClient() {
 
   const clearFilters = () => {
     setDraftActivities([]);
-    setDraftType("");
     setDraftExcludePast(true);
     setDraftMemberFilter("ALL");
     setDraftIsHostOnly(false);
@@ -592,7 +595,7 @@ export default function MapClient() {
       {/* ---- Category picker (animated drawer button) ---- */}
       <MapCategoryPicker
         value={selectedType}
-        onChange={setSelectedType}
+        onChange={handleCategoryChange}
         className="fixed right-4 top-[84px] z-30"
       />
 
@@ -645,23 +648,7 @@ export default function MapClient() {
             {/* activity type — tabs + chip grid */}
             <section className="space-y-3">
               <h3 className="text-label font-semibold text-content">نوع فعالیت</h3>
-              <div className="flex gap-1 rounded-full bg-haze p-1">
-                {CATEGORY_TABS.map((t) => {
-                  const on = filterTab === t.id;
-                  return (
-                    <button
-                      key={t.label}
-                      type="button"
-                      onClick={() => setFilterTab(t.id)}
-                      className={`flex-1 rounded-full py-1.5 text-label font-semibold transition ${
-                        on ? "bg-accent text-on-accent shadow-elev-1" : "text-content-muted"
-                      }`}
-                    >
-                      {t.label}
-                    </button>
-                  );
-                })}
-              </div>
+              <CategoryTabs value={filterTab} onChange={setFilterTab} />
 
               <div className="flex flex-wrap gap-2">
                 {!activitiesByCategory ? (
@@ -713,7 +700,7 @@ export default function MapClient() {
 
             {/* toggles */}
             <section className="space-y-2">
-              <ToggleRow
+              <FilterToggleRow
                 label="فقط میزبان‌ها"
                 desc="فقط رویدادهایی که میزبانشان هستم"
                 on={draftIsHostOnly}
@@ -723,7 +710,7 @@ export default function MapClient() {
                     setDraftMemberFilter("MEMBER");
                 }}
               />
-              <ToggleRow
+              <FilterToggleRow
                 label="پنهان کردن گذشته"
                 desc="رویدادهای شروع‌شده را نشان نده"
                 on={draftExcludePast}
@@ -852,39 +839,6 @@ export default function MapClient() {
       {activeEventId && (
         <EventWrapper eventId={activeEventId} onClose={() => setActiveEventId(null)} />
       )}
-    </div>
-  );
-}
-
-function ToggleRow({
-  label,
-  desc,
-  on,
-  onToggle,
-}: {
-  label: string;
-  desc: string;
-  on: boolean;
-  onToggle: () => void;
-}) {
-  return (
-    <div className="flex items-center justify-between gap-3">
-      <div className="flex flex-col">
-        <span className="text-label font-semibold text-content">{label}</span>
-        <span className="text-micro text-content-muted">{desc}</span>
-      </div>
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-pressed={on}
-        className={`relative h-6 w-11 rounded-full transition-colors ${on ? "bg-accent" : "bg-line"}`}
-      >
-        <span
-          className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${
-            on ? "left-0.5" : "right-0.5"
-          }`}
-        />
-      </button>
     </div>
   );
 }
