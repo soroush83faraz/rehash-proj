@@ -2,7 +2,7 @@
 # Other profile check
 ############################################################
 GET http://localhost:3004/profile/949214cd-a74b-4a88-ad12-a37b4950ff0d
-Authorization: Bearer ***REMOVED-JWT***
+Authorization: Bearer REPLACE_ACCESS_TOKEN
 
 ############################################################
 # AUTH — Identifier Existence Check
@@ -132,7 +132,7 @@ Authorization: Bearer REPLACE_ACCESS_TOKEN
 # PROFILE — Update Profile (Protected)
 ############################################################
 PUT http://localhost:3000/profile
-Authorization: Bearer ***REMOVED-JWT***
+Authorization: Bearer REPLACE_ACCESS_TOKEN
 Content-Type: application/json
 
 {
@@ -149,7 +149,7 @@ Content-Type: application/json
 # USER — Get User Info (Protected)
 ############################################################
 GET http://localhost:3000/user
-Authorization: Bearer ***REMOVED-JWT***
+Authorization: Bearer REPLACE_ACCESS_TOKEN
 
 
 
@@ -175,7 +175,7 @@ Content-Type: application/json
 ###
 
 POST http://localhost:3004/events
-Authorization: Bearer ***REMOVED-JWT***
+Authorization: Bearer REPLACE_ACCESS_TOKEN
 Content-Type: application/json
 
 
@@ -191,15 +191,15 @@ Content-Type: application/json
 
 ### Fetch event details
 GET http://localhost:3004/events/6d427b1c-9a3a-4e19-8cc9-4bbcb1008ab1
-Authorization: Bearer ***REMOVED-JWT***
+Authorization: Bearer REPLACE_ACCESS_TOKEN
 
 ### join event
 POST http://localhost:3004/events/6d427b1c-9a3a-4e19-8cc9-4bbcb1008ab1/join
-Authorization: Bearer ***REMOVED-JWT***
+Authorization: Bearer REPLACE_ACCESS_TOKEN
 
 ### Remove member
 PATCH http://localhost:3004/events/6d427b1c-9a3a-4e19-8cc9-4bbcb1008ab1/remove
-Authorization: Bearer ***REMOVED-JWT***
+Authorization: Bearer REPLACE_ACCESS_TOKEN
 Content-Type: application/json
 
 {
@@ -207,7 +207,7 @@ Content-Type: application/json
 }
 ### Allow rejoin
 PATCH http://localhost:3004/events/6d427b1c-9a3a-4e19-8cc9-4bbcb1008ab1/allow
-Authorization: Bearer ***REMOVED-JWT***
+Authorization: Bearer REPLACE_ACCESS_TOKEN
 Content-Type: application/json
 
 {
@@ -218,7 +218,7 @@ Content-Type: application/json
 
 ### Basic geo search (required)
 POST http://localhost:3004/events/search
-Authorization: Bearer ***REMOVED-JWT***
+Authorization: Bearer REPLACE_ACCESS_TOKEN
 Content-Type: application/json
 
 {
@@ -231,7 +231,7 @@ Content-Type: application/json
 
 ###
 PATCH  http://localhost:3004/events/70aeb41c-bf17-422f-9a1e-97dd285819a2
-Authorization: Bearer ***REMOVED-JWT***
+Authorization: Bearer REPLACE_ACCESS_TOKEN
 Content-Type: application/json
 
 {
@@ -257,7 +257,7 @@ Content-Type: application/json
 ############################################################
 POST http://localhost:3004/profile/favorites
 Content-Type: application/json
-Authorization: Bearer ***REMOVED-JWT***
+Authorization: Bearer REPLACE_ACCESS_TOKEN
 
 {
   "activityIds": [
@@ -268,7 +268,7 @@ Authorization: Bearer ***REMOVED-JWT***
 ### Get favorite activities
 GET http://localhost:3004/profile/favorites
 Content-Type: application/json
-Authorization: Bearer ***REMOVED-JWT***
+Authorization: Bearer REPLACE_ACCESS_TOKEN
 
 
 
@@ -277,7 +277,7 @@ Authorization: Bearer ***REMOVED-JWT***
 ############################################################
 POST http://localhost:3004/profile/favorites
 Content-Type: application/json
-Authorization: Bearer ***REMOVED-JWT***
+Authorization: Bearer REPLACE_ACCESS_TOKEN
 
 {
   "activityIds": []
@@ -288,7 +288,7 @@ Authorization: Bearer ***REMOVED-JWT***
 ###
 POST http://localhost:3004/chat/cmjr5pz3c000ht8ckf84gurt1/report
 Content-Type: application/json
-Authorization: Bearer ***REMOVED-JWT***
+Authorization: Bearer REPLACE_ACCESS_TOKEN
 
 {
   "reason": "ABUSE",

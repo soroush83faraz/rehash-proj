@@ -2,8 +2,8 @@
 const { io } = require("socket.io-client");
 
 const BACKEND_URL = "http://localhost:3004";
-const TOKEN = "***REMOVED-JWT***";      // your access token
-const CHAT_ID = "513a87d9-6749-4466-b877-162cc5ea7278";  // chat id
+const TOKEN = process.env.TOKEN || "";      // your access token
+const CHAT_ID = process.env.CHAT_ID || "";  // chat id
 
 if (!TOKEN || !CHAT_ID) {
   console.error("Usage: TOKEN=... CHAT_ID=... node scripts/socket-listener.js");
