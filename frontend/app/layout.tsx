@@ -6,8 +6,8 @@ import AppChrome from "@/components/ui/navigation/AppChrome";
 import NavigationTracker from "@/components/ui/navigation/NavigationTracker";
 
 export const metadata: Metadata = {
-  title: "Rehash",
-  description: "Rehash application",
+  title: "Joino",
+  description: "جوینو",
 };
 
 export default function RootLayout({

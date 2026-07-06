@@ -1,6 +1,6 @@
-# gitleaks configuration for the rehash project.
+# gitleaks configuration for the joino project.
 # Run locally with:  gitleaks detect --config .gitleaks.toml --redact --verbose
-title = "rehash gitleaks config"
+title = "joino gitleaks config"
 
 # Start from gitleaks' maintained built-in rule set.
 [extend]

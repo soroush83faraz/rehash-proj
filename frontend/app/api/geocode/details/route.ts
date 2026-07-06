@@ -69,7 +69,7 @@ export async function GET(req: NextRequest) {
   url.searchParams.set("hierarchy", "1");
   url.searchParams.set("keywords", "1");
 
-  const appName = process.env.APP_NAME?.trim() || "Rehash";
+  const appName = process.env.APP_NAME?.trim() || "Joino";
   const publicUrl = process.env.APP_PUBLIC_URL?.trim() || "";
   const contactEmail = process.env.APP_CONTACT_EMAIL?.trim() || "";
   const userAgentParts = [

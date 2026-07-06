@@ -26,7 +26,7 @@ const WelcomePage = () => {
 
           <div className="space-y-3">
             <h1 className="font-display text-5xl font-extrabold tracking-tight text-white">
-              Rehash
+              Joino
             </h1>
             <p className="px-4 leading-relaxed text-white/70">
               با آدم‌های فعال آشنا شو و فعالیت‌های جدید نزدیکت رو پیدا کن
