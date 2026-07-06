@@ -1,5 +1,6 @@
 const nodemailer = require("nodemailer");
 const Kavenegar = require("kavenegar");
+const logger = require("../config/logger");
 
 // ---------------------------
 // Email
@@ -169,6 +170,16 @@ async function sendOtpByIdentifier(parsed, code) {
       code: "INVALID_IDENTIFIER_FORMAT",
       message: "فرمت ایمیل یا شماره معتبر نیست",
     };
+  }
+
+  // Free local/dev delivery: when a real mail/SMS provider isn't reachable
+  // (e.g. the network blocks outbound SMTP), set OTP_DELIVERY=console to print
+  // the code to the server log instead of sending it. Refused in production so
+  // verification codes are never written to logs there.
+  if (process.env.OTP_DELIVERY === "console" && process.env.NODE_ENV !== "production") {
+    const target = parsed.email || parsed.phoneNumber;
+    logger.warn({ target, code }, "[DEV] OTP delivered to console (OTP_DELIVERY=console) — not emailed/texted");
+    return { delivered: "console" };
   }
 
   if (parsed.type === "email") {
