@@ -1,6 +1,7 @@
 {
   "scripts": {
-    "scan:secrets": "gitleaks detect --no-git --config .gitleaks.toml --redact --verbose"
+    "scan:secrets": "gitleaks detect --no-git --config .gitleaks.toml --redact --verbose",
+    "validate:prod": "bash scripts/validate-prod-config.sh"
   },
   "dependencies": {
     "jalaali-js": "^1.2.8"

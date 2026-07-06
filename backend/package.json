@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
-    "test": "prisma validate",
+    "test": "node --test test/*.test.js",
+    "test:schema": "prisma validate",
     "seed": "node prisma/seed.js",
     "seed:local": "DATABASE_URL=postgresql://postgres:postgres@localhost:5433/outdoor_activities node prisma/seed.js",
     "migrate:dev": "prisma migrate dev",

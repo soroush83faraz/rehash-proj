@@ -64,6 +64,9 @@ jobs:
       - name: Generate Prisma client
         run: npx prisma generate
 
+      - name: Run unit tests
+        run: npm test
+
       - name: Apply migrations to a fresh database
         run: npx prisma migrate deploy
 
