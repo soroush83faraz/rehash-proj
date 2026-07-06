@@ -2,6 +2,11 @@ const { message } = require('../../config/prisma.js');
 const eventService = require('./event.service.js');
 const memberService = require("./member.service.js");
 const reviewService = require("./review.service.js")
+const { slidingWindowLimit } = require("../../utils/rateLimiter");
+
+// Per-user throttle for the (expensive, map-driven) search endpoint.
+const SEARCH_RATE_MAX = Number(process.env.EVENTS_SEARCH_RATE_MAX || 60);
+const SEARCH_RATE_WINDOW = Number(process.env.EVENTS_SEARCH_RATE_WINDOW_SEC || 60);
 
 module.exports.addEvent = async (req, res, next) => {
     try {
@@ -52,6 +57,7 @@ module.exports.getEvent = async (req, res, next) => {
 module.exports.searchEvents = async (req, res, next) => {
   try {
     const userId = req.user.id;
+    await slidingWindowLimit(`events:search:${userId}`, SEARCH_RATE_MAX, SEARCH_RATE_WINDOW);
 
     const { location, filter, pagination, fields } = req.body;
 

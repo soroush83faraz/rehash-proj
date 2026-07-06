@@ -44,6 +44,12 @@ const getDistForZoom = (zoom: number): number => {
   return 5;
 };
 
+// --- map events-fetch tuning ---
+const EVENTS_DEBOUNCE_MS = 350;      // wait until the user stops moving before fetching
+const RADIUS_PAD = 1.4;              // fetch a bit wider than the viewport so small pans need no refetch
+const MOVE_REFETCH_FRACTION = 0.5;   // refetch once the center leaves ~half the loaded radius
+const MIN_FETCH_ZOOM = 6;            // below this the area is too broad to usefully fetch
+
 type DateFilter = { from?: string; to?: string } | null;
 type GeocodeResult = {
   id: string;
@@ -250,7 +256,7 @@ export default function MapClient() {
   }, [filterTab, groupedActivities]);
 
   // ---- fetch map events ----
-  const fetchEvents = async (lat: number, lng: number, dist: number) => {
+  const fetchEvents = async (lat: number, lng: number, dist: number, signal?: AbortSignal) => {
     try {
       const body: any = {
         location: { lat, long: lng, dist },
@@ -274,6 +280,7 @@ export default function MapClient() {
       const res = await apiFetch(`/events/search`, {
         method: "POST",
         body: JSON.stringify(body),
+        signal,
       });
       if (!res.ok) return;
       const data: any[] = await res.json();
@@ -304,13 +311,38 @@ export default function MapClient() {
     }
   };
 
+  // Debounce the camera so a flick that fires many "moveend"s becomes one fetch.
+  const debouncedCenter = useDebouncedValue(currentCenter, EVENTS_DEBOUNCE_MS);
+  const eventsAbortRef = useRef<AbortController | null>(null);
+  const lastFetchRef = useRef<{ lat: number; lng: number; dist: number; zoom: number; key: string } | null>(null);
+
   useEffect(() => {
     if (!accessToken) return;
-    fetchEvents(currentCenter.lat, currentCenter.lng, getDistForZoom(currentCenter.zoom));
+    const { lat, lng, zoom } = debouncedCenter;
+    if (zoom < MIN_FETCH_ZOOM) return; // too zoomed out to fetch usefully
+
+    // Refetch only when filters changed, zoom changed a level, or the center
+    // moved beyond ~half the loaded radius — panning within loaded area is free.
+    const key = JSON.stringify({
+      selectedActivities, selectedType, excludePast, memberFilter, isHostOnly, activeDateFilter,
+    });
+    const dist = getDistForZoom(zoom) * RADIUS_PAD;
+    const last = lastFetchRef.current;
+    if (last && last.key === key && Math.abs(zoom - last.zoom) < 1) {
+      const movedDeg = Math.hypot(lat - last.lat, lng - last.lng); // degree-space (matches dist units)
+      if (movedDeg < last.dist * MOVE_REFETCH_FRACTION) return;
+    }
+
+    // Cancel any in-flight search so rapid moves can't pile up or land out of order.
+    eventsAbortRef.current?.abort();
+    const ac = new AbortController();
+    eventsAbortRef.current = ac;
+    lastFetchRef.current = { lat, lng, dist, zoom, key };
+    fetchEvents(lat, lng, dist, ac.signal);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     accessToken,
-    currentCenter,
+    debouncedCenter,
     selectedActivities,
     selectedType,
     excludePast,
