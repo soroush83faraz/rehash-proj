@@ -19,7 +19,9 @@ import { apiFetch } from "@/lib/api";
 import RehashBottomSheet from "@/components/ui/drawer/RehashBottomSheet";
 import { showRehashToast } from "@/components/ui/feedback/rehashToast";
 import { uploadProfileAvatar } from "@/lib/avatarUploader";
-import { Pencil, Camera, Tag } from "lucide-react";
+import { Pencil, Camera } from "lucide-react";
+import { ActivityIcon } from "@/components/ui/icons/Icons";
+import type { ActivityId } from "@/data/activities";
 
 import ReputationRing from "@/components/profile/ReputationRing";
 import CredibilityRibbon from "@/components/profile/CredibilityRibbon";
@@ -373,20 +375,12 @@ export default function ProfilePage() {
               {safeFavoriteActivities.length ? (
                 <div className="-mx-1 flex gap-3 overflow-x-auto px-1 pb-1">
                   {safeFavoriteActivities.map((a) => (
-                    <div key={a.id} className="w-24 shrink-0">
-                      <div className="relative aspect-[3/4] overflow-hidden rounded-[var(--radius-md)] bg-brand ring-1 ring-line">
-                        {a.showcaseImageUrl ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={a.showcaseImageUrl}
-                            alt={a.name}
-                            className="h-full w-full object-cover"
-                          />
-                        ) : (
-                          <div className="flex h-full w-full items-center justify-center">
-                            <Tag className="h-6 w-6 text-accent" />
-                          </div>
-                        )}
+                    <div key={a.id} className="w-20 shrink-0">
+                      <div className="flex aspect-square items-center justify-center rounded-[var(--radius-lg)] bg-haze ring-1 ring-line">
+                        <ActivityIcon
+                          type={a.id as ActivityId}
+                          className="h-10 w-10 text-accent"
+                        />
                       </div>
                       <p className="mt-1.5 truncate text-center text-caption font-medium text-content">
                         {a.name}

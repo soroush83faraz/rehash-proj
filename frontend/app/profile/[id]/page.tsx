@@ -69,43 +69,6 @@ function mapGenderToFa(g: ProfileDetailsApi["gender"]) {
   return "نامشخص";
 }
 
-function getActivityTypeFromName(name: string): ActivityId {
-  const lowerName = name.toLowerCase();
-
-  // مپ کردن نام‌های فعالیت‌ها به type‌های موجود
-  if (lowerName.includes("فوتبال")) return "football";
-  if (lowerName.includes("فوتسال")) return "futsal";
-  if (lowerName.includes("والیبال")) return "volleyball";
-  if (lowerName.includes("بسکتبال")) return "basketball";
-  if (lowerName.includes("بدمینتون")) return "badminton";
-  if (lowerName.includes("تنیس")) return "tennis";
-  if (lowerName.includes("پینگ")) return "pingpong";
-  if (lowerName.includes("دویدن")) return "running";
-  if (lowerName.includes("کوهنوردی") || lowerName.includes("هایکینگ")) return "hiking";
-  if (lowerName.includes("دوچرخه")) return "cycling";
-  if (lowerName.includes("شنا")) return "swimming";
-  if (lowerName.includes("کراس")) return "crossfit";
-  if (lowerName.includes("ژیمناستیک")) return "gymnastics";
-
-  // FUN
-  if (lowerName.includes("کافه") || lowerName.includes("قهوه")) return "cafe_hangout";
-  if (lowerName.includes("کمپ")) return "camping";
-  if (lowerName.includes("سینما")) return "cinema";
-  if (lowerName.includes("دورهمی")) return "gathering";
-  if (lowerName.includes("مافیا")) return "mafia";
-  if (lowerName.includes("پیک")) return "picnic";
-  if (lowerName.includes("پیاده")) return "stroll";
-
-  // INTELLECTUAL
-  if (lowerName.includes("رومیزی") || lowerName.includes("بازی فکری")) return "board_game";
-  if (lowerName.includes("شطرنج")) return "chess";
-  if (lowerName.includes("مطالعه گروهی")) return "group_study";
-  if (lowerName.includes("کتاب")) return "reading";
-  if (lowerName.includes("مکالمه") || lowerName.includes("گفتگو") || lowerName.includes("بحث")) return "discussion";
-
-  return "football"; // fallback
-}
-
 function toViewModel(api: ProfileDetailsApi): ProfileDetailsViewModel {
   const fullName = `${api.firstName ?? ""} ${api.lastName ?? ""}`.trim() || "کاربر";
   const nickname = api.nickname?.trim() || "ثبت نشده";
@@ -253,30 +216,19 @@ function ProfileView({
             </div>
           ) : (
             <div className="-mx-1 flex gap-3 overflow-x-auto px-1 pb-1">
-              {vm.favoriteActivities.map((activity) => {
-                const activityType = getActivityTypeFromName(activity.name);
-                return (
-                  <div key={activity.id} className="w-24 shrink-0">
-                    <div className="relative aspect-[3/4] overflow-hidden rounded-[var(--radius-md)] bg-brand ring-1 ring-line">
-                      {activity.showcaseImageUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={activity.showcaseImageUrl}
-                          alt={activity.name}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center">
-                          <ActivityIcon type={activityType} className="h-6 w-6 text-accent" />
-                        </div>
-                      )}
-                    </div>
-                    <p className="mt-1.5 truncate text-center text-caption font-medium text-content">
-                      {activity.name}
-                    </p>
+              {vm.favoriteActivities.map((activity) => (
+                <div key={activity.id} className="w-20 shrink-0">
+                  <div className="flex aspect-square items-center justify-center rounded-[var(--radius-lg)] bg-haze ring-1 ring-line">
+                    <ActivityIcon
+                      type={activity.id as ActivityId}
+                      className="h-10 w-10 text-accent"
+                    />
                   </div>
-                );
-              })}
+                  <p className="mt-1.5 truncate text-center text-caption font-medium text-content">
+                    {activity.name}
+                  </p>
+                </div>
+              ))}
             </div>
           )}
         </ProfileSection>

@@ -1,22 +1,28 @@
-// app/signup/page.tsx
+// app/(user)/profile/first-login/page.tsx
+// First-login profile completion — rebuilt in the current design system
+// (twilight hero + reputation-ring avatar + filled fields + sticky CTA),
+// matching the profile edit experience. Logic preserved: GET /profile prefill,
+// avatar upload, PATCH /profile, then route into the app.
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import RehashForm, { FieldConfig } from "@/components/ui/forms/rehashform";
-import RehashButton from "@/components/ui/buttons/RehashButton";
-import GenderSelector from "../components/genderselector";
+import { useRouter } from "next/navigation";
 
-import RehashTitle from "@/components/ui/typography/RehashTitle";
-import RehashDescription from "@/components/ui/typography/RehashDescription";
-import RehashLabel from "@/components/ui/typography/RehashLabel";
-import RehashText from "@/components/ui/typography/RehashText";
-import RehashAppBar from "@/components/ui/navigation/RehashAppBar";
+import { DatePicker } from "@heroui/react";
+import { I18nProvider } from "@react-aria/i18n";
+import type { DateValue } from "@internationalized/date";
+import { Camera } from "lucide-react";
 
 import { apiFetch } from "@/lib/api";
 import { showRehashToast } from "@/components/ui/feedback/rehashToast";
-import { useRouter } from "next/navigation";
 import { uploadProfileAvatar } from "@/lib/avatarUploader";
-import { Camera } from "lucide-react";
+
+import RehashAppBar from "@/components/ui/navigation/RehashAppBar";
+import RehashButton from "@/components/ui/buttons/RehashButton";
+import RehashLabel from "@/components/ui/typography/RehashLabel";
+import RehashBottomSheet from "@/components/ui/drawer/RehashBottomSheet";
+import ReputationRing from "@/components/profile/ReputationRing";
+import GenderSelector from "../components/genderselector";
 
 type Gender = "MALE" | "FEMALE" | "none";
 
@@ -26,24 +32,8 @@ type ProfileResponse = {
   nickname?: string;
   birthdate: string | null;
   avatarUrl: string | null;
-  gender: Gender;
+  gender: Gender | "OTHER" | null;
 };
-
-const DEBUG = true;
-
-async function previewResponse(res: Response) {
-  const ct = res.headers.get("content-type") || "";
-  try {
-    if (ct.includes("application/json")) {
-      const j = await res.clone().json();
-      return { kind: "json" as const, value: j };
-    }
-    const t = await res.clone().text();
-    return { kind: "text" as const, value: t.slice(0, 800) };
-  } catch {
-    return { kind: "none" as const, value: null };
-  }
-}
 
 function toYMD(input: string | null | undefined) {
   if (!input) return "";
@@ -51,81 +41,81 @@ function toYMD(input: string | null | undefined) {
   return m ? `${m[1]}-${m[2]}-${m[3]}` : "";
 }
 
-export default function SignupForm() {
-  const formId = "signup-form";
+function formatJalaliDate(iso: string | null | undefined) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(d);
+}
+
+function toGender(g: ProfileResponse["gender"]): Gender {
+  return g === "MALE" || g === "FEMALE" ? g : "none";
+}
+
+function EditField({
+  label,
+  value,
+  onChange,
+  placeholder,
+  required = false,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+  required?: boolean;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <div className="text-label font-semibold text-content">
+        {label}
+        {required && <span className="text-accent"> *</span>}
+      </div>
+      <input
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        className="w-full rounded-[var(--radius-md)] border border-transparent bg-haze px-4 py-3 text-right text-body text-content outline-none transition-colors placeholder:text-content-muted focus:border-accent"
+      />
+    </div>
+  );
+}
+
+export default function FirstLoginPage() {
   const router = useRouter();
 
   const [loading, setLoading] = useState(true);
-  const [profile, setProfile] = useState<ProfileResponse | null>(null);
+  const [saving, setSaving] = useState(false);
 
-  const [showProfileActions, setShowProfileActions] = useState(false);
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [nickname, setNickname] = useState("");
+  const [gender, setGender] = useState<Gender>("none");
+  const [birthdateRaw, setBirthdateRaw] = useState("");
+  const [currentBirthdate, setCurrentBirthdate] = useState<string | null>(null);
+
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string | null>(null);
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+  const [isAvatarSheetOpen, setIsAvatarSheetOpen] = useState(false);
 
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
 
-  const fields: FieldConfig[] = [
-    {
-      kind: "input",
-      name: "firstName",
-      label: "نام",
-      placeholder: "نام خود را وارد کنید",
-      type: "text",
-      autoComplete: "name",
-      errorMessage: "نام الزامی است",
-    },
-    {
-      kind: "input",
-      name: "lastName",
-      label: "نام خانوادگی (اختیاری)",
-      placeholder: "در صورت تمایل وارد کنید",
-      type: "text",
-      isRequired: false,
-      autoComplete: "family-name",
-      errorMessage: "نام خانوادگی الزامی است",
-    },
-    {
-      kind: "input",
-      name: "nickname",
-      label: "نام نمایشی",
-      placeholder: "نامی که دیگران در برنامه مشاهده میکنند",
-      type: "text",
-      autoComplete: "name",
-      errorMessage: "نام الزامی است",
-    },
-    {
-      kind: "datePicker",
-      name: "birthday",
-      label: "تاریخ تولد (اختیاری)",
-      variant: "bordered",
-      color: "success",
-      isRequired: false,
-    },
-  ];
-
-  // ✅ IMPORTANT: return Promise<void> so it can be used as afterUpload callback
-  const fetchProfile = async (): Promise<void> => {
-    if (DEBUG) console.log("[SignupPage] GET /profile start");
+  const fetchProfile = async () => {
     const res = await apiFetch("/profile", { method: "GET" });
-    if (DEBUG)
-      console.log("[SignupPage] GET /profile resp", res.status, res.ok);
-
-    const preview = await previewResponse(res);
-    if (DEBUG) console.log("[SignupPage] GET /profile preview", preview);
-
-    if (!res.ok) {
-      throw new Error(
-        typeof preview.value === "string"
-          ? preview.value
-          : "GET /profile failed"
-      );
-    }
-
+    if (!res.ok) throw new Error("GET /profile failed");
     const data = (await res.json()) as ProfileResponse;
-    if (DEBUG) console.log("[SignupPage] GET /profile parsed", data);
-
-    setProfile(data);
+    setFirstName(data.firstName ?? "");
+    setLastName(data.lastName ?? "");
+    setNickname(data.nickname ?? "");
+    setGender(toGender(data.gender));
+    setCurrentBirthdate(data.birthdate ?? null);
+    setAvatarUrl(data.avatarUrl ?? null);
   };
 
   useEffect(() => {
@@ -133,259 +123,229 @@ export default function SignupForm() {
       try {
         setLoading(true);
         await fetchProfile();
-      } catch (e) {
-        if (DEBUG) console.error("[SignupPage] GET /profile error", e);
-        showRehashToast({
-          type: "error",
-          message: "خطا در دریافت اطلاعات پروفایل",
-        });
+      } catch {
+        showRehashToast({ type: "error", message: "خطا در دریافت اطلاعات پروفایل" });
       } finally {
         setLoading(false);
       }
     })();
-
     return () => {
       if (avatarPreviewUrl) URL.revokeObjectURL(avatarPreviewUrl);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const pickAvatarFile = async (file?: File | null) => {
+  // Upload the avatar without refetching the whole profile, so in-progress
+  // typing in the form fields is never wiped underneath the user.
+  const onPickAvatarFile = async (file?: File | null) => {
     if (!file) return;
-
+    setIsAvatarSheetOpen(false);
     if (avatarPreviewUrl) URL.revokeObjectURL(avatarPreviewUrl);
-    const localUrl = URL.createObjectURL(file);
-    setAvatarPreviewUrl(localUrl);
-
+    setAvatarPreviewUrl(URL.createObjectURL(file));
     setIsUploadingAvatar(true);
     try {
-      // ✅ afterUpload must be () => void | Promise<void>
-      await uploadProfileAvatar(file, { afterUpload: fetchProfile });
-      showRehashToast({ message: "تصویر پروفایل ذخیره شد", type: "success" });
+      const { avatarUrl: uploaded } = await uploadProfileAvatar(file);
+      if (uploaded) setAvatarUrl(uploaded);
+      showRehashToast({ type: "success", message: "تصویر پروفایل ذخیره شد." });
     } catch (e: any) {
       showRehashToast({
-        message: e?.message || "آپلود تصویر انجام نشد",
         type: "error",
+        message: e?.message || "آپلود تصویر انجام نشد. دوباره تلاش کنید.",
       });
     } finally {
       setIsUploadingAvatar(false);
-      setShowProfileActions(false);
     }
   };
 
-  const handleFormSubmit = async (
-    values: Record<string, FormDataEntryValue>
-  ) => {
-    const firstName = String(values.firstName || "").trim();
-    const lastName = String(values.lastName || "").trim();
-    const nickname = String(values.nickname || "").trim();
-    const rawGender = String(values.gender || "").trim();
-    const birthdayRaw = values.birthday ? String(values.birthday) : undefined;
-
-    if (!firstName || !nickname) {
-      showRehashToast({
-        message: "نام و نام نمایشی الزامی هستند",
-        type: "error",
-      });
+  const save = async () => {
+    const fn = firstName.trim();
+    const nn = nickname.trim();
+    if (!fn || !nn) {
+      showRehashToast({ type: "error", message: "نام و نام نمایشی الزامی هستند" });
       return;
     }
-
-    const genderForPayload: string | null =
-      !rawGender || rawGender === "none" ? null : rawGender;
-
-    // ✅ PATCH /profile (NOT PUT)
-    const body: Record<string, unknown> = {
-      firstName,
-      lastName: lastName || null,
-      nickname,
-      gender: genderForPayload,
-      birthdate: birthdayRaw ? toYMD(birthdayRaw) : null,
-    };
-
-    if (DEBUG) console.log("[SignupPage] PATCH /profile body", body);
-
-    const res = await apiFetch("/profile", {
-      method: "PATCH",
-      body: JSON.stringify(body),
-    });
-
-    const ct = res.headers.get("content-type") || "";
-    const errorPayload = !res.ok
-      ? ct.includes("application/json")
-        ? await res
-            .clone()
-            .json()
-            .catch(() => null)
-        : await res
-            .clone()
-            .text()
-            .catch(() => "")
-      : null;
-
-    if (DEBUG)
-      console.log("[SignupPage] PATCH /profile resp", {
-        ok: res.ok,
-        status: res.status,
-        errorPayload,
-      });
-
-    if (!res.ok) {
-      showRehashToast({
-        message:
-          typeof errorPayload === "string"
-            ? errorPayload
-            : (errorPayload as any)?.error ||
-              (errorPayload as any)?.message ||
-              "خطا در به‌روزرسانی پروفایل",
-        type: "error",
-      });
-      return;
-    }
-
-    // Refresh local profile view (optional but nice)
+    setSaving(true);
     try {
-      await fetchProfile();
-    } catch {}
+      const g = gender === "none" ? undefined : gender;
+      const bd = toYMD(birthdateRaw || currentBirthdate);
+      const body: Record<string, unknown> = {
+        firstName: fn,
+        lastName: lastName.trim() || null,
+        nickname: nn,
+      };
+      if (g) body.gender = g;
+      if (bd) body.birthdate = bd;
 
-    showRehashToast({ message: "پروفایل با موفقیت ذخیره شد", type: "success" });
-    router.push("/");
+      const res = await apiFetch("/profile", {
+        method: "PATCH",
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) throw new Error("PATCH /profile failed");
+
+      showRehashToast({ type: "success", message: "پروفایل با موفقیت ذخیره شد." });
+      router.push("/");
+    } catch {
+      showRehashToast({ type: "error", message: "خطا در به‌روزرسانی پروفایل" });
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const avatarSrc =
-    avatarPreviewUrl ||
-    profile?.avatarUrl ||
-    "https://placehold.co/128x128/png?text=%20";
+  const displayAvatar = avatarPreviewUrl || avatarUrl || null;
+  const initial = (nickname.trim() || firstName.trim() || "U").charAt(0).toUpperCase();
 
   return (
-    <main className="min-h-screen bg-canvas" dir="rtl">
-      <RehashAppBar variant="surface" backHref="/login" title="تکمیل پروفایل" />
-      <div className="flex justify-center px-4 py-6">
-      <div className="w-full max-w-sm rounded-2xl border border-line bg-surface p-6 shadow-sm">
-        <RehashTitle className="mb-4 text-center text-xl font-semibold">
-          تکمیل پروفایل کاربر
-        </RehashTitle>
+    <div dir="rtl" className="min-h-dvh bg-canvas pb-32">
+      {/* ---------------- Twilight hero ---------------- */}
+      <header
+        className="relative overflow-hidden rounded-b-[var(--radius-xl)] pb-7 shadow-elev-2"
+        style={{ background: "var(--grad-twilight)" }}
+      >
+        <RehashAppBar variant="glass" title="تکمیل پروفایل" backHref="/login" />
 
-        <RehashDescription className="mb-4 text-center text-sm leading-relaxed">
-          لطفا اطلاعات پایه‌ای پروفایل خود را تکمیل نمایید. نام و نام نمایشی
-          الزامی و بقیه‌ی فیلدها اختیاری هستند.
-        </RehashDescription>
-
-        {/* Profile picture selector */}
-        <div className="mb-6 flex flex-col items-center">
+        <div className="mt-1 flex flex-col items-center px-6 text-center">
           <div className="relative">
-            <div className="h-24 w-24 overflow-hidden rounded-full bg-elevated ring-2 ring-gold-400">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={avatarSrc}
-                alt="avatar"
-                className="h-full w-full object-cover"
-              />
-            </div>
-
-            <RehashButton
+            <ReputationRing rating={null} avatarUrl={displayAvatar} initial={initial} size={104} />
+            <button
               type="button"
-              text=""
-              customColor="green"
-              isFullWidth={false}
-              customSize="small"
-              isDisabled={isUploadingAvatar || loading}
-              onPress={() => setShowProfileActions(true)}
+              onClick={() => setIsAvatarSheetOpen(true)}
+              disabled={isUploadingAvatar || loading}
+              className="absolute -bottom-1 left-0 flex h-9 w-9 items-center justify-center rounded-full bg-accent text-on-accent shadow-elev-2 transition-transform active:scale-95 disabled:opacity-60"
               aria-label="انتخاب تصویر پروفایل"
-              className="absolute -bottom-1 -left-1 flex h-9 w-9 min-w-0 items-center justify-center rounded-full bg-accent text-on-accent shadow-md p-0"
-              startContent={<Camera className="h-4 w-4" />}
-            />
+            >
+              <Camera className="h-[18px] w-[18px]" />
+            </button>
           </div>
 
-          <div className="w-full mt-4">
-            <RehashLabel required={false} center>
-              تصویر پروفایل (اختیاری)
-            </RehashLabel>
-          </div>
+          <h1 className="mt-4 font-display text-title font-extrabold text-white">
+            خوش آمدید
+          </h1>
+          <p className="mt-1.5 max-w-xs text-caption leading-relaxed text-white/70">
+            برای شروع، اطلاعات پایه‌ای پروفایل خود را کامل کنید. نام و نام نمایشی
+            الزامی و بقیه اختیاری هستند.
+          </p>
         </div>
+      </header>
 
-        <div suppressHydrationWarning>
-          <RehashForm
-            fields={fields}
-            formId={formId}
-            className="w-full flex flex-col gap-4"
-            logOnSubmit
-            onSubmit={handleFormSubmit}
+      {/* ---------------- Body ---------------- */}
+      <div className="mx-auto mt-5 max-w-md space-y-5 px-4">
+        <div className="rounded-[var(--radius-xl)] bg-surface p-4 shadow-elev-1 space-y-4">
+          <EditField
+            label="نام"
+            value={firstName}
+            onChange={setFirstName}
+            placeholder="نام خود را وارد کنید"
+            required
           />
-          <GenderSelector formId={formId} />
-        </div>
-
-        <div className="w-full mt-6">
-          <RehashButton
-            text={loading ? "..." : "تایید"}
-            customColor="green"
-            customSize="medium"
-            type="submit"
-            form={formId}
+          <EditField
+            label="نام خانوادگی"
+            value={lastName}
+            onChange={setLastName}
+            placeholder="در صورت تمایل وارد کنید"
           />
-        </div>
+          <EditField
+            label="نام نمایشی"
+            value={nickname}
+            onChange={setNickname}
+            placeholder="نامی که دیگران مشاهده می‌کنند"
+            required
+          />
 
-        {/* Hidden inputs */}
-        <input
-          ref={cameraInputRef}
-          type="file"
-          accept="image/*"
-          capture="environment"
-          className="hidden"
-          onChange={(e) => pickAvatarFile(e.target.files?.[0])}
-        />
-        <input
-          ref={galleryInputRef}
-          type="file"
-          accept="image/*"
-          className="hidden"
-          onChange={(e) => pickAvatarFile(e.target.files?.[0])}
-        />
-
-        {/* Bottom sheet */}
-        {showProfileActions && (
           <div>
-            <div
-              className="fixed inset-0 bg-navy-950/50 z-40"
-              onClick={() => setShowProfileActions(false)}
-            />
-
-            <div className="fixed inset-x-0 bottom-0 z-50 rounded-t-2xl bg-elevated p-4 shadow-lg" dir="rtl">
-              <div className="mx-auto mb-3 h-1 w-12 rounded-full bg-line" />
-              <RehashText className="mb-3 text-center" size="sm" muted>
-                انتخاب تصویر پروفایل
-              </RehashText>
-
-              <div className="flex flex-col gap-2 text-sm">
-                <RehashButton
-                  type="button"
-                  text={
-                    isUploadingAvatar ? "در حال آپلود..." : "باز کردن دوربین"
+            <RehashLabel required={false}>تاریخ تولد (اختیاری)</RehashLabel>
+            <div className="mt-2" dir="ltr">
+              <I18nProvider locale="fa-IR-u-ca-persian">
+                <DatePicker
+                  className="w-full"
+                  classNames={{ label: "text-content" }}
+                  name="birthdate"
+                  aria-label="تاریخ تولد"
+                  labelPlacement="inside"
+                  variant="bordered"
+                  color="primary"
+                  granularity="day"
+                  onChange={(date: DateValue | null) =>
+                    setBirthdateRaw(date ? date.toString() : "")
                   }
-                  customColor="white"
-                  isBordered
-                  customSize="medium"
-                  isFullWidth
-                  isDisabled={isUploadingAvatar}
-                  onPress={() => cameraInputRef.current?.click()}
+                  validationBehavior="native"
                 />
-                <RehashButton
-                  type="button"
-                  text={
-                    isUploadingAvatar ? "در حال آپلود..." : "انتخاب از گالری"
-                  }
-                  customColor="white"
-                  isBordered
-                  customSize="medium"
-                  isFullWidth
-                  isDisabled={isUploadingAvatar}
-                  onPress={() => galleryInputRef.current?.click()}
-                />
-              </div>
+              </I18nProvider>
+              {currentBirthdate && (
+                <p className="mt-1 text-micro text-content-muted">
+                  فعلی: {formatJalaliDate(currentBirthdate)}
+                </p>
+              )}
             </div>
           </div>
-        )}
+
+          <GenderSelector
+            formId="first-login-form"
+            defaultValue={gender}
+            onChange={(g: Gender) => setGender(g)}
+          />
+        </div>
       </div>
+
+      {/* ---------------- Sticky CTA (chrome is hidden here → pin to bottom) ---------------- */}
+      <div className="fixed inset-x-0 bottom-0 z-20 flex justify-center">
+        <div className="w-full max-w-md border-t border-line bg-surface px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+          <RehashButton
+            text={saving ? "در حال ذخیره..." : "تکمیل و ورود"}
+            onPress={save}
+            isLoading={saving}
+            isDisabled={loading}
+            customSize="medium"
+            className="rounded-2xl font-semibold text-[1.05rem]"
+          />
+        </div>
       </div>
-    </main>
+
+      {/* hidden file inputs */}
+      <input
+        ref={cameraInputRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        className="hidden"
+        onChange={(e) => onPickAvatarFile(e.target.files?.[0])}
+      />
+      <input
+        ref={galleryInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(e) => onPickAvatarFile(e.target.files?.[0])}
+      />
+
+      {/* avatar source sheet */}
+      <RehashBottomSheet
+        isOpen={isAvatarSheetOpen}
+        onClose={() => setIsAvatarSheetOpen(false)}
+        contentClassName="bg-elevated"
+      >
+        <div className="space-y-3" dir="rtl">
+          <div className="text-subhead font-bold text-content">انتخاب تصویر پروفایل</div>
+          <div className="grid grid-cols-2 gap-3">
+            <RehashButton
+              text="دوربین"
+              type="button"
+              isFullWidth
+              customColor="green"
+              isDisabled={isUploadingAvatar}
+              onClick={() => cameraInputRef.current?.click()}
+            />
+            <RehashButton
+              text="گالری"
+              type="button"
+              isFullWidth
+              customColor="white"
+              isBordered
+              isDisabled={isUploadingAvatar}
+              onClick={() => galleryInputRef.current?.click()}
+            />
+          </div>
+        </div>
+      </RehashBottomSheet>
+    </div>
   );
 }

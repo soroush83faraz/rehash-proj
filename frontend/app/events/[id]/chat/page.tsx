@@ -993,9 +993,10 @@ export default function EventChatPage() {
                       const openUp = menuOpenUpForId === m.id;
 
                       const sender = m.sender ?? normalizeSender(undefined);
-                      const profileId = sender.profileId || "";
-                      const profileHref = profileId
-                        ? `/profile/${profileId}`
+                      // Public profile route is keyed by EventMember id, not the
+                      // sender's Profile id — the message already carries memberId.
+                      const profileHref = m.memberId
+                        ? `/profile/${m.memberId}`
                         : "#";
 
                       const isFlashed = flashMessageId === m.id;
