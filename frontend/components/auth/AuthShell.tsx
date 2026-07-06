@@ -90,7 +90,7 @@ export default function AuthShell({
 
         <div className="space-y-2">
           <p className="font-display text-2xl font-extrabold tracking-tight text-white">
-            Rehash
+            Joino
           </p>
           <motion.h1
             initial={reduce ? false : { opacity: 0, y: 8 }}
