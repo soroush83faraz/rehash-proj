@@ -12,6 +12,9 @@ const transporter = nodemailer.createTransport({
     user: process.env.SMTP_USER,
     pass: process.env.SMTP_PASS,
   },
+  // Force IPv4 — some hosts resolve smtp.gmail.com to IPv6 but have no IPv6
+  // route (ENETUNREACH), which breaks OTP email delivery.
+  family: 4,
   // Bound the SMTP handshake/transfer so a hung mail server can't stall the
   // HTTP request that triggered the send.
   connectionTimeout: 10000, // ms to establish the TCP connection

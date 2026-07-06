@@ -1,4 +1,10 @@
 // src/server.js
+// Prefer IPv4 in DNS resolution. Some hosts return AAAA (IPv6) records for
+// external services (e.g. smtp.gmail.com) but have no IPv6 route, so outbound
+// connections fail with ENETUNREACH — which silently breaks OTP email. Resolving
+// IPv4-first avoids that failure mode. Must run before any outbound connection.
+require("dns").setDefaultResultOrder("ipv4first");
+
 // Load + validate environment BEFORE anything else reads process.env
 // (config/redis, config/prisma, etc. read env at require-time).
 const { validateEnv } = require("./config/env");
