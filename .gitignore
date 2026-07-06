@@ -40,3 +40,8 @@ docker-compose.override.yml
 
 # Backend uploads
 backend/uploads/
+
+# Local agent / AI tooling (Claude Code, etc.) — not part of the app
+.claude/
+.agents/
+skills-lock.json
