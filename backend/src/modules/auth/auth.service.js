@@ -119,13 +119,13 @@ module.exports.createPendingUser = async (identifier, password) => {
     };
   }
 
+  // Overwrite an UNVERIFIED pending registration instead of blocking it.
+  // Previously a failed/timed-out OTP send left the email/phone stuck on
+  // ALREADY_PENDING with no recovery path; deleting the stale row lets the
+  // user retry registration immediately.
   const existingPending = await checkExistingPending(email, phoneNumber);
   if (existingPending) {
-    throw {
-      status: 400,
-      code: "ALREADY_PENDING",
-      message: "کاربر با این مشخصات در انتظار تایید است"
-    };
+    await prisma.pendingUser.delete({ where: { id: existingPending.id } });
   }
 
   const passwordHash = await hashInput(password);
