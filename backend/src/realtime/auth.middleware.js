@@ -24,5 +24,9 @@ module.exports = function socketRequireAuth(socket, next) {
 
   // mirror req.user from Express
   socket.user = { id: result.payload.userId };
+  // socket.data is what RemoteSocket exposes (used for room eviction + periodic
+  // revalidation): keep the userId and the full payload (for iat/exp/jti).
+  socket.data.userId = result.payload.userId;
+  socket.data.payload = result.payload;
   next();
 };

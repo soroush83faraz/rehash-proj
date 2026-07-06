@@ -1,6 +1,7 @@
 const prisma = require('../../config/prisma.js');
 const { computeEventState, MAX_DURATION_MIN, DEFAULT_DURATION_MS } = require("./event.utils.js");
 const { Prisma } = require("@prisma/client");
+const { evictUserFromChat, evictAllFromChat } = require("../../realtime/chat.publisher");
 
 // Validate a mandatory event duration (minutes): positive integer, at most 24h.
 function cleanDurationMinutes(value) {
@@ -851,6 +852,12 @@ module.exports.leaveEvent = async (eventId, userId) => {
     },
   });
 
+  // Stop delivering realtime chat to a user who left this event.
+  try {
+    const chat = await prisma.chat.findUnique({ where: { eventId }, select: { id: true } });
+    if (chat) await evictUserFromChat(chat.id, userId);
+  } catch (_) { /* best-effort */ }
+
   return { message: 'با موفقیت از رویداد خارج شدید' };
 };
 
@@ -870,6 +877,12 @@ module.exports.endEvent = async (eventId, userId) => {
     where: { id: eventId },
     data: { hasEnded: true},
   });
+
+  // Event ended → chat is read-only; clear everyone out of the realtime room.
+  try {
+    const chat = await prisma.chat.findUnique({ where: { eventId }, select: { id: true } });
+    if (chat) await evictAllFromChat(chat.id);
+  } catch (_) { /* best-effort */ }
 
   return { message: "رویداد با موفقیت پایان یافت", hasEnded: true, state: "ENDED" };
 };

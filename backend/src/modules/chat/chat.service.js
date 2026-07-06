@@ -13,10 +13,14 @@
 // - POST /chat/:chatId/messages  (or /chat/:chatId/sendMessage if you prefer)
 const prisma = require("../../config/prisma");
 const { computeEventState } = require("../event/event.utils.js");
+const { slidingWindowLimit } = require("../../utils/rateLimiter");
 
 const MAX_MESSAGE_LEN = 2000;
 const DEFAULT_LIMIT = 30;
 const MAX_LIMIT = 100;
+// Chat send flood protection (per user, per chat) — env-configurable.
+const CHAT_SEND_MAX = Number(process.env.CHAT_SEND_MAX || 10);
+const CHAT_SEND_WINDOW = Number(process.env.CHAT_SEND_WINDOW_SEC || 10);
 
 // Reply preview snippet length
 const REPLY_SNIPPET_LEN = 80;
@@ -202,6 +206,9 @@ exports.getMessages = async ({ userId, chatId, query }) => {
 module.exports.sendMessage = async ({ userId, chatId, body }) => {
   const chat = await requireChat(chatId);
   const member = await requireActiveMember({ userId, eventId: chat.eventId });
+
+  // Flood protection: cap messages per user per chat (throws 429 LIMIT_EXCEEDED).
+  await slidingWindowLimit(`chat:send:${chat.id}:${userId}`, CHAT_SEND_MAX, CHAT_SEND_WINDOW);
 
   // Once the event has ended, the chat is read-only — history stays visible via
   // getMessages, but no new messages can be posted.

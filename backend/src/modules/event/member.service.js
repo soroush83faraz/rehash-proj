@@ -1,4 +1,5 @@
 const prisma = require('../../config/prisma')
+const { evictUserFromChat } = require("../../realtime/chat.publisher");
 
 
 
@@ -52,7 +53,13 @@ module.exports.removeMember = async (eventId, userId, memberId)=>{
             removedAt: new Date(),
         }
     })
-    
+
+    // Stop delivering realtime chat to the removed member.
+    try {
+        const chat = await prisma.chat.findUnique({ where: { eventId }, select: { id: true } });
+        if (chat) await evictUserFromChat(chat.id, member.userId);
+    } catch (_) { /* best-effort */ }
+
     return{ message: "کاربر با موفقیت حذف شد" }
 };
 
