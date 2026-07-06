@@ -1,0 +1,31 @@
+# Raw-IP first-deploy exposure — apply ON TOP of base + prod:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.ip.yml up --build -d
+#
+# Why this file exists:
+#  - The stack is designed to sit behind a TLS reverse proxy, so the frontend
+#    (always) and backend (via prod.yml) bind to 127.0.0.1 only — unreachable at
+#    http://<SERVER_IP>. Until we put Caddy in front, we publish them directly.
+#  - Compose APPENDS `ports` lists across -f files, so prod.yml's
+#    "127.0.0.1:3004:3004" does NOT replace the base "3004:3004" — both are
+#    emitted and collide on host port 3004. The `!override` tag REPLACES the
+#    accumulated list instead of appending, fixing that.
+#
+# Public (0.0.0.0): frontend :3000 (app), backend :3004 (API), MinIO :9000
+# (serves the anonymous-download avatar bucket only).
+# Private (127.0.0.1): Postgres :5433, Redis :16379, MinIO console :9001 — kept
+# loopback by the base files; do NOT expose these.
+#
+# NOTE: this is an HTTP-only, no-domain testing exposure. Swap it for a reverse
+# proxy (Caddy) + HTTPS before onboarding real users.
+services:
+  backend:
+    ports: !override
+      - "3004:3004"
+  frontend:
+    ports: !override
+      - "3000:3000"
+  minio:
+    ports: !override
+      - "9000:9000"
+      - "127.0.0.1:9001:9001"
