@@ -84,7 +84,7 @@ export default function EventForm({
   };
 
   return (
-    <div dir="rtl" className="min-h-screen bg-canvas pb-32">
+    <div dir="rtl" className="min-h-screen bg-canvas pb-32 md:pr-60">
       {/* modern sticky app-bar (back + title) */}
       <RehashAppBar title={hero.title} backHref={hero.backHref} sticky />
 
@@ -111,7 +111,7 @@ export default function EventForm({
       </div>
 
       {/* fields — labeled, filled controls (clearly distinct, uniform) */}
-      <div className="mx-auto mt-8 max-w-md space-y-5 px-5">
+      <div className="mx-auto mt-8 max-w-2xl space-y-5 px-5">
         <Field id="name" label="نام رویداد" required error={errors.name}>
           <input
             aria-label="نام رویداد"

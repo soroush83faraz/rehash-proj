@@ -228,7 +228,7 @@ export default function FirstLoginPage() {
       </header>
 
       {/* ---------------- Body ---------------- */}
-      <div className="mx-auto mt-5 max-w-md space-y-5 px-4">
+      <div className="mx-auto mt-5 max-w-lg space-y-5 px-4">
         <div className="rounded-[var(--radius-xl)] bg-surface p-4 shadow-elev-1 space-y-4">
           <EditField
             label="نام"
@@ -288,7 +288,7 @@ export default function FirstLoginPage() {
 
       {/* ---------------- Sticky CTA (chrome is hidden here → pin to bottom) ---------------- */}
       <div className="fixed inset-x-0 bottom-0 z-20 flex justify-center">
-        <div className="w-full max-w-md border-t border-line bg-surface px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+        <div className="w-full max-w-lg border-t border-line bg-surface px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
           <RehashButton
             text={saving ? "در حال ذخیره..." : "تکمیل و ورود"}
             onPress={save}

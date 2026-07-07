@@ -338,7 +338,7 @@ function EventsTab({
 
   return (
     <div>
-      <div className="space-y-3">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {visible.map((ev) => (
           <MyEventCard key={ev.id} ev={ev} />
         ))}
@@ -498,7 +498,7 @@ export default function MyEventsPage() {
       />
 
       {/* segmented tabs */}
-      <div className="px-4 pt-3">
+      <div className="mx-auto w-full max-w-5xl px-4 pt-3">
         <div className="flex rounded-full border border-line bg-haze p-1">
           {(
             [
@@ -527,7 +527,7 @@ export default function MyEventsPage() {
       </div>
 
       {/* tab bodies — both mounted; inactive is hidden so its data/scroll is preserved */}
-      <div className="flex-1 px-4 pb-28 pt-4 md:pb-8">
+      <div className="mx-auto w-full max-w-5xl flex-1 px-4 pb-28 pt-4 md:pb-8">
         <div className={tab === "UPCOMING" ? "" : "hidden"}>
           <EventsTab
             filters={filtersFor("UPCOMING")}

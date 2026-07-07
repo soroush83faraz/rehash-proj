@@ -100,7 +100,9 @@ export default function EventDetailsPage() {
       className="relative w-full bg-canvas md:pr-60"
       style={{ height: "calc(100dvh - var(--nav-h))" }}
     >
-      <div className="h-full">
+      {/* Desktop: center the detail in a comfortable reading column instead of
+          stretching hero/body/CTA across the whole viewport. */}
+      <div className="mx-auto h-full max-w-2xl">
         <EventDetailsCard {...details} />
       </div>
     </div>

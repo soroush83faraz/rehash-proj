@@ -55,11 +55,13 @@ export default function SettingsPage() {
     <div dir="rtl" className="min-h-dvh bg-canvas pb-28 md:pb-10 md:pr-60">
       {/* compact hero */}
       <header className="px-5 pb-6 pt-6" style={{ background: "var(--grad-twilight)" }}>
-        <h1 className="font-display text-title font-extrabold text-white">تنظیمات</h1>
-        <p className="mt-1 text-caption text-white/60">حساب و ترجیحات برنامه</p>
+        <div className="mx-auto max-w-2xl">
+          <h1 className="font-display text-title font-extrabold text-white">تنظیمات</h1>
+          <p className="mt-1 text-caption text-white/60">حساب و ترجیحات برنامه</p>
+        </div>
       </header>
 
-      <div className="mx-auto max-w-md space-y-4 px-4 pt-5">
+      <div className="mx-auto max-w-2xl space-y-4 px-4 pt-5">
         {/* preferences */}
         <section className="overflow-hidden rounded-[var(--radius-xl)] bg-surface shadow-elev-1">
           <Row

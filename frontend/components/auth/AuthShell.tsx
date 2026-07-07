@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { MapPin } from "lucide-react";
 import LivingPin from "@/components/ui/brand/LivingPin";
@@ -35,24 +35,6 @@ export default function AuthShell({
   children,
 }: AuthShellProps) {
   const reduce = useReducedMotion();
-  const sheetRef = useRef<HTMLElement>(null);
-  const [sheetTop, setSheetTop] = useState<number | null>(null);
-
-  // Anchor the pin-buddies to the top lip of the rising sheet so they peek over
-  // it. offsetTop ignores the sheet's entry transform, so it stays stable.
-  useEffect(() => {
-    const el = sheetRef.current;
-    if (!el) return;
-    const measure = () => setSheetTop(el.offsetTop);
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    window.addEventListener("resize", measure);
-    return () => {
-      ro.disconnect();
-      window.removeEventListener("resize", measure);
-    };
-  }, []);
 
   const Back = () => {
     if (backHref) {
@@ -82,56 +64,55 @@ export default function AuthShell({
 
       <Back />
 
-      {/* Brand + greeting (compact — the troupe is the hero below) */}
-      <div className="relative z-10 flex flex-1 flex-col items-center justify-start gap-4 px-6 pt-10 text-center">
-        <LivingPin size={56} fill={pinFill} groundRing>
-          {icon ?? <MapPin className="h-7 w-7" strokeWidth={2.4} />}
-        </LivingPin>
+      {/* Greeting + troupe share the space above the sheet as FLEX SIBLINGS, so
+          they can never overlap (the old absolute-positioned troupe collided
+          with the greeting text on short screens / iPhone SE). On short
+          viewports they compress toward the sheet and scale down instead. */}
+      <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-between gap-2 px-6 pt-9 text-center [@media(max-height:720px)]:pt-5">
+        <div className="flex flex-col items-center gap-3 [@media(max-height:760px)]:gap-2">
+          <span className="[@media(max-height:640px)]:hidden">
+            <LivingPin size={56} fill={pinFill} groundRing>
+              {icon ?? <MapPin className="h-7 w-7" strokeWidth={2.4} />}
+            </LivingPin>
+          </span>
 
-        <div className="space-y-2">
-          <p className="font-display text-2xl font-extrabold tracking-tight text-white">
-            Joino
-          </p>
-          <motion.h1
-            initial={reduce ? false : { opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4, ease: [0.19, 1, 0.22, 1] }}
-            className="font-display text-3xl font-extrabold leading-tight text-white"
-          >
-            {title}
-          </motion.h1>
-          {subtitle && (
-            <p className="mx-auto max-w-xs leading-relaxed text-white/70">
-              {subtitle}
+          <div className="space-y-1.5">
+            <p className="font-display text-xl font-extrabold tracking-tight text-white [@media(max-height:600px)]:hidden">
+              Joino
             </p>
-          )}
+            <motion.h1
+              initial={reduce ? false : { opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, ease: [0.19, 1, 0.22, 1] }}
+              className="font-display text-3xl font-extrabold leading-tight text-white [@media(max-height:760px)]:text-2xl [@media(max-height:600px)]:text-xl"
+            >
+              {title}
+            </motion.h1>
+            {subtitle && (
+              <p className="mx-auto max-w-xs text-sm leading-relaxed text-white/70 [@media(max-height:720px)]:hidden">
+                {subtitle}
+              </p>
+            )}
+          </div>
+        </div>
+
+        {/* the troupe stands on the sheet's top lip (feet tucked behind it) */}
+        <div
+          aria-hidden
+          className="w-full max-w-md origin-bottom -mb-0.5 [@media(max-height:820px)]:scale-90 [@media(max-height:680px)]:scale-[0.72]"
+        >
+          <motion.div
+            initial={reduce ? false : { opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.15 }}
+          >
+            <AuthBuddies scale={0.82} />
+          </motion.div>
         </div>
       </div>
 
-      {/* The troupe stands on the sheet's top lip (behind the greeting text) */}
-      {sheetTop != null && (
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-x-0 z-[5] flex justify-center px-6"
-          style={{ top: sheetTop }}
-        >
-          {/* static wrapper stands them on the lip; motion.div only fades in
-              (keeping framer's transform off the translate we depend on) */}
-          <div className="w-full max-w-md -translate-y-[calc(100%-2px)]">
-            <motion.div
-              initial={reduce ? false : { opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.15 }}
-            >
-              <AuthBuddies scale={0.82} />
-            </motion.div>
-          </div>
-        </div>
-      )}
-
       {/* Rising light sheet with the form */}
       <motion.section
-        ref={sheetRef}
         initial={reduce ? false : { y: 48, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ duration: 0.45, ease: [0.19, 1, 0.22, 1] }}
