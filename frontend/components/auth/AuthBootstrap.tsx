@@ -2,39 +2,28 @@
 
 import { useEffect } from "react";
 import { useAuthStore } from "@/store/auth";
-
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:3004";
+import { refreshTokenOnce } from "@/lib/api";
 
 /**
  * The auth store is in-memory only, so after a reload there's no access token
  * even when the httpOnly refresh cookie is still valid. On mount we silently
  * exchange the refresh cookie for an access token so gated data (activities,
  * events, profile) loads without forcing a re-login.
+ *
+ * IMPORTANT: this goes through apiFetch's single-flight `refreshTokenOnce` (NOT
+ * a separate fetch), so if the page also fires gated API calls on mount they all
+ * share ONE /auth/refresh. Two concurrent refreshes would make the backend's
+ * rotation reuse-detection revoke the whole token family and log the user out.
  */
 export default function AuthBootstrap() {
   const accessToken = useAuthStore((s) => s.accessToken);
-  const setAuth = useAuthStore((s) => s.setAuth);
 
   useEffect(() => {
     if (accessToken) return; // already have one (e.g. just logged in)
-    let alive = true;
-    (async () => {
-      try {
-        const res = await fetch(`${API_BASE_URL}/auth/refresh`, {
-          method: "POST",
-          credentials: "include",
-        });
-        if (!res.ok) return; // not logged in — leave as-is
-        const data = await res.json().catch(() => null);
-        if (alive && data?.accessToken) setAuth(data.accessToken, data.user);
-      } catch {
-        /* offline / no backend — ignore */
-      }
-    })();
-    return () => {
-      alive = false;
-    };
+    // Fire-and-forget: refreshTokenOnce updates the store on success. On failure
+    // it does NOT redirect (only apiFetch does), so a logged-out visitor on a
+    // public page is left in place.
+    void refreshTokenOnce("bootstrap");
     // run once on mount
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

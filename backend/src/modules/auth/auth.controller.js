@@ -5,10 +5,21 @@ const otpService = require("./otp.service.js");
 
 // helper to set cookie
 function saveRefreshToken(res, refreshToken) {
+  // Clear any legacy HOST-ONLY refreshToken (set before COOKIE_DOMAIN existed).
+  // Otherwise the browser sends both it and the domain-scoped cookie below, and
+  // the server may read the stale one — breaking refresh. Different scope from
+  // the domain cookie, so this only removes the leftover; no-op if absent.
+  if (process.env.COOKIE_DOMAIN) {
+    res.clearCookie("refreshToken", { path: "/" });
+  }
   res.cookie("refreshToken", refreshToken, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "strict",
+    // Scope the cookie to a shared parent domain (e.g. .example.nip.io) when the
+    // frontend and API live on sibling subdomains, so the frontend's SSR
+    // middleware can read it. Unset => host-only (default, local dev).
+    domain: process.env.COOKIE_DOMAIN || undefined,
     maxAge: 30 * 24 * 60 * 60 * 1000 // 30 days
   });
 }
@@ -131,7 +142,9 @@ module.exports.logout = async (req, res, next) => {
     res.clearCookie("refreshToken", {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
-      sameSite: "strict"
+      sameSite: "strict",
+      // Must match the domain used when setting it, or logout won't clear it.
+      domain: process.env.COOKIE_DOMAIN || undefined
     });
 
     return res.json({ message: "خروج موفق از حساب کاربری" });

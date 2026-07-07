@@ -5,10 +5,19 @@ import { useAuthStore } from "@/store/auth";
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:3004";
 
-const API_DEBUG = true;
+const API_DEBUG = process.env.NODE_ENV !== "production";
 
 function uid() {
   return Math.random().toString(16).slice(2) + "-" + Date.now().toString(16);
+}
+
+// When the session is truly gone (refresh failed / no refresh cookie), send the
+// user to welcome — unless they're already on a public/auth page, to avoid loops.
+function redirectToWelcome() {
+  if (typeof window === "undefined") return;
+  const p = window.location.pathname;
+  if (p === "/welcome" || p.startsWith("/login") || p.startsWith("/signup")) return;
+  window.location.href = "/welcome";
 }
 
 async function readErrorPayload(res: Response) {
@@ -61,7 +70,7 @@ async function refreshToken(requestId: string) {
 // apiFetch attempts a refresh at most once, so there is no retry loop.
 let refreshInFlight: Promise<boolean> | null = null;
 
-function refreshTokenOnce(requestId: string): Promise<boolean> {
+export function refreshTokenOnce(requestId: string): Promise<boolean> {
   if (!refreshInFlight) {
     refreshInFlight = refreshToken(requestId).finally(() => {
       refreshInFlight = null;
@@ -127,7 +136,10 @@ export async function apiFetch(
 
   if (res.status === 401) {
     const ok = await refreshTokenOnce(requestId);
-    if (!ok) return res;
+    if (!ok) {
+      redirectToWelcome();
+      return res;
+    }
 
     const newToken = useAuthStore.getState().accessToken;
     const retryHeaders = buildHeaders(options, newToken);

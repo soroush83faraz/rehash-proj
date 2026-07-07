@@ -127,3 +127,26 @@ jobs:
           # tracked files). A one-time full-history scan + scrub is a manual step
           # (the pre-existing .env leak lives in history — see the report).
           ./gitleaks detect --source . --no-git --config .gitleaks.toml --redact --no-banner --verbose --exit-code 1
+
+  # Continuous Deployment: after CI passes on a push to main, SSH into the VPS
+  # and run the same deploy we used to do by hand (pull + rebuild + restart).
+  deploy:
+    name: Deploy to VPS
+    needs: [backend, frontend, secret-scan]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy over SSH
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          command_timeout: 25m
+          script: |
+            set -e
+            cd /opt/joino
+            git fetch --prune origin
+            git reset --hard origin/main
+            NEXT_PUBLIC_API_BASE_URL=https://api.176.97.218.190.nip.io docker compose -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.https.yml up --build -d
+            docker image prune -f

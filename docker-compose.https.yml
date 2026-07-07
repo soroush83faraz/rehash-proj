@@ -1,0 +1,44 @@
+# HTTPS production overlay — puts Caddy in front for automatic TLS via nip.io.
+# Apply INSTEAD of docker-compose.ip.yml:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.https.yml up -d
+#
+# Caddy is the only public service (80/443). frontend/backend/minio are reached
+# over the internal compose network by name, so they stay off the public
+# interface. The frontend's API URL is baked at BUILD time, so rebuild it with
+# NEXT_PUBLIC_API_BASE_URL=https://api.176.97.218.190.nip.io whenever it changes.
+services:
+  # Keep the MinIO x86-64-v1 fixes (see docker-compose.ip.yml).
+  minio:
+    image: minio/minio:RELEASE.2025-09-07T16-13-09Z-cpuv1
+    healthcheck:
+      disable: true
+  minio-init:
+    image: minio/mc:RELEASE.2025-08-13T08-35-41Z-cpuv1
+    depends_on:
+      minio:
+        condition: service_started
+
+  # Backend stays on loopback (Caddy reaches it via the network). !override
+  # replaces the accumulated base+prod port lists to avoid the append collision.
+  backend:
+    ports: !override
+      - "127.0.0.1:3004:3004"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - frontend
+      - backend
+
+volumes:
+  caddy_data:
+  caddy_config:

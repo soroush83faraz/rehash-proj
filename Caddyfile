@@ -1,0 +1,21 @@
+# Joino reverse proxy — terminates HTTPS (automatic Let's Encrypt certs) and
+# routes to the internal services over the compose network.
+#
+# Hostnames use nip.io, which resolves <label>.<IP>.nip.io to <IP>, so no domain
+# purchase is needed:
+#   app.176.97.218.190.nip.io  -> Next.js frontend
+#   api.176.97.218.190.nip.io  -> Express backend (REST + Socket.IO)
+#
+# When you get a real domain later, add its two hostnames here (app./api.) and
+# rebuild the frontend with NEXT_PUBLIC_API_BASE_URL set to the api host.
+
+app.176.97.218.190.nip.io {
+	encode zstd gzip
+	reverse_proxy frontend:3000
+}
+
+api.176.97.218.190.nip.io {
+	encode zstd gzip
+	# Caddy proxies WebSockets automatically, so Socket.IO (chat/realtime) works.
+	reverse_proxy backend:3004
+}
