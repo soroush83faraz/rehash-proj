@@ -1,5 +1,4 @@
 const crypto = require('crypto');
-const sharp = require('sharp');
 const { PutObjectCommand, DeleteObjectCommand } = require('@aws-sdk/client-s3');
 const { getS3Client } = require('../../config/s3');
 
@@ -14,7 +13,31 @@ function buildPublicUrl({ baseUrl, bucket, key }) {
   return `https://${bucket}.s3.amazonaws.com/${key}`;
 }
 
+// sharp is loaded lazily. Its native binary requires the x86-64-v2 CPU level,
+// which some basic/older hosts lack — a top-level require would crash the whole
+// server at startup. Defer loading until an avatar is actually processed and
+// surface a clean error if the module can't load, so the rest of the app runs.
+let _sharp;
+function loadSharp() {
+  if (_sharp === undefined) {
+    try {
+      _sharp = require('sharp');
+    } catch {
+      _sharp = null;
+    }
+  }
+  if (!_sharp) {
+    throw {
+      status: 503,
+      code: 'IMAGE_PROCESSING_UNAVAILABLE',
+      message: 'پردازش تصویر پروفایل در این سرور در دسترس نیست',
+    };
+  }
+  return _sharp;
+}
+
 async function transformAvatar(buffer) {
+  const sharp = loadSharp();
   return sharp(buffer)
     .rotate()
     .resize(AVATAR_SIZE, AVATAR_SIZE, { fit: 'cover' })

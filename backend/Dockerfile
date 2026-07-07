@@ -12,12 +12,6 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 
-# sharp's prebuilt linux-x64 native binaries require x86-64-v2. On older/basic
-# CPUs (x86-64-v1) they refuse to load and crash the server at startup. Add
-# sharp's CPU-agnostic WebAssembly build as a fallback; native is still used
-# where it's supported, so this is a no-op on modern CPUs.
-RUN npm install --cpu=wasm32 sharp
-
 # Copy source. node_modules/.env/.git are excluded via .dockerignore, so the
 # image relies solely on the in-container install.
 COPY . .
