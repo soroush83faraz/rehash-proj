@@ -2,32 +2,35 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
+// Pages reachable WITHOUT a session (the login flow). Every other page requires
+// a refresh-token cookie; without one the visitor is sent to /welcome.
+const PUBLIC_PREFIXES = ["/welcome", "/login", "/signup", "/forgetpassword"];
+
 export function middleware(req: NextRequest) {
   const refreshToken = req.cookies.get("refreshToken")?.value;
+  const { pathname } = req.nextUrl;
 
-  const pathname = req.nextUrl.pathname;
+  const isPublic = PUBLIC_PREFIXES.some(
+    (p) => pathname === p || pathname.startsWith(p + "/")
+  );
 
-  const isAuthPage =
-    pathname.startsWith("/login") || pathname.startsWith("/signup");
-
-  const isProfilePage = pathname.startsWith("/profile");
-
-  // اگر صفحه لاگین/ثبت‌نام است و کاربر لاگین است → برود صفحه اصلی
-  if (isAuthPage && refreshToken) {
+  // Already signed in but sitting on the login/signup screen → send to the app.
+  if (
+    refreshToken &&
+    (pathname.startsWith("/login") || pathname.startsWith("/signup"))
+  ) {
     return NextResponse.redirect(new URL("/", req.url));
   }
 
-  // اگر صفحه پروفایل است و کاربر لاگین نیست → برود لاگین
-  if (isProfilePage && !refreshToken) {
-    const url = req.nextUrl.clone();
-    url.pathname = "/login";
-    url.searchParams.set("next", pathname); // برای برگشت بعد از لاگین
-    return NextResponse.redirect(url);
+  // Any protected page without a session → welcome.
+  if (!isPublic && !refreshToken) {
+    return NextResponse.redirect(new URL("/welcome", req.url));
   }
 
   return NextResponse.next();
 }
 
 export const config = {
-  matcher: ["/login", "/signup/:path*", "/profile/:path*"],
+  // Run on every route except Next internals, API routes, and static files.
+  matcher: ["/((?!_next/|api/|.*\\..*).*)"],
 };
