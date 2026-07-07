@@ -1,0 +1,11 @@
+[Unit]
+Description=Joino pull-deploy (deploys when origin/main changes)
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# HOME so git/ssh find /root/.ssh (the read-only GitHub deploy key + config).
+Environment=HOME=/root
+WorkingDirectory=/opt/joino
+ExecStart=/usr/local/bin/joino-deploy
