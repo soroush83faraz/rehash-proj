@@ -603,7 +603,9 @@ export default function MapClient() {
       )}
 
       {/* ---- Search bar (full width) ---- */}
-      <div className="fixed inset-x-0 top-4 z-30 px-4">
+      {/* md+: pad the trailing edge by the side-rail width so the pill centers
+          within the *visible* map, not under the rail. */}
+      <div className="fixed inset-x-0 top-4 z-30 px-4 md:pr-[calc(15rem+1.5rem)]">
         <div className="mx-auto flex h-12 w-full max-w-xl items-center gap-3 rounded-full border border-line bg-surface/90 px-4 shadow-elev-2 backdrop-blur">
           <button
             type="button"
@@ -624,10 +626,11 @@ export default function MapClient() {
       </div>
 
       {/* ---- Category picker (animated drawer button) ---- */}
+      {/* md+: shift clear of the side rail so it isn't hidden behind it. */}
       <MapCategoryPicker
         value={selectedType}
         onChange={setCategory}
-        className="fixed right-4 top-[84px] z-30"
+        className="fixed right-4 top-[84px] z-30 md:right-[calc(15rem+1rem)]"
       />
 
       {/* ---- Floating controls (top-left) ---- */}

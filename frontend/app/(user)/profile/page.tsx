@@ -322,7 +322,7 @@ export default function ProfilePage() {
       </header>
 
       {/* ---------------- Body ---------------- */}
-      <div className="mx-auto mt-4 max-w-md space-y-5 px-4">
+      <div className="mx-auto mt-4 max-w-2xl space-y-5 px-4">
         {loading ? (
           <div className="space-y-3">
             <Skeleton className="h-24 w-full" rounded="xl" />
