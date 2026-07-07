@@ -9,6 +9,10 @@ function saveRefreshToken(res, refreshToken) {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "strict",
+    // Scope the cookie to a shared parent domain (e.g. .example.nip.io) when the
+    // frontend and API live on sibling subdomains, so the frontend's SSR
+    // middleware can read it. Unset => host-only (default, local dev).
+    domain: process.env.COOKIE_DOMAIN || undefined,
     maxAge: 30 * 24 * 60 * 60 * 1000 // 30 days
   });
 }
@@ -131,7 +135,9 @@ module.exports.logout = async (req, res, next) => {
     res.clearCookie("refreshToken", {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
-      sameSite: "strict"
+      sameSite: "strict",
+      // Must match the domain used when setting it, or logout won't clear it.
+      domain: process.env.COOKIE_DOMAIN || undefined
     });
 
     return res.json({ message: "خروج موفق از حساب کاربری" });
