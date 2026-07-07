@@ -50,13 +50,21 @@ async function rotateRefreshToken(oldToken) {
       throw { status: 401, code: "INVALID_REFRESH_TOKEN", message: "توکن رفرش نامعتبر است" };
     }
 
-    // Reuse detection: an already-revoked token is being replayed. Treat as a
-    // possible theft and revoke the user's entire active refresh-token set.
+    // Reuse detection: an already-revoked token is being replayed. A token
+    // revoked moments ago is almost certainly a benign rotation race (two
+    // concurrent /auth/refresh calls, multiple tabs, or a retried request) —
+    // NOT theft — so reject just this stale replay and leave the freshly-issued
+    // token (and the rest of the family) working. Only a replay after the grace
+    // window is treated as theft and revokes the user's entire active set.
     if (existing.revokedAt) {
-      await tx.refreshToken.updateMany({
-        where: { userId: existing.userId, revokedAt: null },
-        data: { revokedAt: new Date() },
-      });
+      const REUSE_GRACE_MS = 20000;
+      const revokedAgeMs = Date.now() - new Date(existing.revokedAt).getTime();
+      if (revokedAgeMs > REUSE_GRACE_MS) {
+        await tx.refreshToken.updateMany({
+          where: { userId: existing.userId, revokedAt: null },
+          data: { revokedAt: new Date() },
+        });
+      }
       throw { status: 401, code: "REFRESH_TOKEN_REVOKED", message: "توکن رفرش از قبل استفاده یا باطل شده است" };
     }
 

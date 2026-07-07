@@ -44,7 +44,6 @@ async function refreshToken(requestId: string) {
       console.warn(`[apiFetch:${requestId}] refresh FAILED`, res.status, err);
     }
     useAuthStore.getState().clearAuth();
-    redirectToWelcome();
     return false;
   }
 
@@ -52,7 +51,6 @@ async function refreshToken(requestId: string) {
   if (!data?.accessToken) {
     if (API_DEBUG) console.warn(`[apiFetch:${requestId}] refresh OK but missing accessToken`, data);
     useAuthStore.getState().clearAuth();
-    redirectToWelcome();
     return false;
   }
 
@@ -72,7 +70,7 @@ async function refreshToken(requestId: string) {
 // apiFetch attempts a refresh at most once, so there is no retry loop.
 let refreshInFlight: Promise<boolean> | null = null;
 
-function refreshTokenOnce(requestId: string): Promise<boolean> {
+export function refreshTokenOnce(requestId: string): Promise<boolean> {
   if (!refreshInFlight) {
     refreshInFlight = refreshToken(requestId).finally(() => {
       refreshInFlight = null;
@@ -138,7 +136,10 @@ export async function apiFetch(
 
   if (res.status === 401) {
     const ok = await refreshTokenOnce(requestId);
-    if (!ok) return res;
+    if (!ok) {
+      redirectToWelcome();
+      return res;
+    }
 
     const newToken = useAuthStore.getState().accessToken;
     const retryHeaders = buildHeaders(options, newToken);
