@@ -5,10 +5,19 @@ import { useAuthStore } from "@/store/auth";
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:3004";
 
-const API_DEBUG = true;
+const API_DEBUG = process.env.NODE_ENV !== "production";
 
 function uid() {
   return Math.random().toString(16).slice(2) + "-" + Date.now().toString(16);
+}
+
+// When the session is truly gone (refresh failed / no refresh cookie), send the
+// user to welcome — unless they're already on a public/auth page, to avoid loops.
+function redirectToWelcome() {
+  if (typeof window === "undefined") return;
+  const p = window.location.pathname;
+  if (p === "/welcome" || p.startsWith("/login") || p.startsWith("/signup")) return;
+  window.location.href = "/welcome";
 }
 
 async function readErrorPayload(res: Response) {
@@ -35,6 +44,7 @@ async function refreshToken(requestId: string) {
       console.warn(`[apiFetch:${requestId}] refresh FAILED`, res.status, err);
     }
     useAuthStore.getState().clearAuth();
+    redirectToWelcome();
     return false;
   }
 
@@ -42,6 +52,7 @@ async function refreshToken(requestId: string) {
   if (!data?.accessToken) {
     if (API_DEBUG) console.warn(`[apiFetch:${requestId}] refresh OK but missing accessToken`, data);
     useAuthStore.getState().clearAuth();
+    redirectToWelcome();
     return false;
   }
 
