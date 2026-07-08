@@ -92,7 +92,10 @@ module.exports.addEvent = async (data) => {
     });
 
     // ---- Set PostGIS location (safe) ----
-    await setEventLocation(tx,event.id,lng,lat)
+    // setEventLocation expects (lat, lng) — do NOT swap. (Passing (lng, lat)
+    // stored the point transposed, so created events showed up in the wrong
+    // spot on the map; the update path already calls it correctly.)
+    await setEventLocation(tx, event.id, lat, lng);
 
     // ---- Create Chat ----
     const chat = await tx.chat.create({
