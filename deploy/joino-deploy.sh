@@ -30,9 +30,14 @@ git reset --hard origin/main
 export NEXT_PUBLIC_API_BASE_URL="$API_URL"
 docker compose "${COMPOSE[@]}" up --build -d
 
-# Compose does NOT recreate Caddy just because the mounted Caddyfile changed, so
-# gracefully reload it to pick up any hostname/routing edits (no-op if unchanged).
-docker compose "${COMPOSE[@]}" exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile 2>/dev/null || true
+# The Caddyfile is a single-file bind mount; `git reset` replaces it with a NEW
+# inode that the running Caddy container cannot see (and `caddy reload` would
+# read that stale mount). So when the Caddyfile actually changed, RECREATE Caddy
+# to re-bind the mount and load the new config + fetch any new certs.
+if ! git diff --quiet "$LOCAL" "$REMOTE" -- Caddyfile; then
+  echo "[joino-deploy] Caddyfile changed — recreating caddy"
+  docker compose "${COMPOSE[@]}" up -d --force-recreate caddy
+fi
 
 docker image prune -f
 
