@@ -1,12 +1,14 @@
-# HTTPS production overlay — puts Caddy in front for automatic TLS via nip.io.
-# Apply INSTEAD of docker-compose.ip.yml:
+# HTTPS production overlay — puts Caddy in front for automatic Let's Encrypt TLS.
+# This is the live production overlay (domain + nip.io); hostnames live in the
+# Caddyfile. Apply INSTEAD of docker-compose.ip.yml, or via scripts/compose-domain.sh:
 #
-#   docker compose -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.https.yml up -d
+#   NEXT_PUBLIC_API_BASE_URL=https://api.joinoo.ir \
+#     docker compose -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.https.yml up -d --build
 #
 # Caddy is the only public service (80/443). frontend/backend/minio are reached
 # over the internal compose network by name, so they stay off the public
 # interface. The frontend's API URL is baked at BUILD time, so rebuild it with
-# NEXT_PUBLIC_API_BASE_URL=https://api.176.97.218.190.nip.io whenever it changes.
+# NEXT_PUBLIC_API_BASE_URL=https://api.joinoo.ir whenever it changes.
 services:
   # Keep the MinIO x86-64-v1 fixes (see docker-compose.ip.yml).
   minio:

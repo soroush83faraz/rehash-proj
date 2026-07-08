@@ -1,6 +1,8 @@
 # Deployment
 
-Joino runs on a single VPS behind Caddy (HTTPS via nip.io). Deployment is
+Joino runs on a single VPS behind Caddy (HTTPS via Let's Encrypt for
+`joinoo.ir` / `www.joinoo.ir` / `api.joinoo.ir` — see `docs/domain-cutover.md`).
+Deployment is
 **pull-based**: the server watches `main` and deploys itself. GitHub-runner →
 VPS SSH is blocked by network filtering, so a push-based deploy can't reach the
 box — the VPS pulling from GitHub is what works.

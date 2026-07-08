@@ -8,7 +8,7 @@
 set -euo pipefail
 
 REPO_DIR="/opt/joino"
-API_URL="https://api.176.97.218.190.nip.io"
+API_URL="https://api.joinoo.ir"
 COMPOSE=(-f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.https.yml)
 
 cd "$REPO_DIR"
@@ -29,6 +29,11 @@ git reset --hard origin/main
 # untouched, so a bad commit doesn't take the site down.
 export NEXT_PUBLIC_API_BASE_URL="$API_URL"
 docker compose "${COMPOSE[@]}" up --build -d
+
+# Compose does NOT recreate Caddy just because the mounted Caddyfile changed, so
+# gracefully reload it to pick up any hostname/routing edits (no-op if unchanged).
+docker compose "${COMPOSE[@]}" exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile 2>/dev/null || true
+
 docker image prune -f
 
 echo "[joino-deploy] deploy complete: $(git rev-parse --short HEAD)"

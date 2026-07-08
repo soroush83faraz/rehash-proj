@@ -1,14 +1,29 @@
 # Joino reverse proxy — terminates HTTPS (automatic Let's Encrypt certs) and
-# routes to the internal services over the compose network.
+# routes to the internal services over the compose network. Caddy is the ONLY
+# public entrypoint (:80 / :443); frontend/backend/minio/postgres/redis all stay
+# on the internal docker network and are never published to the internet.
 #
-# Hostnames use nip.io, which resolves <label>.<IP>.nip.io to <IP>, so no domain
-# purchase is needed:
-#   app.176.97.218.190.nip.io  -> Next.js frontend
-#   api.176.97.218.190.nip.io  -> Express backend (REST + Socket.IO)
+# Primary (real domain):
+#   joinoo.ir, www.joinoo.ir  -> Next.js frontend
+#   api.joinoo.ir             -> Express backend (REST + Socket.IO)
 #
-# When you get a real domain later, add its two hostnames here (app./api.) and
-# rebuild the frontend with NEXT_PUBLIC_API_BASE_URL set to the api host.
+# The nip.io names are kept during the cutover so the live site never goes dark.
+# Remove them once joinoo.ir is verified working.
 
+# --- Frontend (apex + www) ---
+joinoo.ir, www.joinoo.ir {
+	encode zstd gzip
+	reverse_proxy frontend:3000
+}
+
+# --- API ---
+api.joinoo.ir {
+	encode zstd gzip
+	# Caddy proxies WebSockets automatically, so Socket.IO (chat/realtime) works.
+	reverse_proxy backend:3004
+}
+
+# --- Legacy nip.io names (transitional — safe to delete after the cutover) ---
 app.176.97.218.190.nip.io {
 	encode zstd gzip
 	reverse_proxy frontend:3000
@@ -16,6 +31,5 @@ app.176.97.218.190.nip.io {
 
 api.176.97.218.190.nip.io {
 	encode zstd gzip
-	# Caddy proxies WebSockets automatically, so Socket.IO (chat/realtime) works.
 	reverse_proxy backend:3004
 }
