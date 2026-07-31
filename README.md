@@ -2,6 +2,26 @@
 
 Outdoor-activities platform — Express/Prisma/PostGIS backend + Next.js frontend.
 
+**Live:** [joinoo.ir](https://joinoo.ir) (branded **Joino / جوینو**)
+
+Find outdoor activities near you, create events on a map, join groups and chat in
+real time. Features include OTP email signup, JWT auth with refresh-token rotation,
+geospatial event search (PostGIS), avatar uploads to S3/MinIO, Socket.IO group chat,
+and a Dockerized production deploy behind Caddy with automatic TLS.
+
+## Team
+
+Group project, built by:
+
+- Saleh Shafaghi
+- [Pouria Golsorkhi](https://github.com/PouriaGolsorkhi)
+- [Hamidreza Bayat](https://github.com/Hamidrezabayatdev)
+- [Saeed Geshani](https://github.com/SaeedGeshani)
+- [Soroush Ghorbani Faraz](https://github.com/soroush83faraz)
+
+This repository is a mirror of the team's private repo with full history;
+committed dev-only credentials were scrubbed before publishing.
+
 ## Prerequisites
 
 - Docker + Docker Compose v2 (2.20+ for the root `include:`)
